@@ -349,7 +349,11 @@ class GuestApplyService
             }
 
             $doorplate = Doorplate::query()->find($apply->doorplate_id);
-            $card = AccessCard::query()->where('status', 0)->first();
+            $card = AccessCard::query()->where('status', 0)->lockForUpdate()->first();
+
+            if(!$card){
+                throw new RuntimeException(__('api.access.not_card_empty'), 404);
+            }
 
             // 將訪客卡資訊傳到門禁
             $this->accessService->AddPerson($card->card_number, $doorplate->floor, $card->id, $card->person_id);
@@ -415,6 +419,11 @@ class GuestApplyService
         DashboardReporter::checkout($apply);   // 上報儀錶板：離場（交易已提交）
 
         return $apply;
+    }
+
+    public function sendEmail()
+    {
+
     }
 
     /** 時段格式為 HH:mm~HH:mm（格式已由 Controller 驗證），結束時間必須晚於開始時間 */

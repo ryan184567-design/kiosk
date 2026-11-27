@@ -254,7 +254,9 @@ return [
         'add_card_api_failed' => '新增卡片權限(API)失敗',
         'del_card_failed' => '刪除卡片權限失敗',
         'del_card_api_failed' => '刪除卡片權限(API)失敗',
-        'invalid_card_no' => '卡號格式不正確'
+        'invalid_card_no' => '卡號格式不正確',
+        'card_in_use' => '卡片正在使用中',
+        'not_card_empty' => '目前無卡片可使用'
     ],
 
 ];

@@ -136,6 +136,10 @@ class AccessCardService
             throw new RuntimeException(__('api.access.card_not_found'), 404);
         }
 
+        if($card->status == AccessCard::STATUS_USED){
+            throw new RuntimeException(__('api.access.card_in_use'), 404);
+        }
+
         $card->delete();
     }
 

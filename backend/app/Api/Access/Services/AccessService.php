@@ -323,6 +323,7 @@ class AccessService
             ->where('id', $insert_card_id)//找到指定的加卡資料ID
             ->update([
                 'person_id' => $PersonId,
+                'status' => AccessCard::STATUS_USED,
                 'reserve_date' => $reserve_date,//訪客在前台網站預約的日期、或訪客機抓取當天的日期
                 'updated_at' => Carbon::now()
             ]);
