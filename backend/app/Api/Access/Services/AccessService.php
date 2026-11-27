@@ -317,7 +317,27 @@ class AccessService
             $jsonData["ShareDevices"] = $devices['share'];
         }
 
-        // 送出前先寫入 person_id / reserve_date：
+        try {
+            $client = new Client();
+            $response = $client->post($apiUrl, [
+                'headers' => [
+                    'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
+                ],
+                'json' => $jsonData,
+            ]);
+
+            // 处理响应结果
+            $result = $response->getBody()->getContents();
+        } catch (\Exception $e) {
+            throw new RuntimeException(__('api.access.url_connection_failed'), 404);
+        }
+
+        $data = json_decode($result, true);
+
+        if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
+            throw new RuntimeException(__('api.access.add_card_api_failed'), 404);
+        }
+
         // 送出後若連線逾時、例外或回應異常，群英端仍可能已建立人員，本地要留著 person_id 才刪得到
         $updated = AccessCard::query()
             ->where('id', $insert_card_id)//找到指定的加卡資料ID
@@ -330,23 +350,6 @@ class AccessService
 
         if (!$updated) {
             throw new RuntimeException(__('api.access.add_card_failed'), 404);
-        }
-
-        $client = new Client();
-        $response = $client->post($apiUrl, [
-            'headers' => [
-                'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
-            ],
-            'json' => $jsonData,
-        ]);
-
-        // 处理响应结果
-        $result = $response->getBody()->getContents();
-
-        $data = json_decode($result, true);
-
-        if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
-            throw new RuntimeException(__('api.access.add_card_api_failed'), 404);
         }
 
         return true;
@@ -384,26 +387,26 @@ class AccessService
 
             $result = $response->getBody()->getContents();
 
-            $data = json_decode($result, true);
-
-            if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
-                throw new RuntimeException(__('api.access.del_card_api_failed'), 404);
-            }
-
-            $updated = $card->update([
-                    'reserve_date' => null,
-                    'status' => 0,
-                    'updated_at' => Carbon::now()
-                ]);
-
-            if (!$updated) {
-                throw new RuntimeException(__('api.access.del_card_failed'), 404);
-            }
-
-
-            return true;
         } catch (\Exception $e) {
+            throw new RuntimeException(__('api.access.url_connection_failed'), 404);
+        }
+
+        $data = json_decode($result, true);
+
+        if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
+            throw new RuntimeException(__('api.access.del_card_api_failed'), 404);
+        }
+
+        $updated = $card->update([
+                'reserve_date' => null,
+                'status' => 0,
+                'updated_at' => Carbon::now()
+            ]);
+
+        if (!$updated) {
             throw new RuntimeException(__('api.access.del_card_failed'), 404);
         }
+
+        return true;
     }
 }

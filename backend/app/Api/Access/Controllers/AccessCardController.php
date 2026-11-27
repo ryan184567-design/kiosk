@@ -128,7 +128,7 @@ class AccessCardController extends BaseApiController
      * @api-no-request-body
      * @api-response-empty
      */
-    public function destroyCard(string $id, AccessCard $access)
+    public function destroyCard(int $id, AccessCardService $access)
     {
         $access->delete($id);
         //

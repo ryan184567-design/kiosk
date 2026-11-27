@@ -129,7 +129,7 @@ class AccessCardService
      * @throws RuntimeException
      * @return void
      */
-    public function dalete(int $id)
+    public function delete(int $id)
     {
         $card = AccessCard::query()->find($id);
         if (! $card) {
