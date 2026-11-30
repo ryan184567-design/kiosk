@@ -88,21 +88,10 @@ class AccessFloorService
         $accessControlList = json_decode((string) $item->access_control_list, true);
         $floorList = json_decode((string) $item->floor_list, true);
         $accessControlList = is_array($accessControlList) ? $accessControlList : [];
+        $floorList = is_array($floorList) ? $floorList : [];
 
-        $floorsByDeviceId = [];
-        if (is_array($floorList)) {
-            foreach ($floorList as $floorListItem) {
-                if (isset($floorListItem['DeviceId'], $floorListItem['Floors'])) {
-                    $floorsByDeviceId[$floorListItem['DeviceId']] = $floorListItem['Floors'];
-                }
-            }
-        }
-
-        foreach ($accessControlList as $index => $row) {
-            $deviceId = isset($row['DeviceId']) ? $row['DeviceId'] : null;
-            $accessControlList[$index]['Floors'] = isset($floorsByDeviceId[$deviceId]) ? $floorsByDeviceId[$deviceId] : [];
-        }
         $item->access_control_list = $accessControlList;
+        $item->floor_list = $floorList;
 
         return $item;
     }
@@ -167,7 +156,7 @@ class AccessFloorService
     // 列表頁用：由 floor_list(JSON) 逐台電梯列出可到樓層(樓層代碼換成樓層名稱，對不到的保留代碼)與梯控卡機數
     protected function attachFloorListSummary(AccessFloor $item, array $devicesById = [])
     {
-        $floorListDecoded = json_decode($item->floor_list, true);
+        $floorListDecoded = json_decode((string) $item->floor_list, true);
         $floorsByDevice = [];
 
         if (is_array($floorListDecoded)) {

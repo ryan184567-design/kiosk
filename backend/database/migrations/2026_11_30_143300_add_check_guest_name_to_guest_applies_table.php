@@ -22,7 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('guest_applies', function (Blueprint $table) {
-            $table->tinyInteger('check_guest_name');
+            $table->dropColumn('check_guest_name');
         });
     }
 };

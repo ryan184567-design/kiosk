@@ -88,12 +88,12 @@ class AccessFloorSettingController extends BaseApiController
      * - `floor_list`: DeviceId 為裝置ID，Floors 為樓層代碼；沒有勾選任何樓層的卡機會被忽略，樓層代碼會去除重複
      * - 新增後狀態固定為 1（啟用）
      * @api-request-field floor int 樓層，必填，最大 100
-     * @api-request-field control_list string 梯控卡機清單（JSON 字串），必填，例如 [{"DeviceId":"729d9e80-8b40-4891-b153-b88a0919d205","AccessMode":2,"AccessScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee"}]
+     * @api-request-field control_list string 門禁裝置清單（JSON 字串），必填，例如 [{"DeviceId":"729d9e80-8b40-4891-b153-b88a0919d205","AccessMode":2,"AccessScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee"}]
      * @api-request-field floor_list string 各電梯可到樓層（JSON 字串），必填，例如 [{"DeviceId":"4917b746-9835-47f1-8909-b17462d118cb","Floors":[5,6]}]
      * @api-request-field remark string 備註，必填，最長 200 字
      * @api-request-example
-     * {"floor": 5, "control_list": "[{\"DeviceId\":\"4917b746-9835-47f1-8909-b17462d118cb\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"}]", "floor_list": "[{\"DeviceId\":\"4917b746-9835-47f1-8909-b17462d118cb\",\"Floors\":[5,9]}]", "remark": "5 樓訪客卡"}
-     * @api-response-field data.id int 新增的設定ID
+     * {"floor": 3, "control_list": "[{\"DeviceId\":\"729d9e80-8b40-4891-b153-b88a0919d205\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"},{\"DeviceId\":\"e421d247-0d79-4358-b430-fb2fac2c796d\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"},{\"DeviceId\":\"4917b746-9835-47f1-8909-b17462d118cb\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"},{\"DeviceId\":\"4027176b-ecb9-4fda-aa02-d7ca8437c269\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"},{\"DeviceId\":\"bd696c11-e054-45f2-9e97-493b96c3b5f4\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"}]", "floor_list": "[{\"DeviceId\":\"4917b746-9835-47f1-8909-b17462d118cb\",\"Floors\":[1,2,3,4,5,7,17]},{\"DeviceId\":\"4027176b-ecb9-4fda-aa02-d7ca8437c269\",\"Floors\":[1,2,3,4,5,7]}]", "remark": "3 樓訪客卡"}
+     * @api-response-empty
      */
     public function storeFloorAccess(Request $request, AccessFloorService $access)
     {
@@ -123,15 +123,18 @@ class AccessFloorSettingController extends BaseApiController
      * @api-description
      * 取得單筆設定，供編輯表單帶出資料。
      * 系統會把已儲存的各電梯可到樓層，依 DeviceId 併回 `access_control_list` 的每一列（`Floors`），表單可以逐列直接帶出；
-     * 該卡機沒有設定可到樓層時 `Floors` 為空陣列。找不到時回傳 HTTP 404。
+     * 找不到時回傳 HTTP 404。
      * @api-response-field data.id int 設定ID
      * @api-response-field data.floor int 樓層
      * @api-response-field data.remark string 備註
      * @api-response-field data.status int 狀態
-     * @api-response-field data.access_control_list array 梯控卡機清單，新增時送出的各列欄位會原樣帶回，另外附上 Floors
-     * @api-response-field data.access_control_list[].DeviceId string 卡機ID
-     * @api-response-field data.access_control_list[].Floors array 該卡機可到的樓層代碼（整數陣列），沒有設定為空陣列
-     * @api-response-field data.access_control_list[].Floors array 該卡機可到的樓層代碼（整數陣列），沒有設定為空陣列
+     * @api-response-field data.access_control_list array 門禁使用裝置清單
+     * @api-response-field data.access_control_list[].DeviceId string 裝置ID
+     * @api-response-field data.access_control_list[].AccessMode int 裝置認證模式
+     * @api-response-field data.access_control_list[].AccessScheduleId string 使用通行時間ID
+     * @api-response-field data.floor_list array 梯控清單
+     * @api-response-field data.access_control_list[].DeviceId string 裝置ID
+     * @api-response-field data.access_control_list[].Floors[] array 使用的樓層ID清單
      * @api-response-field data.created_at datetime 建立時間
      * @api-response-field data.updated_at datetime 最後更新時間
      */
@@ -156,17 +159,16 @@ class AccessFloorSettingController extends BaseApiController
      * - `control_list`: DeviceId 為裝置ID，AccessMode為裝置模式，AccessScheduleId使用的通行時間ID
      * - `floor_list`: DeviceId 為裝置ID，Floors 為樓層代碼；沒有勾選任何樓層的卡機會被忽略，樓層代碼會去除重複
      * @api-request-field floor int 樓層，必填，最大 100
-     * @api-request-field control_list string 梯控卡機清單（JSON 字串），必填，例如 [{"DeviceId":"729d9e80-8b40-4891-b153-b88a0919d205","AccessMode":2,"AccessScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee"}]
+     * @api-request-field control_list string 門禁裝置清單（JSON 字串），必填，例如 [{"DeviceId":"729d9e80-8b40-4891-b153-b88a0919d205","AccessMode":2,"AccessScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee"}]
      * @api-request-field floor_list string 各電梯可到樓層（JSON 字串），必填，例如 [{"DeviceId":"4917b746-9835-47f1-8909-b17462d118cb","Floors":[5,6,7]}]
      * @api-request-field remark string 備註，必填，最長 200 字
      * @api-request-example
-     * {"floor": 5, "control_list": "[{\"DeviceId\":\"4917b746-9835-47f1-8909-b17462d118cb\"}]", "floor_list": "[{\"DeviceId\":\"4917b746-9835-47f1-8909-b17462d118cb\",\"Floors\":[5,9]}]", "remark": "5 樓訪客卡"}
+     * {"floor": 3, "control_list": "[{\"DeviceId\":\"729d9e80-8b40-4891-b153-b88a0919d205\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"},{\"DeviceId\":\"e421d247-0d79-4358-b430-fb2fac2c796d\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"},{\"DeviceId\":\"4917b746-9835-47f1-8909-b17462d118cb\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"},{\"DeviceId\":\"4027176b-ecb9-4fda-aa02-d7ca8437c269\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"},{\"DeviceId\":\"bd696c11-e054-45f2-9e97-493b96c3b5f4\",\"AccessMode\":2,\"AccessScheduleId\":\"9145c9b4-702f-408b-85f2-2daf9f6b17ee\"}]", "floor_list": "[{\"DeviceId\":\"4917b746-9835-47f1-8909-b17462d118cb\",\"Floors\":[1,2,3,4,5,7,17]},{\"DeviceId\":\"4027176b-ecb9-4fda-aa02-d7ca8437c269\",\"Floors\":[1,2,3,4,5,7]}]", "remark": "3 樓訪客卡"}
      * @api-response-empty
      */
     public function updateFloorAccess(Request $request, int $id, AccessFloorService $access)
     {
         $data = $this->validateInput($request, [
-            'id' => ['required', 'int'],
             'floor' => ['required', 'int', 'max:100'],
             'control_list' => ['required', 'string', 'json'],
             'floor_list' => ['required', 'string', 'json'],

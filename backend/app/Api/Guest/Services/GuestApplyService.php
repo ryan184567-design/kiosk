@@ -11,6 +11,7 @@ use App\Api\Guest\Models\GuestCompanyMember;
 
 
 use App\Api\Access\Models\AccessCard;
+use App\Api\Access\Models\AccessCardLog;
 // 測試用
 use App\Api\Access\Services\AccessSampleService as AccessService;
 // 正式用
@@ -390,6 +391,18 @@ class GuestApplyService
                 'check_guest_name' => $guest_check
             ]);
 
+            $card = AccessCard::query()->where('card_number', $card->card_number)->first();
+            $card->update([
+                'guest_applies_id' => $apply->id,
+                'reservation_id' => $apply->reservation_id,
+            ]);
+
+            AccessCardLog::query()->create([
+                'card_number' => $card->card_number,
+                'guest_applies_id' => $apply->id,
+                'remark' => '進場'
+            ]);
+
             return $apply;
         });
 
@@ -401,7 +414,10 @@ class GuestApplyService
     public function leave(int $card_no){
 
         $apply = DB::connection('site_current')->transaction(function () use ($card_no) {
-            $apply = GuestApply::query()->where('reservation_status', GuestApply::STATUS_CHECKED_IN)->where('access_card_no', $card_no)->first();
+            // 卡池尋找使用的預約單ID
+            $card = AccessCard::query()->where('card_number', $card_no)->first();
+
+            $apply = GuestApply::query()->find($card->guest_applies_id);
 
             if (! $apply) {
                 throw new RuntimeException(__('api.guest_apply.not_found'), 404);
@@ -427,7 +443,12 @@ class GuestApplyService
                 'fast_pass_code' => null,
                 'reservation_status' => GuestApply::STATUS_CHECKED_OUT,
                 'check_out_at' => now(),
-                'access_card_no' => null,
+            ]);
+
+            AccessCardLog::query()->create([
+                'card_number' => $card_no,
+                'guest_applies_id' => $apply->id,
+                'remark' => '離場'
             ]);
 
             return $apply;

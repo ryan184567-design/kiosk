@@ -309,7 +309,9 @@ class AccessSampleService
         $updated = $card->update([
                 'reserve_date' => null,
                 'status' => 0,
-                'updated_at' => Carbon::now()
+                'updated_at' => Carbon::now(),
+                'guest_applies_id' => 0,
+                'reservation_id' => null
             ]);
 
         if (!$updated) {
