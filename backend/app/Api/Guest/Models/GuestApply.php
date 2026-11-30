@@ -50,7 +50,7 @@ class GuestApply extends Model
         'is_email_notify', 'is_sms_notify', 'is_auto_remind', 'remind_time',
         'consent_form', 'id_card_slot_no',
         'qr_code', 'fast_pass_code', 'access_card_no',
-        'check_in_at', 'check_out_at', 'reservation_status', 'created_by',
+        'check_in_at', 'check_out_at', 'reservation_status', 'check_guest_name', 'created_by',
     ];
 
     // visit_start_time／visit_end_time 是 MySQL time 欄位，讀出來是 "HH:mm:ss" 字串，不做 cast；

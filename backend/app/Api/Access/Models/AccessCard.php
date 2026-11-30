@@ -3,7 +3,6 @@
 namespace App\Api\Access\Models;
 
 use Illuminate\Database\Eloquent\Model;
-
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AccessCard extends Model
@@ -21,8 +20,13 @@ class AccessCard extends Model
         'id',
         'card_number',
         'access_number',
+        'guest_applies_id',
+        'reservation_id',
         'status',
         'person_id',
         'reserve_date',
     ];
+
 }
+
+

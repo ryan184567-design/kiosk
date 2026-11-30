@@ -169,8 +169,6 @@ class AccessService
                 $OrganizeId = $Organize->OrganizeId; //取出組織ID
                 $result = $OrganizeId;
                 return $result;
-            }else{
-                $result = null;
             }
         }
 
@@ -425,7 +423,8 @@ class AccessService
         $updated = $card->update([
                 'reserve_date' => null,
                 'status' => 0,
-                'updated_at' => Carbon::now()
+                'updated_at' => Carbon::now(),
+                'guest_applies_id' => 0
             ]);
 
         if (!$updated) {

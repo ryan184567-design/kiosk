@@ -30,6 +30,7 @@ class AccessCardController extends BaseApiController
      * @api-response-field data.items[].status int 使用狀態
      * @api-response-field data.items[].person_id string 訪客卡ID
      * @api-response-field data.items[].reserve_date string 啟用日期
+     * @api-response-field data.items[].reservation_id string 使用中的訪客預約單號
      * @api-response-field data.total int 符合條件的總筆數
      * @api-response-field data.per_page int 每頁筆數，-1 代表不分頁
      * @api-response-field data.current_page int 目前頁碼
@@ -71,6 +72,7 @@ class AccessCardController extends BaseApiController
      * @api-response-field data.starus int 使用狀態
      * @api-response-field data.person_id string 訪客卡ID
      * @api-response-field data.reserve_date string 啟用日期
+     * @api-response-field data.reservation_id string 使用中的訪客預約單號
      */
     public function storeCard(Request $request, AccessCardService $access)
     {
@@ -101,6 +103,7 @@ class AccessCardController extends BaseApiController
      * @api-response-field data.starus int 使用狀態
      * @api-response-field data.person_id string 訪客卡ID
      * @api-response-field data.reserve_date string 啟用日期
+     * @api-response-field data.reservation_id string 使用中的訪客預約單號
      */
     public function updateCard(Request $request, string $id, AccessCardService $access)
     {
@@ -143,7 +146,8 @@ class AccessCardController extends BaseApiController
             'card_number' => $access->card_number,
             'status' => $access->status,
             'person_id' => $access->person_id,
-            'reserve_date' => $access->reserve_date
+            'reserve_date' => $access->reserve_date,
+            'reservation_id' => $access->reservation_id
         ];
     }
 }
