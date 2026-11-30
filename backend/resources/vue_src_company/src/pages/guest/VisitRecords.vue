@@ -126,7 +126,7 @@
           <el-pagination v-model:current-page="page" :page-size="perPage" :total="total" layout="prev, pager, next" background @current-change="loadList" />
         </div>
       </section>
-      <RecordDetail :row="detailRow" @close="currentId = null" @print="handlePrint(currentRow)" @edit="handleEdit" />
+      <RecordDetail :row="detailRow" @close="currentId = null" @print="handlePrint(currentRow)" />
     </div>
     <VisitorSlips :record="printRecord" @done="printRecord = null" />
   </div>
@@ -313,10 +313,6 @@ async function handlePrint(row){
     return;
   }
   printRecord.value = result.data;
-}
-// 編輯訪客記錄：後端沒有對應 API。
-function handleEdit(){
-  ElMessage.info('編輯訪客記錄尚未開放：後端還沒有提供修改訪客記錄的 API');
 }
 // 選到另一筆就抓它的詳情；回應回來時如果又換了一筆，丟掉舊的回應。
 watch(currentId, async (id) => {

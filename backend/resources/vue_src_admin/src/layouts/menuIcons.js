@@ -16,6 +16,11 @@ const ICON_BY_KEY = {
   'group-account': 'fa-solid fa-user-lock',
   'group-setting': 'fa-solid fa-building',
   'group-system': 'fa-solid fa-gear',
+  'group-access': 'fa-solid fa-shield',
+  // 門禁設定
+  accessfloor: 'fa-solid fa-elevator',
+  accesscard: 'fa-solid fa-address-card',
+  accessapi: 'fa-solid fa-link',
   // 帳號與權限
   users: 'fa-solid fa-user-gear',
   roles: 'fa-solid fa-user-shield',

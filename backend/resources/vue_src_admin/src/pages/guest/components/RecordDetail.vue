@@ -22,6 +22,11 @@
       <dl class="rcd__list">
         <div class="rcd__item"><dt><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>登記時間</dt><dd>{{ formatDateTime(row.created_at) }}</dd></div>
         <div class="rcd__item"><dt><i class="fa-regular fa-building" aria-hidden="true"></i>接待樓層</dt><dd>{{ row.floor ? `${row.floor}F` : '—' }}</dd></div>
+        <!-- 卡號只有詳情 API 有；後端在離場時清掉，所以已離場的紀錄查不到。 -->
+        <div v-if="row.access_card_no !== undefined" class="rcd__item">
+          <dt><i class="fa-solid fa-id-card" aria-hidden="true"></i>門禁卡號</dt>
+          <dd>{{ row.access_card_no || (row.reservation_status === 50 ? '離場後不保留' : '—') }}</dd>
+        </div>
         <div class="rcd__item"><dt><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>進場時間</dt><dd>{{ formatDateTime(row.check_in_at) }}</dd></div>
         <div class="rcd__item"><dt><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>離場時間</dt><dd>{{ formatDateTime(row.check_out_at) }}</dd></div>
         <div class="rcd__item"><dt><i class="fa-solid fa-car" aria-hidden="true"></i>車牌號碼</dt><dd>{{ visitor.plate_number || '—' }}</dd></div>
@@ -39,9 +44,6 @@
       <el-button :disabled="!row" @click="emit('print')">
         <i class="fa-solid fa-print rcd__icon" aria-hidden="true"></i>列印訪客單
       </el-button>
-      <el-button type="primary" :disabled="!row" @click="emit('edit')">
-        <i class="fa-regular fa-pen-to-square rcd__icon" aria-hidden="true"></i>編輯
-      </el-button>
     </div>
   </aside>
 </template>
@@ -50,7 +52,7 @@
 File: RecordDetail.vue
 Author: Callum
 Date: 2026-11-19
-Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印與編輯由父層處理。
+Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印由父層處理（2026-11-27 拿掉「編輯」：後端沒有修改訪客記錄的 API）。
 ***************************************** */
 import { computed } from 'vue';
 import { RECORD_STATUS } from '../constants';
@@ -62,7 +64,7 @@ const props = defineProps({
   // 目前選取的訪客記錄（列表單筆資料），沒有選取時為 null。
   row: { type: Object, default: null },
 });
-const emit = defineEmits(['close', 'print', 'edit']);
+const emit = defineEmits(['close', 'print']);
 // 詳情顯示第一位來訪者。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
