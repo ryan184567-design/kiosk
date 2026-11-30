@@ -14,20 +14,28 @@ import { debug, logWarning } from '@/utils/logger'
 
 const router = useRouter()
 const failed = ref(false)
-// 報到時證件櫃已被占用或預約狀態不符（後端回 404）：讓訪客重新選擇證件櫃
+// 報到時後端拒絕（回 404）分兩種：
+// - 證件櫃被占用或找不到：讓訪客重新選擇證件櫃
+// - 其他原因（門禁卡用完、預約狀態不可報到等）：換櫃子沒用，顯示後端給的原因並請訪客洽櫃台
+// 後端這些情況的 error_code 都一樣，只能從訊息分辨（證件櫃的兩種訊息都含「證件櫃」）。
 const slotRejected = ref(false)
+const rejectReason = ref('')
 let issued = null // 已發行的訪客證 { cardNo, qrContent, badgeNo }
 let printedAt = null // 列印成功的時間
 
 const run = async () => {
   failed.value = false
   slotRejected.value = false
+  rejectReason.value = ''
   try {
     if (!issued) {
       try {
         issued = await issueBadge(visit)
       } catch (err) {
-        if (err?.code === 'NOT_FOUND') slotRejected.value = true
+        if (err?.code === 'NOT_FOUND') {
+          if (err.message.includes('證件櫃')) slotRejected.value = true
+          else rejectReason.value = err.message
+        }
         throw err
       }
       debug('Flow', `⑦ 取得訪客證：卡號 ${issued.cardNo}、證號 ${issued.badgeNo}`)
@@ -72,8 +80,8 @@ onMounted(run)
     <StatusPanel
       v-else
       status="error"
-      :title="slotRejected ? $t('printing.checkInFailTitle') : $t('printing.failTitle')"
-      :hint="slotRejected ? $t('printing.slotRejectedHint') : $t('printing.failHint')"
+      :title="slotRejected || rejectReason ? $t('printing.checkInFailTitle') : $t('printing.failTitle')"
+      :hint="slotRejected ? $t('printing.slotRejectedHint') : [rejectReason, $t('printing.failHint')].filter(Boolean).join('\n')"
     >
       <a-space :size="16">
         <a-button size="large" class="kiosk-btn" @click="router.replace('/')">

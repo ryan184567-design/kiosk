@@ -146,7 +146,7 @@ async function assignLockerImpl(slot) {
  */
 async function issueBadgeImpl(visit) {
   const d = await factoryRequest('POST', '/guest/done', {
-    body: { id: visit.reservation?.id, slot: visit.locker?.id, consent_form: visit.agreed ? 1 : 0 },
+    body: { id: visit.reservation?.id, slot: visit.locker?.id, consent_form: visit.agreed ? 1 : 0, guest_name: visit.identity.idCard?.name },
   })
   const cardNo = d.access_card_no ? String(d.access_card_no) : null
   if (!cardNo) {
