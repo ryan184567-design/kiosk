@@ -169,7 +169,7 @@ class AccessSampleService
     // - 共用裝置(OrganizeId = -1)放 ShareDevices，其餘放 OrganizeDevices；查無的裝置(API 失敗或已移除)沿用放 OrganizeDevices
     // - 梯控(有設定可到樓層的裝置)同時放 AccessControlList(依表單設定的通行模式/時段)與 FloorList
     // - 組織裝置須屬於人員所在組織才會生效，不同組織的裝置記 warning 方便現場排查
-    protected function split_devices_by_type(string $accessControlList, string $floorList)
+    protected function split_devices_by_type(array $accessControlList, array $floorList)
     {
         $deviceOrganizeIds = [];
 
