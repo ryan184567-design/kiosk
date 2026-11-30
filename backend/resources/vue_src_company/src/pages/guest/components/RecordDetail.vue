@@ -39,9 +39,6 @@
       <el-button :disabled="!row" @click="emit('print')">
         <i class="fa-solid fa-print rcd__icon" aria-hidden="true"></i>列印訪客單
       </el-button>
-      <el-button type="primary" :disabled="!row" @click="emit('edit')">
-        <i class="fa-regular fa-pen-to-square rcd__icon" aria-hidden="true"></i>編輯
-      </el-button>
     </div>
   </aside>
 </template>
@@ -50,7 +47,7 @@
 File: RecordDetail.vue
 Author: Callum
 Date: 2026-11-19
-Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印與編輯由父層處理。
+Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印由父層處理（2026-11-27 拿掉「編輯」：後端沒有修改訪客記錄的 API）。
 ***************************************** */
 import { computed } from 'vue';
 import { RECORD_STATUS } from '../constants';
@@ -62,7 +59,7 @@ const props = defineProps({
   // 目前選取的訪客記錄（列表單筆資料），沒有選取時為 null。
   row: { type: Object, default: null },
 });
-const emit = defineEmits(['close', 'print', 'edit']);
+const emit = defineEmits(['close', 'print']);
 // 詳情顯示第一位來訪者。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
