@@ -6,14 +6,18 @@ namespace App\Api\Guest\Services;
 use App\Api\Guest\Models\Guest;
 use App\Api\Guest\Models\GuestApply;
 use App\Api\Guest\Models\GuestSlot;
+use App\Api\DataSetting\Models\Doorplate;
+use App\Api\Guest\Models\GuestCompanyMember;
+
 
 use App\Api\Access\Models\AccessCard;
 use App\Api\Access\Services\AccessService;
-use App\Api\DataSetting\Models\Doorplate;
 use App\Support\Dashboard\DashboardReporter;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
 
 use RuntimeException;
 class GuestApplyService
@@ -392,7 +396,7 @@ class GuestApplyService
 
             $cardSlot = GuestSlot::query()->where('name', $apply->id_card_slot_no)->first();
 
-            if (! $cardSlot) {
+            if (!$cardSlot) {
                 throw new RuntimeException(__('api.guest_slot.not_found'), 404);
             }
 
@@ -421,9 +425,49 @@ class GuestApplyService
         return $apply;
     }
 
+    /**
+     * 寄信通知到訪者預約單已核准
+     */
     public function sendEmail()
     {
+        $allSuccess = true;
 
+        $today = date('Y-m-d');
+        $list = GuestApply::query()
+            ->with(['guests'])
+            ->where('visit_date' ,'>', $today)
+            ->whereIn('reservation_status', [GuestApply::STATUS_APPROVED, GuestApply::STATUS_EDIT_APPROVED])
+            ->get();
+
+        foreach($list as $item){
+            // $member = GuestCompanyMember::query()
+            //     ->with('user:id,email')
+            //     ->where('doorplate_id', $item->doorplate_id)
+            //     ->where('member_type', GuestCompanyMember::TYPE_ADMIN)
+            //     ->first();
+
+            $code        = $item->fast_pass_code;
+            $guest_first = $item->guests->first();
+            $email = $guest_first?->email;
+
+            if (!empty($email)) {
+                try {
+                    Mail::raw('您有一筆新的訪客預約單。速通碼: ' . $code, function ($message) use ($email) {
+                        $message->to($email)
+                            ->subject('【訪客系統】新訪客預約通知');
+                    });
+
+                    // 沒有拋例外，代表寄信呼叫成功，接著做後續狀態更改
+                    $item->update([
+                        'reservation_status' => GuestApply::STATUS_NOTIFIED,
+                    ]);
+                } catch (\Throwable $e) {
+                    $allSuccess = false;
+                }
+            }
+        }
+
+        return $allSuccess;
     }
 
     /** 時段格式為 HH:mm~HH:mm（格式已由 Controller 驗證），結束時間必須晚於開始時間 */

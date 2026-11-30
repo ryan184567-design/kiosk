@@ -38,3 +38,8 @@ Schedule::command('guest:stats-aggregate')
 Schedule::command('dashboard:report-heartbeat')
     ->everyMinute()
     ->withoutOverlapping();
+
+// 預約單寄信通知
+Schedule::command('guest:apply-email')
+    ->everyMinute()
+    ->withoutOverlapping();
