@@ -4,7 +4,10 @@ namespace App\Api\Access\Services;
 
 use Illuminate\Support\Carbon;
 use App\Api\Access\Models\AccessFloor;
-use App\Api\Access\Services\AccessService;
+// 測試用
+use App\Api\Access\Services\AccessSampleService as AccessService;
+// 正式用
+// use App\Api\Access\Services\AccessService;
 
 use RuntimeException;
 
@@ -12,21 +15,6 @@ class AccessFloorService
 {
     public function __construct(private AccessService $accessService) {
         $this->accessService = $accessService;
-    }
-
-    /**
-     * 電梯裝置標籤列表
-     */
-    public function elevatorList(){
-        $elevatorFloors = [];
-        foreach ($this->GetElevatorFloorsByDeviceId() as $deviceId => $floorLabels) {
-            $elevatorFloors[$deviceId] = [];
-            foreach ($floorLabels as $floorCode => $floorLabel) {
-                $elevatorFloors[$deviceId][] = ['Floor' => (int) $floorCode, 'Label' => $floorLabel];
-            }
-        }
-
-        return $elevatorFloors;
     }
 
     /**
@@ -39,8 +27,6 @@ class AccessFloorService
         foreach ($devices as $device) {
             $devicesById[$device->DeviceId] = $device;
         }
-
-        // $devicesById[] = "4917b746-9835-47f1-8909-b17462d118cb";
 
         $floorAccessList = AccessFloor::query()->orderBy('floor')->get();
         foreach ($floorAccessList as $floorAccessItem) {
@@ -205,7 +191,24 @@ class AccessFloorService
         }
         $item->floors_by_device = $floorsByDevice;
         $item->ele_group_count = is_array($floorListDecoded) ? count($floorListDecoded) : 0;
-        $item->access_control_count = count((array) json_decode($item->access_control_list, true));
+        $item->access_control_count = count((array) json_decode((string)$item->access_control_list, true));
+    }
+
+    /**
+     * 電梯裝置標籤列表
+     */
+    public function elevatorList(){
+        $elevatorFloors = [];
+        foreach ($this->GetElevatorFloorsByDeviceId() as $deviceId => $floorLabels) {
+            $data = [];
+            $data['deviceId'] = $deviceId;
+            $data['floors'] = [];
+            foreach ($floorLabels as $floorCode => $floorLabel) {
+                $data['floors'][] = ['Floor' => (int) $floorCode, 'Label' => $floorLabel];
+            }
+            $elevatorFloors[] = $data;
+        }
+        return $elevatorFloors;
     }
 
     // 依電梯樓層對照(以 DeviceId 比對)，回傳該裝置的 [樓層代碼 => 樓層名稱]；非電梯回傳空陣列
@@ -229,15 +232,15 @@ class AccessFloorService
         return $result;
     }
 
-    // 電梯樓層對照(來源：電梯廠商 EANF 設定的 L0116/L1732 樓層名稱)
-    // device_ids：這部電梯在群英 GetDevice() 的 DeviceId(可填多台讀頭)，表單/列表依 DeviceId 對到這部電梯
-    // floors：群英 FloorList 的樓層代碼 => 樓層名稱，表單依此產生可到樓層勾選框
+    // 電梯樓層對照(來源：電梯廠商 EANF 設定的樓層名稱)
+    // device_ids：這部電梯在柏聯 GetDevice() 的 DeviceId(可填多台讀頭)，表單/列表依 DeviceId 對到這部電梯
+    // floors：柏聯 FloorList 的樓層代碼 => 樓層名稱，表單依此產生可到樓層勾選框
     public function ElevatorSetting(){
         return
             [
                 [
                     'id' => '01',
-                    'name' => '無障礙左',
+                    'name' => '無障礙電梯(左)',
                     'device_ids' => ['4917b746-9835-47f1-8909-b17462d118cb'], // 無障礙電梯(左)
                     'floors' => [
                         1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F',
@@ -248,7 +251,7 @@ class AccessFloorService
                 ],
                 [
                     'id' => '02',
-                    'name' => '緊急右',
+                    'name' => '緊急電梯(右)',
                     'device_ids' => ['4027176b-ecb9-4fda-aa02-d7ca8437c269'], // 緊急電梯(右)
                     'floors' => [
                         1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F',

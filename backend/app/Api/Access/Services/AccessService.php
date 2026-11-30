@@ -91,7 +91,6 @@ class AccessService
         return $url;
     }
 
-
     // 檢查柏聯 Building API 連線狀態(查詢頁用)
     public function CheckConnection()
     {
@@ -117,10 +116,33 @@ class AccessService
         }
     }
 
-    // 取得指定組織 ID
-    public function GetOrganize(string $firm_name)
+    // 連線柏聯 Building API
+    public function ConnectionApi(string $apiUrlType, array $josnData)
     {
-        $apiUrl = $this->get_building_plus_url("GetOrganize");
+        $apiUrl = $this->get_building_plus_url($apiUrlType);
+        $credentials = $this->get_building_plus_credentials();
+
+        try {
+            $client = new Client();
+            $response = $client->post($apiUrl, [
+                'headers' => [
+                    'Authorization' => "Basic $credentials"
+                ],
+                'json' => empty($josnData) ? (object) [] : $josnData,
+                'timeout' => self::BUILDING_PLUS_QUERY_TIMEOUT,
+                'connect_timeout' => self::BUILDING_PLUS_QUERY_TIMEOUT,
+            ]);
+
+            $result = json_decode($response->getBody()->getContents());
+            return (isset($result->Data) && is_array($result->Data)) ? $result->Data : [];
+        } catch (\Exception $e) {
+            return [];
+        }
+    }
+
+    public function ConnectionApiGet(string $apiUrlType){
+
+        $apiUrl = $this->get_building_plus_url($apiUrlType);
         $credentials = $this->get_building_plus_credentials();
 
         $client = new Client();
@@ -129,11 +151,16 @@ class AccessService
                 'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
             ]
         ]);
-        $result = $response->getBody()->getContents();
 
-        // 將 JSON 字符串轉換為 PHP 對象
-        $result = json_decode($result);
-        $Organizes = $result->Data; //取回的所有公司組織ID及名稱
+        $result = json_decode($response->getBody()->getContents());
+        return (isset($result->Data) && is_array($result->Data)) ? $result->Data : [];
+    }
+
+    // 取得指定組織 ID
+    public function GetOrganize(string $firm_name)
+    {
+        $result = null;
+        $Organizes = $this->ConnectionApiGet("GetOrganize");
 
         foreach ($Organizes as $Organize){
             $OrganizeName = $Organize->OrganizeName; //取出每個組織名
@@ -147,7 +174,7 @@ class AccessService
             }
         }
 
-        if($result){
+        if(!$result){
             throw new RuntimeException(__('api.access.not_found_organize_id'), 404);
         }
     }
@@ -155,50 +182,46 @@ class AccessService
     // 取得組織列表GetOrganize
     public function GetOrganizeList()
     {
-        $apiUrl = $this->get_building_plus_url("GetOrganize");
+        return $this->ConnectionApiGet("GetOrganize");
+    }
 
-        $credentials = $this->get_building_plus_credentials();
+    // 取得通行時段資訊列表 GetSchedule
+    public function GetSchedule($params = [])
+    {
+        return $this->ConnectionApi("GetSchedule", $params);
+    }
 
-        try {
-            $client = new Client();
-            $response = $client->request('GET', $apiUrl, [
-                'headers' => [
-                    'Authorization' => "Basic $credentials"
-                ],
-                'timeout' => self::BUILDING_PLUS_QUERY_TIMEOUT,
-                'connect_timeout' => self::BUILDING_PLUS_QUERY_TIMEOUT,
-            ]);
+    public function buildScheduleWeekSummaries(array $schedules)
+    {
+        $weekDayNames = array('日', '一', '二', '三', '四', '五', '六');
 
-            $result = json_decode($response->getBody()->getContents());
-            return (isset($result->Data) && is_array($result->Data)) ? $result->Data : [];
-        } catch (\Exception $e) {
-            return [];
+        foreach ($schedules as $schedule) {
+            $summaries = array();
+
+            if (isset($schedule->WeekList) && is_array($schedule->WeekList)) {
+                foreach ($schedule->WeekList as $weekType) {
+                    if (isset($weekType->DayList) && is_array($weekType->DayList)) {
+                        foreach ($weekType->DayList as $day) {
+                            $dayLabel = isset($weekDayNames[$day->WeekDay]) ? $weekDayNames[$day->WeekDay] : $day->WeekDay;
+                            $summaries[] = "週{$dayLabel} {$day->StartTime}~{$day->EndTime}";
+                        }
+                    }
+                }
+            }
+
+            unset($schedule->DateList);
+            unset($schedule->WeekList);
+            unset($schedule->ResultList);
+            $schedule->WeekSummary = implode('、', $summaries);
         }
+
+        return $schedules;
     }
 
     // 取得裝置資訊列表GetDevice
     public function GetDevice($params = [])
     {
-        $apiUrl = $this->get_building_plus_url("GetDevice");
-
-        $credentials = $this->get_building_plus_credentials();
-
-        try {
-            $client = new Client();
-            $response = $client->post($apiUrl, [
-                'headers' => [
-                    'Authorization' => "Basic $credentials"
-                ],
-                'json' => empty($params) ? (object) [] : $params,
-                'timeout' => self::BUILDING_PLUS_QUERY_TIMEOUT,
-                'connect_timeout' => self::BUILDING_PLUS_QUERY_TIMEOUT,
-            ]);
-            $result = json_decode($response->getBody()->getContents());
-
-            return (isset($result->Data) && is_array($result->Data)) ? $result->Data : [];
-        } catch (\Exception $e) {
-            return [];
-        }
+        return $this->ConnectionApi("GetDevice", $params);
     }
 
     // 依 GetDevice() 的裝置歸屬，把本地設定的卡機/梯控拆成 AddPerson 的 OrganizeDevices 與 ShareDevices：
@@ -273,10 +296,12 @@ class AccessService
     {
         // 卡號轉成4H10D格式
         $four_h10d = $this->convert_four_h10d_card($card_number);
+
+        $OrganizeId = $this->get_guest_organize_id();
         // 获取 API 地址
         $apiUrl = $this->get_building_plus_url("AddPerson");
         //先獲取訪客唯一值組織ID
-        $OrganizeId = $this->get_guest_organize_id();
+
 
         $credentials = $this->get_building_plus_credentials();
 
@@ -408,5 +433,20 @@ class AccessService
         }
 
         return true;
+    }
+
+
+    public function GetSampleOrganize(){
+        return '{"Code":200,"Msg":"成功","Data":[{"OrganizeId":"84aefd26-06c8-4949-851e-6f14d22d0c38","OrganizeName":"住戶"},{"OrganizeId":"3ffa6dd4-0a41-44fa-a6e9-6d1deb362673","OrganizeName":"訪客"}]}';
+    }
+    public function GetSampleDevice()
+    {
+        return '{"Code":200,"Msg":"成功","Data":[{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"bd696c11-e054-45f2-9e97-493b96c3b5f4","DeviceName":"A棟B1入口","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"729d9e80-8b40-4891-b153-b88a0919d205","DeviceName":"大門內","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"e421d247-0d79-4358-b430-fb2fac2c796d","DeviceName":"大門外","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"4917b746-9835-47f1-8909-b17462d118cb","DeviceName":"無障礙電梯(左)","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"4027176b-ecb9-4fda-aa02-d7ca8437c269","DeviceName":"緊急電梯(右)","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"}]}';
+    }
+
+    public function GetSampleSchedule()
+    {
+        return '{"Code":200,"Msg":"成功","Data":[{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee"}],"ResultList":[{"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"-1","OrganizeName":null,"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee","Name":"全時段"},{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab"}],"ResultList":[{"ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"84aefd26-06c8-4949-851e-6f14d22d0c38","OrganizeName":"住戶","ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab","Name":"全時段"},{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168"}],"ResultList":[{"ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"3ffa6dd4-0a41-44fa-a6e9-6d1deb362673","OrganizeName":"訪客","ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168","Name":"All"}]}';
+
     }
 }

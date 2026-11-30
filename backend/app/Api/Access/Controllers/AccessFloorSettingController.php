@@ -6,7 +6,10 @@ use App\Support\Http\Controllers\BaseApiController;
 use Illuminate\Http\Request;
 
 use App\Api\Access\Services\AccessFloorService;
-
+// 測試用
+use App\Api\Access\Services\AccessSampleService as AccessService;
+// 正式用
+// use App\Api\Access\Services\AccessService;
 use App\Api\Access\Models\AccessFloor;
 
 class AccessFloorSettingController extends BaseApiController
@@ -33,19 +36,42 @@ class AccessFloorSettingController extends BaseApiController
      * @api-response-field data.floor[].ele_group_count int 設定了可到樓層的電梯（卡機）數
      * @api-response-field data.floor[].access_control_count int 梯控卡機數
      * @api-response-field data.elevator array 電梯樓層列表
-     * @api-response-field data.elevator[].key string 裝置ID
-     * @api-response-field data.elevator[].key.Floor int 樓層代碼
-     * @api-response-field data.elevator[].key.Label string 樓層名稱
+     * @api-response-field data.elevator[].deviceId string 裝置ID
+     * @api-response-field data.elevator[].floors array 樓層對照列表
+     * @api-response-field data.elevator[].floors[].Floor int 樓層代碼
+     * @api-response-field data.elevator[].floors[].Label string 樓層名稱
+     * @api-response-field data.schedule array 通行時間列表
+     * @api-response-field data.schedule[].OrganizeId string 使用的組織ID(-1 為不指定)
+     * @api-response-field data.schedule[].OrganizeName string 組織名稱
+     * @api-response-field data.schedule[].ScheduleId string 通行時段ID
+     * @api-response-field data.schedule[].Name string 通行時段名稱
+     * @api-response-field data.schedule[].WeekSummary string 通行時間段
+     * @api-response-field data.device array 裝置列表
+     * @api-response-field data.device[].AccessModeList array 認證模組列表
+     * @api-response-field data.device[].AccessModeList[].AccessModeType int 認證模組類型
+     * @api-response-field data.device[].AccessModeList[].Description string 認證模組描述
+     * @api-response-field data.device[].DeviceId string 裝置ID
+     * @api-response-field data.device[].DeviceName string 裝置名稱
+     * @api-response-field data.device[].OrganizeId string 裝置使用組織ID(-1 為不指定)
+     * @api-response-field data.device[].OrganizeName string 裝置使用組織名稱
+     * @api-response-field data.device[].DeviceType string 裝置使用類型
+     * @api-response-field data.organizeList[] array 組織列表
+     * @api-response-field data.organizeList[].OrganizeId string 組織ID
+     * @api-response-field data.organizeList[].OrganizeName string 組織名稱
      */
-    public function indexFloorAccess(Request $request, AccessFloorService $access)
+    public function indexFloorAccess(Request $request, AccessFloorService $accessFloorService, AccessService $accessSerivce)
     {
-        $items = collect($access->getFloorAccessList())
+        $items = collect($accessFloorService->getFloorAccessList())
             ->map(fn (AccessFloor $item) => $this->presentListItem($item))
             ->all();
 
-        $elevatorList = $access->elevatorList();
+        $elevatorList = $accessFloorService->elevatorList();
+        $schedule = $accessSerivce->GetSchedule();
+        $scheduleList = $accessSerivce->buildScheduleWeekSummaries($schedule);
+        $deviceList = $accessSerivce->GetDevice();
+        $organizeList = $accessSerivce->GetOrganizeList();
 
-        return $this->success(['floor' => $items, 'elevator'=> $elevatorList]);
+        return $this->success(['floor' => $items, 'elevator'=> $elevatorList, 'schedule' => $scheduleList, 'device' => $deviceList, 'organizeList' => $organizeList]);
     }
 
     /**
