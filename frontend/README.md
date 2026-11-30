@@ -187,7 +187,7 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 ## 環境需求
 
 - Node.js **20.19 以上**（建議 LTS）
-- npm
+- npm（僅開發 / 建置的電腦需要；現場訪客機只需 Node.js，見「現場部署」）
 
 ## 專案結構
 
@@ -204,8 +204,15 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 │  ├─ styles/           全域樣式
 │  └─ views/            各步驟畫面
 ├─ public/              靜態資源
-├─ server/index.js      正式環境服務（Express：提供 dist + SPA fallback + /health）
+├─ server/index.js      正式環境服務（Express：提供 dist/public + SPA fallback + /health）
+├─ server/paths.js      .env、logs、網頁檔等路徑（原始碼執行與打包後執行共用）
+├─ dist/                npm run build 產出（現場更新只需替換此目錄）
+│  ├─ server.mjs        打包後的本機服務（含所有套件，現場不需 node_modules）
+│  ├─ raw-print.ps1     Windows RAW 列印腳本
+│  ├─ version.json      版本、git 版號、建置時間
+│  └─ public/           網頁檔
 ├─ scripts/
+│  ├─ build-server.mjs  將 server/ 打包成 dist/server.mjs（npm run build 自動執行）
 │  ├─ linux/            systemd 開機自啟安裝 / 移除腳本
 │  └─ windows/          工作排程器開機自啟安裝 / 移除腳本
 ├─ logs/                Windows 服務日誌（logs/service.log）
@@ -295,8 +302,8 @@ npm run dev        # http://localhost:5173（訪客螢幕）、http://localhost:
 
 ```bash
 npm install
-npm run build      # 產生 dist/
-npm start          # http://<本機IP>:3000
+npm run build      # 產生 dist/（網頁檔 dist/public + 本機服務 dist/server.mjs）
+npm start          # node dist/server.mjs → http://<本機IP>:3000
 # 或一次完成：npm run serve
 ```
 
@@ -304,14 +311,66 @@ npm start          # http://<本機IP>:3000
 
 > 每次更新程式碼後都需重新 `npm run build`，並重新啟動服務。
 
+## 現場部署
+
+`npm run build` 會把網頁與本機服務（含 express、socket.io 等所有套件）都打包進 `dist/`，
+現場訪客機**只需要 Node.js，不需要 npm install、`node_modules`、`src/`、`server/` 原始碼**。
+
+現場目錄結構（`.env`、`logs/` 在 `dist/` 外面，更新不會被覆蓋）：
+
+```text
+C:\visitor-front\          （位置可自訂，路徑建議不含中文與空白）
+├─ dist\                   ← 每次更新只替換這個目錄
+├─ scripts\windows\        開機自啟、kiosk 腳本（首次安裝帶過去，腳本有改版時才需更新）
+├─ .env.example            設定範本（安裝時若沒有 .env 會自動複製一份）
+├─ .env                    現場設定（安裝後產生，更新時不要覆蓋）
+└─ logs\                   自動產生
+```
+
+### 首次安裝（Windows）
+
+1. 現場電腦安裝 [Node.js LTS](https://nodejs.org/)（**系統層級安裝**，預設 `C:\Program Files\nodejs`，SYSTEM 帳號才能執行）
+2. 開發機執行 `npm run build`
+3. 將以下檔案複製到現場目錄（例如 `C:\visitor-front\`）：
+   - `dist\`（整個目錄）
+   - `scripts\windows\`（整個目錄，保持 `scripts\windows\` 這層結構，`scripts\linux\`、`scripts\build-server.mjs` 不需要）
+   - `.env.example`
+4. 以 **系統管理員身分** 開啟 PowerShell，進入現場目錄後安裝服務（加 `-Kiosk` 會一併設定開機全螢幕訪客畫面，見「Kiosk 模式」）：
+   ```powershell
+   cd C:\visitor-front
+   powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1 -Kiosk
+   ```
+5. 開啟 `http://localhost:3000/staff` → 系統設定，填寫後端 API（`FACTORY_*`）、印表機、證件掃描器等設定
+   （也可直接編輯 `.env`，參考 `.env.example` 的說明）
+6. 開啟 `http://localhost:<PORT>/health` 確認回傳 `{"status":"ok"}`；需要時執行 `netplwiz` 設定自動登入
+
+### 日常更新
+
+1. 開發機執行 `npm run build`，確認 `dist\version.json` 的版號是要上線的版本
+2. 將整個 `dist\` 複製到現場目錄，**整個取代**舊的 `dist\`（先刪除舊目錄再貼上，避免殘留舊檔）
+3. 重新啟動服務（系統管理員 PowerShell）：
+   ```powershell
+   Stop-ScheduledTask  -TaskName visitor-front
+   Start-ScheduledTask -TaskName visitor-front
+   ```
+   或在櫃台螢幕 `/staff` 系統設定中重新啟動服務、或直接重新開機
+4. 開啟 `http://localhost:<PORT>/health` 確認服務正常，訪客畫面重新整理即為新版（`index.html` 不快取）
+5. 新版本若新增設定，參考新的 `.env.example` 補到 `.env`，或於 `/staff` 系統設定填寫
+
+> 舊版現場（以 `server\index.js` 啟動）第一次改用此方式時，需同時更新 `scripts\windows\`
+> （新版 `start.bat` 會優先執行 `dist\server.mjs`），之後就只需替換 `dist\`。
+>
+> `npm run print:test`、`print:list`、`idcard:test` 等測試工具仍使用原始碼，需在有 `node_modules` 的環境執行。
+
 ---
 
 ## 開機自動啟動
 
 ### Linux（systemd）
 
+現場同樣只需 Node.js 與 `dist/`、`scripts/linux/`、`.env.example`（在開發機 `npm run build` 後複製過去），不需 npm install：
+
 ```bash
-npm install && npm run build
 sudo bash scripts/linux/install-service.sh            # 預設以目前 sudo 的使用者身分執行
 # 或指定執行身分：sudo bash scripts/linux/install-service.sh www-data
 ```
@@ -332,10 +391,10 @@ sudo bash scripts/linux/uninstall-service.sh
 
 ### Windows（工作排程器）
 
-以 **系統管理員身分** 開啟 PowerShell，於專案目錄執行：
+現場電腦的完整安裝步驟見「現場部署 → 首次安裝」。目錄中需已有 `dist\server.mjs`（`npm run build` 產生），
+以 **系統管理員身分** 開啟 PowerShell，於專案（或現場）目錄執行：
 
 ```powershell
-npm install; npm run build
 powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1
 ```
 
@@ -350,7 +409,8 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1
 
 ```powershell
 Get-ScheduledTask visitor-front | Select-Object TaskName, State
-# 更新 build 後重啟：重新執行 install-task.ps1，或重新開機
+# 更新 dist 後重啟
+Stop-ScheduledTask -TaskName visitor-front; Start-ScheduledTask -TaskName visitor-front
 powershell -ExecutionPolicy Bypass -File scripts\windows\uninstall-task.ps1   # 停止並移除
 ```
 

@@ -4,11 +4,9 @@
 // - 寫入後同步更新 process.env：每次使用時才讀取的設定（印表機、記錄、PIN、前端設定）立即生效
 // - apply：live = 立即生效 ｜ reload = 畫面重新整理後生效 ｜ restart = 需重新啟動服務 ｜ kiosk = 下次開啟 Kiosk 瀏覽器生效
 import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { ENV_FILE } from './paths.js'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-export const ENV_FILE = path.resolve(__dirname, '../.env')
+export { ENV_FILE }
 
 const LOG_LEVEL_OPTIONS = [
   { value: 'debug', label: 'debug（全部）' },

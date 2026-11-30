@@ -25,6 +25,9 @@ export default defineConfig({
     },
   },
   build: {
+    // 網頁檔輸出到 dist/public；本機服務另由 scripts/build-server.mjs 打包成 dist/server.mjs
+    // （現場更新時只需替換整個 dist/，見 README「更新現場」）
+    outDir: 'dist/public',
     // Vite 8 預設的 Oxc minifier 會使 vue-router 的 useRouter()/useRoute() 在正式版回傳 undefined，
     // 改用 terser 壓縮以確保正確
     minify: 'terser',

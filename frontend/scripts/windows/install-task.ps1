@@ -27,7 +27,7 @@ if (-not $nodeCmd) {
 }
 $nodeExe = $nodeCmd.Source
 
-if (-not (Test-Path (Join-Path $projectDir 'dist\index.html'))) {
+if (-not (Test-Path (Join-Path $projectDir 'dist\server.mjs'))) {
     Write-Error '找不到 dist\，請先在專案目錄執行：npm install; npm run build'
     exit 1
 }

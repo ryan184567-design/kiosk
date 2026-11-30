@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
+use chillerlan\QRCode\Output\QROutputInterface;
 
 use RuntimeException;
 class GuestApplyService
@@ -469,7 +472,7 @@ class GuestApplyService
         $today = date('Y-m-d');
         $list = GuestApply::query()
             ->with(['guests'])
-            ->where('visit_date' ,'>', $today)
+            ->where('visit_date' ,'>=', $today)
             ->whereIn('reservation_status', [GuestApply::STATUS_APPROVED, GuestApply::STATUS_EDIT_APPROVED])
             ->get();
 
@@ -483,10 +486,12 @@ class GuestApplyService
             $code        = $item->fast_pass_code;
             $guest_first = $item->guests->first();
             $email = $guest_first?->email;
-
+            \Log::info('sendEmail: ' . $email . ' code: ' . $code);
             if (!empty($email)) {
                 try {
-                    Mail::raw('您有一筆新的訪客預約單。速通碼: ' . $code, function ($message) use ($email) {
+                    $qrPng = $this->makeQrPng($code);
+
+                    Mail::send('emails.guest_apply_notify', ['code' => $code, 'qrPng' => $qrPng], function ($message) use ($email) {
                         $message->to($email)
                             ->subject('【訪客系統】新訪客預約通知');
                     });
@@ -496,12 +501,26 @@ class GuestApplyService
                         'reservation_status' => GuestApply::STATUS_NOTIFIED,
                     ]);
                 } catch (\Throwable $e) {
+                    Log::error('sendEmail failed: ' . $email, ['exception' => $e]);
                     $allSuccess = false;
                 }
             }
         }
 
         return $allSuccess;
+    }
+
+    /** 產生內容為速通碼的 QR Code PNG 二進位資料（以 CID 內嵌於信件，Gmail 等不支援 data URI） */
+    private function makeQrPng(string $content): string
+    {
+        $options = new QROptions([
+            'outputType'   => QROutputInterface::GDIMAGE_PNG,
+            'outputBase64' => false,
+            'scale'        => 8,
+            'quietzoneSize'=> 2,
+        ]);
+
+        return (new QRCode($options))->render($content);
     }
 
     /** 時段格式為 HH:mm~HH:mm（格式已由 Controller 驗證），結束時間必須晚於開始時間 */

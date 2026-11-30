@@ -5,7 +5,6 @@ import express from 'express'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { attachRealtime } from './realtime.js'
 import { printBadge } from './printer/index.js'
 import { createSettingsRouter } from './settingsRoutes.js'
@@ -13,11 +12,12 @@ import { getScanner, startScanner } from './idscanner/index.js'
 import { getClientConfig } from './envSettings.js'
 import { createFactoryRouter } from './factoryApi.js'
 import { logger, writeLog } from './logger.js'
+import { ENV_FILE, PUBLIC_DIR } from './paths.js'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-// 以專案根目錄的 .env 為準（不受啟動時所在目錄影響）
-dotenv.config({ path: path.resolve(__dirname, '../.env'), quiet: true })
-const distDir = path.resolve(__dirname, '../dist')
+// 以專案根目錄的 .env 為準（不受啟動時所在目錄影響；打包後同樣讀 dist/ 上一層的 .env）
+dotenv.config({ path: ENV_FILE, quiet: true })
+// 只對外提供網頁檔目錄（dist/public），dist/server.mjs 等伺服器檔案不會被下載
+const distDir = PUBLIC_DIR
 const indexHtml = path.join(distDir, 'index.html')
 
 const HOST = process.env.HOST || '0.0.0.0'

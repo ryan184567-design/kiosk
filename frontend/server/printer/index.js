@@ -24,14 +24,10 @@ import fs from 'node:fs/promises'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { EscPos } from './escpos.js'
 import { logger } from '../logger.js'
 import { getPrinterSettings } from './settings.js'
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const LOG_DIR = path.resolve(__dirname, '../../logs')
-const RAW_PRINT_PS1 = path.resolve(__dirname, '../../scripts/windows/raw-print.ps1')
+import { LOG_DIR, RAW_PRINT_PS1 } from '../paths.js'
 
 // 每次列印時讀取（見 ./settings.js）
 function getConfig() {

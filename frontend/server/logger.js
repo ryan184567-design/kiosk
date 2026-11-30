@@ -7,10 +7,9 @@
 //   APP_ENV     記錄中的環境名稱，預設 production
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { LOG_DIR } from './paths.js'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-export const LOG_DIR = path.resolve(__dirname, '../logs')
+export { LOG_DIR }
 const FILE_PREFIX = 'visitor-'
 
 export const LEVELS = { debug: 10, info: 20, warning: 30, error: 40 }

@@ -138,13 +138,18 @@ async function assignLockerImpl(slot) {
 }
 
 /**
- * 完成報到並取得門禁卡號（guest/done）：寫入證件櫃與同意書，回傳門禁卡號（QR Code 內容）
+ * 完成報到並取得門禁卡號（guest/done）：寫入證件櫃、同意書與證件姓名（guest_name），回傳門禁卡號（QR Code 內容）
  * @returns {{ cardNo: string|null, qrContent: string, badgeNo: string, guestCount: number }}
  *   cardNo：後端回傳的門禁卡號（access_card_no），未回傳時為 null
  *   qrContent：訪客證 QR Code 內容，為門禁卡號；未回傳時暫以預約單號代替
  * @throws {Error} 證件櫃已被占用、預約狀態不符時 err.code 為 NOT_FOUND
  */
 async function issueBadgeImpl(visit) {
+  // guest_name：證件上的姓名（掃描或手動輸入）；人臉辨識路徑沒有證件資料，改用預約的訪客姓名
+  const guestName = (visit.identity?.idCard?.name || visit.visitor?.name || '').trim()
+  if (!visit.identity?.idCard?.name) {
+    logWarning('API', `無證件姓名（人臉辨識），guest_name 以預約訪客姓名「${guestName}」代替`)
+  }
   const d = await factoryRequest('POST', '/guest/done', {
     body: { id: visit.reservation?.id, slot: visit.locker?.id, consent_form: visit.agreed ? 1 : 0, guest_name: visit.identity.idCard?.name },
   })

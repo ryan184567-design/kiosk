@@ -31,7 +31,7 @@ if [[ -z "$NODE_BIN" ]]; then
   exit 1
 fi
 
-if [[ ! -f "$PROJECT_DIR/dist/index.html" ]]; then
+if [[ ! -f "$PROJECT_DIR/dist/server.mjs" ]]; then
   echo "找不到 dist/，請先在專案目錄執行：npm install && npm run build" >&2
   exit 1
 fi
@@ -53,7 +53,7 @@ User=${RUN_USER}
 WorkingDirectory=${PROJECT_DIR}
 EnvironmentFile=-${PROJECT_DIR}/.env
 Environment=NODE_ENV=production
-ExecStart=${NODE_BIN} ${PROJECT_DIR}/server/index.js
+ExecStart=${NODE_BIN} ${PROJECT_DIR}/dist/server.mjs
 Restart=always
 RestartSec=5
 

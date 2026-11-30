@@ -8,8 +8,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "start": "node server/index.js",
+    "build": "vite build && node scripts/build-server.mjs",
+    "build:web": "vite build",
+    "start": "node dist/server.mjs",
+    "start:src": "node server/index.js",
     "dev:server": "node --watch server/index.js",
     "print:test": "node server/printer/test-print.js",
     "print:list": "node server/printer/list-printers.js",
