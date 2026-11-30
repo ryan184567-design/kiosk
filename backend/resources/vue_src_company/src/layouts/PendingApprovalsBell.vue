@@ -101,9 +101,9 @@ function guestName(item){
   const count = item.guest_count ?? item.guests?.length ?? 1;
   return count > 1 ? `${name} 等 ${count} 人` : name;
 }
+// 公司端口的受訪公司一定是自己，所以箭頭後面顯示受訪人（管理後臺的鈴鐺顯示的是受訪公司）。
 function hostName(item){
-  const company = item.company_name || '（未指定受訪公司）';
-  return item.floor ? `${company} ${item.floor}F` : company;
+  return item.host_name || '（未填受訪人）';
 }
 // 連續開關面板時，只採用最後一次查詢的結果。
 let loadSeq = 0;

@@ -15,15 +15,17 @@
           會出現在「訪客審核」由公司管理員或審核者處理。設定只影響之後新增或修改的預約，已在待審核的預約仍需審核。
         </p>
       </div>
+      <!-- 讀到目前的設定才顯示開關，避免讀取中或讀取失敗時顯示錯的狀態。 -->
       <el-switch
+        v-if="loaded"
         v-model="approvalRequired"
         :loading="saving"
-        :disabled="!company.loaded"
         inline-prompt
         active-text="需要"
         inactive-text="免審核"
         :before-change="confirmChange"
       />
+      <span v-else class="cs-pending">{{ loadError ? '無法讀取' : '讀取中…' }}</span>
     </div>
   </section>
 </template>
@@ -41,6 +43,7 @@ import { saveApprovalSetting } from '../../api/company';
 import { applyCompany, company, companyLabel, loadCompany } from '../../stores/company';
 
 const approvalRequired = ref(true);
+const loaded = ref(false);
 const saving = ref(false);
 const loadError = ref('');
 
@@ -75,6 +78,7 @@ onMounted(async () => {
     return;
   }
   approvalRequired.value = company.approvalRequired;
+  loaded.value = true;
 });
 </script>
 
@@ -107,6 +111,11 @@ onMounted(async () => {
 }
 .cs-label{
   font-weight: 600;
+}
+.cs-pending{
+  flex-shrink: 0;
+  color: #9ca3af;
+  font-size: 13px;
 }
 .cs-desc{
   margin: 8px 0 0;

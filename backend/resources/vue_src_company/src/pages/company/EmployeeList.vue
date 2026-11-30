@@ -127,6 +127,13 @@ async function load(){
   }
   items.value = result.data.items || [];
   total.value = result.data.total ?? 0;
+  // 移除（或改身分後被篩掉）最後一頁的最後一筆時，目前頁碼會超出範圍：退回最後一頁重新讀取，
+  // 否則畫面是空的，而且總筆數不超過一頁時分頁按鈕也不會出現，回不去。
+  const lastPage = Math.max(1, Math.ceil(total.value / pageSize));
+  if(page.value > lastPage){
+    page.value = lastPage;
+    await load();
+  }
 }
 function search(){
   page.value = 1;
