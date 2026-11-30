@@ -165,7 +165,7 @@ class AccessFloorService
     }
 
     // 列表頁用：由 floor_list(JSON) 逐台電梯列出可到樓層(樓層代碼換成樓層名稱，對不到的保留代碼)與梯控卡機數
-    protected function attachFloorListSummary(AccessFloor $item, $devicesById = [])
+    protected function attachFloorListSummary(AccessFloor $item, array $devicesById = [])
     {
         $floorListDecoded = json_decode($item->floor_list, true);
         $floorsByDevice = [];

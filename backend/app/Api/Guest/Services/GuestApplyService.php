@@ -11,7 +11,10 @@ use App\Api\Guest\Models\GuestCompanyMember;
 
 
 use App\Api\Access\Models\AccessCard;
-use App\Api\Access\Services\AccessService;
+// 測試用
+use App\Api\Access\Services\AccessSampleService as AccessService;
+// 正式用
+// use App\Api\Access\Services\AccessService;
 use App\Support\Dashboard\DashboardReporter;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;

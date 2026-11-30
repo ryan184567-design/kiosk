@@ -126,7 +126,9 @@ class AccessSampleService
     // 取得通行時段資訊列表 GetSchedule
     public function GetSchedule($params = [])
     {
-        return json_decode($this->GetSampleSchedule());
+        $result = json_decode($this->GetSampleSchedule());
+        return (isset($result->Data) && is_array($result->Data)) ? $result->Data : [];
+
     }
 
     public function buildScheduleWeekSummaries(array $schedules)
@@ -159,7 +161,8 @@ class AccessSampleService
     // 取得裝置資訊列表GetDevice
     public function GetDevice($params = [])
     {
-        return json_decode($this->GetSampleDevice());
+        $result = json_decode($this->GetSampleDevice());
+        return (isset($result->Data) && is_array($result->Data)) ? $result->Data : [];
     }
 
     // 依 GetDevice() 的裝置歸屬，把本地設定的卡機/梯控拆成 AddPerson 的 OrganizeDevices 與 ShareDevices：
