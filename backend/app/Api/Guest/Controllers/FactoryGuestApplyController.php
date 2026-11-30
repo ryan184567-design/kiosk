@@ -154,6 +154,7 @@ class FactoryGuestApplyController extends BaseApiController
      * 查無資料（預約單查詢不到，狀態不符、證件櫃使用中）回 404。
      * @api-request-field id int 預約單ID
      * @api-request-field slot int 證件櫃ID
+     * @api-request-field guest_name string 證件人名稱
      * @api-request-field consent_form int 訪客同意書
      * @api-request-example {"id": 1, "slot": 2, "consent_form": 1}
      * @api-response-field data.id int 預約單ID
@@ -166,6 +167,7 @@ class FactoryGuestApplyController extends BaseApiController
         $data = $this->validateInput($request, [
             'id' => 'required|int',
             'slot' => 'required|int',
+            'guest_name' => 'required|string|max:100',
             'consent_form' => 'required|int|max:1',
         ]);
 
@@ -174,6 +176,7 @@ class FactoryGuestApplyController extends BaseApiController
                 $data['id'],
                 $data['slot'],
                 $data['consent_form'],
+                $data['guest_name'],
             );
         } catch (RuntimeException $e) {
             return $this->failFromService($e);
@@ -194,7 +197,7 @@ class FactoryGuestApplyController extends BaseApiController
      * 訪客在訪客機辦離場，使用門禁卡號比對已到的預約單，並將門禁卡號、速通碼、證件櫃清除
      * 查無資料（預約單查詢不到，證件櫃查詢不到）回 404。
      * @api-request-field card_no string 門禁卡號
-     * @api-request-example {"card_no": 2548932547}
+     * @api-request-example {"card_no": "2548932547"}
      * @api-response-empty
      */
     public function leave(Request $request, GuestApplyService $service)

@@ -334,9 +334,9 @@ class GuestApplyService
     /**
      * 訪客報到後資料寫入與回傳
      */
-    public function checkDone(int $id, int $slot, int $consentForm)
+    public function checkDone(int $id, int $slot, int $consentForm, string $guest_name)
     {
-        $apply = DB::connection('site_current')->transaction(function () use ($id, $slot, $consentForm) {
+        $apply = DB::connection('site_current')->transaction(function () use ($id, $slot, $consentForm, $guest_name) {
             // 先鎖預約單，避免同一筆被同時報到兩次
             $apply = GuestApply::query()->lockForUpdate()->find($id);
             if (! $apply) {
@@ -371,6 +371,15 @@ class GuestApplyService
                 'status' => GuestSlot::STATUS_USED,
             ]);
 
+            $apply->loadMissing('guests');
+            $guest_check = 2;
+            foreach ($apply->guests as $guest) {
+                if (trim((string) $guest->name) === trim($guest_name)) {
+                    $guest_check = 1;
+                    break;
+                }
+            }
+
             // 更新訪客預約單
             $apply->update([
                 'id_card_slot_no' => $cardSlot->name,
@@ -378,6 +387,7 @@ class GuestApplyService
                 'reservation_status' => GuestApply::STATUS_CHECKED_IN,
                 'check_in_at' => now(),
                 'access_card_no' => $card->card_number,
+                'check_guest_name' => $guest_check
             ]);
 
             return $apply;
