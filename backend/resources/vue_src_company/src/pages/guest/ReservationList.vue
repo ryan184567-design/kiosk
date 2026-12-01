@@ -3,7 +3,7 @@
     <!-- 頁籤列：預約列表、待審核、今日預約、行事曆檢視是切換檢視；「新增預約」是開對話框。 -->
     <nav class="rsv-tabs" aria-label="預約管理檢視">
       <button v-for="tab in TABS" :key="tab.key" type="button" class="rsv-tab" :class="{ 'rsv-tab--active': view === tab.key }" @click="selectTab(tab.key)">
-        <i :class="tab.icon" aria-hidden="true"></i>{{ tab.label }}
+        <LineIcon :name="tab.icon" />{{ tab.label }}
         <span v-if="tab.key === 'pending' && pendingCount > 0" class="rsv-tab__badge" :aria-label="`${pendingCount} 筆待審核`">{{ pendingCount }}</span>
       </button>
     </nav>
@@ -15,7 +15,7 @@
         <label class="rsv-field">
           <span class="rsv-label">關鍵字</span>
           <el-input v-model="filters.keyword" placeholder="預約單號 / 受訪人 / 來訪者姓名" clearable class="rsv-keyword" @keyup.enter="handleSearch">
-            <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
+            <template #prefix><LineIcon name="search" /></template>
           </el-input>
         </label>
         <!-- 「待審核」頁籤的狀態固定是待審核、「今日預約」頁籤的日期固定是今天，所以隱藏對應的篩選。 -->
@@ -27,14 +27,14 @@
         </label>
         <label v-if="view !== 'today'" class="rsv-field">
           <span class="rsv-label">預約日期</span>
-          <el-date-picker v-model="filters.range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" class="rsv-range" />
+          <el-date-picker v-model="filters.range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" :prefix-icon="BLANK_DATE_ICON" class="rsv-range" />
         </label>
         <div class="rsv-buttons">
           <el-button type="primary" @click="handleSearch">
-            <i class="fa-solid fa-magnifying-glass rsv-page__icon" aria-hidden="true"></i>查詢
+            <LineIcon name="search" class="rsv-page__icon" />查詢
           </el-button>
           <el-button @click="handleClear">
-            <i class="fa-solid fa-rotate rsv-page__icon" aria-hidden="true"></i>清除
+            <LineIcon name="refresh" class="rsv-page__icon" />清除
           </el-button>
         </div>
       </div>
@@ -43,7 +43,7 @@
       <div class="rsv-head">
         <h3 class="rsv-title">{{ listTitle }} <span class="rsv-count">（共 {{ total }} 筆）</span></h3>
         <el-button type="primary" @click="openCreate()">
-          <i class="fa-solid fa-plus rsv-page__icon" aria-hidden="true"></i>新增預約
+          <LineIcon name="plus" class="rsv-page__icon" />新增預約
         </el-button>
       </div>
       <LoadErrorAlert v-if="loadError" class="rsv-page__notice" :message="loadError" @retry="loadRows" />
@@ -109,16 +109,18 @@ import { PENDING_STATUSES, RESERVATION_STATUS } from './constants';
 import { formatDate, todayString } from './format';
 import { pendingApprovals } from '../../stores/pendingApprovals';
 import { useVisitReasons } from './useVisitReasons';
+import LineIcon from './components/LineIcon.vue';
+import { BLANK_DATE_ICON } from './components/dateIcon';
 const { reasonLabel } = useVisitReasons();
 // 頁籤順序與圖示照設計稿：預約列表、新增預約、待審核、今日預約、行事曆檢視。
 // key 是檢視名稱。list／pending／today 共用下面的表格，只是預設條件不同；calendar 是行事曆；
 // create 不是檢視，點了是開新增預約對話框（見 selectTab）。
 const TABS = [
-  { key: 'list', label: '預約列表', icon: 'fa-regular fa-calendar-days' },
-  { key: 'create', label: '新增預約', icon: 'fa-regular fa-calendar-plus' },
-  { key: 'pending', label: '待審核', icon: 'fa-regular fa-calendar-check' },
-  { key: 'today', label: '今日預約', icon: 'fa-regular fa-calendar' },
-  { key: 'calendar', label: '行事曆檢視', icon: 'fa-regular fa-calendar-days' },
+  { key: 'list', label: '預約列表', icon: 'calendar-two' },
+  { key: 'create', label: '新增預約', icon: 'calendar-plus' },
+  { key: 'pending', label: '待審核', icon: 'screen-check' },
+  { key: 'today', label: '今日預約', icon: 'calendar-dots' },
+  { key: 'calendar', label: '行事曆檢視', icon: 'calendar-grid' },
 ];
 const LIST_TITLES = { list: '預約列表', pending: '待審核預約', today: '今日預約' };
 const view = ref('list');

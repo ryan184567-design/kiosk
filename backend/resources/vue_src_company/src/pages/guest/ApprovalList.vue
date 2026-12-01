@@ -3,11 +3,11 @@
     <!-- 統計卡片分兩組、互不干擾：狀態組(前三張＝下方頁籤)、日期組(後兩張＝來訪日期)。
          再點一次已選取的卡片＝取消。規則說明見 useApprovalQuery.js。 -->
     <div class="apv__stats">
-      <StatCard icon="fa-regular fa-hourglass-half" label="待審核" :value="summary.pending" tone="blue" clickable :active="activeTab === 'pending'" @click="toggleStatus('pending')" />
-      <StatCard icon="fa-regular fa-circle-check" label="已核准" :value="summary.approved" tone="green" clickable :active="activeTab === 'approved'" @click="toggleStatus('approved')" />
-      <StatCard icon="fa-regular fa-circle-xmark" label="已拒絕" :value="summary.rejected" tone="red" clickable :active="activeTab === 'rejected'" @click="toggleStatus('rejected')" />
-      <StatCard icon="fa-regular fa-calendar-days" label="今日訪客" :value="summary.today" tone="purple" clickable :active="quickRange === 'today'" @click="toggleQuickRange('today')" />
-      <StatCard icon="fa-solid fa-users" label="本週訪客" :value="summary.week" tone="blue" clickable :active="quickRange === 'week'" @click="toggleQuickRange('week')" />
+      <StatCard line-icon="hourglass" label="待審核" :value="summary.pending" tone="blue" clickable :active="activeTab === 'pending'" @click="toggleStatus('pending')" />
+      <StatCard icon="fa-solid fa-check" label="已核准" :value="summary.approved" tone="green" clickable :active="activeTab === 'approved'" @click="toggleStatus('approved')" />
+      <StatCard icon="fa-solid fa-xmark" label="已拒絕" :value="summary.rejected" tone="red" clickable :active="activeTab === 'rejected'" @click="toggleStatus('rejected')" />
+      <StatCard line-icon="schedule" label="今日訪客" :value="summary.today" tone="purple" clickable :active="quickRange === 'today'" @click="toggleQuickRange('today')" />
+      <StatCard line-icon="users" label="本週訪客" :value="summary.week" tone="blue" clickable :active="quickRange === 'week'" @click="toggleQuickRange('week')" />
     </div>
     <div class="apv__layout">
       <section class="apv__main">
@@ -15,37 +15,37 @@
         <div class="apv__tabbar">
           <div class="apv__tabs" role="group" aria-label="審核狀態">
             <button v-for="tab in tabs" :key="tab.key" type="button" class="apv__tab" :class="{ 'apv__tab--active': activeTab === tab.key }" :aria-pressed="activeTab === tab.key" @click="selectTab(tab.key)">
-              <i :class="[tab.icon, 'apv__tab-icon', `apv__tab-icon--${tab.tone}`]" aria-hidden="true"></i>
+              <LineIcon :name="tab.icon" :class="['apv__tab-icon', `apv__tab-icon--${tab.tone}`]" />
               {{ tab.label }}<template v-if="tab.key === 'pending'"> ({{ summary.pending }})</template>
             </button>
           </div>
           <div class="apv__toolbar">
             <el-button :disabled="!selection.length" @click="handleBatch('approve')">
-              <i class="fa-solid fa-check apv__icon apv__icon--green" aria-hidden="true"></i>批次核准
+              <LineIcon name="check" class="apv__icon apv__icon--green" />批次核准
             </el-button>
             <el-button :disabled="!selection.length" @click="handleBatch('reject')">
-              <i class="fa-solid fa-xmark apv__icon apv__icon--red" aria-hidden="true"></i>批次拒絕
+              <LineIcon name="cross" class="apv__icon apv__icon--red" />批次拒絕
             </el-button>
             <el-button :loading="exporting" @click="handleExport">
-              <i class="fa-regular fa-file-excel apv__icon apv__icon--green" aria-hidden="true"></i>匯出 Excel
+              <LineIcon name="download" class="apv__icon apv__icon--blue" />匯出 Excel
             </el-button>
           </div>
         </div>
         <!-- 篩選 -->
         <div class="apv__filters">
           <el-input v-model="filters.keyword" class="apv__keyword" placeholder="關鍵字：預約單號 / 受訪人 / 來訪者姓名" clearable @keyup.enter="search">
-            <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
+            <template #prefix><LineIcon name="search" /></template>
           </el-input>
           <label class="apv__field">
             <span>申請日期</span>
-            <el-date-picker v-model="filters.created_range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" class="apv__range" />
+            <el-date-picker v-model="filters.created_range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" :prefix-icon="BLANK_DATE_ICON" class="apv__range" />
           </label>
           <label class="apv__field">
             <span>來訪日期</span>
-            <el-date-picker v-model="filters.visit_range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" class="apv__range" />
+            <el-date-picker v-model="filters.visit_range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" :prefix-icon="BLANK_DATE_ICON" class="apv__range" />
           </label>
           <el-button type="primary" @click="search">
-            <i class="fa-solid fa-magnifying-glass apv__icon" aria-hidden="true"></i>查詢
+            <LineIcon name="search" class="apv__icon" />查詢
           </el-button>
         </div>
         <LoadErrorAlert v-if="loadError" class="apv__notice" :message="loadError" @retry="reloadAll" />
@@ -92,7 +92,7 @@
           <el-table-column label="審核狀態" width="120" align="center">
             <template #default="{ row }">
               <el-tag :type="statusOf(row).type">
-                <i v-if="PENDING_STATUSES.includes(row.reservation_status)" class="fa-regular fa-hourglass-half apv__icon" aria-hidden="true"></i>{{ statusOf(row).label }}
+                <LineIcon v-if="PENDING_STATUSES.includes(row.reservation_status)" name="hourglass" class="apv__icon apv__icon--tag" />{{ statusOf(row).label }}
               </el-tag>
             </template>
           </el-table-column>
@@ -133,6 +133,8 @@ import { confirmExportLimit, saveBlob } from './download';
 import { formatClock, formatDate, formatVisitSlot } from './format';
 import { STATUS_TABS, useApprovalQuery } from './useApprovalQuery';
 import { useVisitReasons } from './useVisitReasons';
+import LineIcon from './components/LineIcon.vue';
+import { BLANK_DATE_ICON } from './components/dateIcon';
 const { reasonLabel } = useVisitReasons();
 const tabs = STATUS_TABS;
 // 卡片、頁籤、篩選列、分頁之間的互動規則都集中在 useApprovalQuery.js(檔案開頭有完整說明)。
@@ -351,6 +353,30 @@ onMounted(() => {
 });
 </script>
 <style scoped>
+/* 上方統計卡片依設計稿調整：圖示顏色較鮮明、選取中的卡片加淺藍底（只影響本頁）。 */
+.apv__stats :deep(.stat--blue .stat__icon){
+  color: #0a52f0;
+}
+.apv__stats :deep(.stat--green .stat__icon){
+  color: #0b6632;
+}
+.apv__stats :deep(.stat--red .stat__icon){
+  color: #f0141d;
+}
+.apv__stats :deep(.stat--purple .stat__icon){
+  color: #3a35ee;
+}
+/* 勾與叉是單一筆畫，字級放大一點才跟其他圖示等重。 */
+.apv__stats :deep(.fa-check),.apv__stats :deep(.fa-xmark){
+  font-size: 24px;
+}
+.apv__stats :deep(.stat--active){
+  background: #eaf2fe;
+}
+/* 淺藍底上的藍色圓底要深一階，才看得出圓形。 */
+.apv__stats :deep(.stat--active.stat--blue .stat__icon){
+  background: #d5e4fd;
+}
 .apv__notice{
   margin-bottom: 14px;
 }
@@ -497,5 +523,16 @@ onMounted(() => {
   .apv__stats{
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+/* 圖示依設計稿：匯出是藍色下載箭頭；狀態標籤內的沙漏小一點；日期欄的行事曆放右邊。 */
+.apv__icon--blue{
+  color: var(--el-color-primary);
+}
+.apv__icon--tag{
+  font-size: 12px;
+}
+.apv :deep(.el-range__icon){
+  order: 1;
+  margin: 0 0 0 4px;
 }
 </style>

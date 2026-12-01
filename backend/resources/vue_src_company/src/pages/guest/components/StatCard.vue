@@ -1,7 +1,8 @@
 <template>
   <button type="button" class="stat" :class="[`stat--${tone}`, { 'stat--active': active, 'stat--static': !clickable }]" @click="handleClick">
     <span class="stat__icon">
-      <i :class="icon" aria-hidden="true"></i>
+      <LineIcon v-if="lineIcon" :name="lineIcon" />
+      <i v-else :class="icon" aria-hidden="true"></i>
     </span>
     <span class="stat__body">
       <span class="stat__label">{{ label }}</span>
@@ -22,9 +23,12 @@ Author: Callum
 Date: 2026-11-19
 Description: 統計數字卡片（圖示＋標題＋數值），訪客審核、訪客記錄、統計報表共用。
 ***************************************** */
+import LineIcon from './LineIcon.vue';
 const props = defineProps({
-  // Font Awesome 的 class，例如 'fa-regular fa-calendar-days'。
-  icon: { type: String, required: true },
+  // Font Awesome 的 class，例如 'fa-regular fa-calendar-days'。有給 lineIcon 時可省略。
+  icon: { type: String, default: '' },
+  // LineIcon 的圖示名稱，用來取代 Font Awesome 圖示。
+  lineIcon: { type: String, default: '' },
   label: { type: String, required: true },
   value: { type: [Number, String], default: 0 },
   unit: { type: String, default: '' },

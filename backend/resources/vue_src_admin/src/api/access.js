@@ -25,7 +25,8 @@ export function deleteAccessApi(id){
   return request(`/api/access/api/${id}`, DELETE);
 }
 // ── 訪客卡（/api/access/cards）──
-// GET：{ items: [{ id, card_number, status, person_id, reserve_date }], total }。status：0 未使用、1 使用中。
+// GET：{ items: [{ id, card_number, status, person_id, reserve_date, reservation_id }], total }。status：0 未使用、1 使用中。
+// reservation_id 是使用中的預約單號；手動改狀態不會清掉它。
 export function fetchCards(){
   return request('/api/access/cards?per_page=-1', GET);
 }

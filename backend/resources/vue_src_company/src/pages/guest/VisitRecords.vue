@@ -3,16 +3,16 @@
     <!-- 統計卡片 -->
     <div class="vrc__stats">
       <StatCard icon="fa-solid fa-users" label="今日訪客" :value="summary.today" unit="人" :trend="summary.today_trend" tone="blue" clickable :active="quickRange === 'today'" @click="toggleQuickRange('today')" />
-      <StatCard icon="fa-regular fa-calendar-days" label="本週訪客" :value="summary.week" unit="人" :trend="summary.week_trend" tone="blue" clickable :active="quickRange === 'week'" @click="toggleQuickRange('week')" />
-      <StatCard icon="fa-regular fa-building" label="本月訪客" :value="summary.month" unit="人" :trend="summary.month_trend" tone="blue" clickable :active="quickRange === 'month'" @click="toggleQuickRange('month')" />
-      <StatCard icon="fa-solid fa-clipboard-check" label="完成訪客" :value="summary.completed" unit="人" tone="blue" clickable :active="applied.status === COMPLETED_STATUS" @click="toggleCompleted" />
+      <StatCard line-icon="calendar-grid" label="本週訪客" :value="summary.week" unit="人" :trend="summary.week_trend" tone="blue" clickable :active="quickRange === 'week'" @click="toggleQuickRange('week')" />
+      <StatCard line-icon="buildings" label="本月訪客" :value="summary.month" unit="人" :trend="summary.month_trend" tone="blue" clickable :active="quickRange === 'month'" @click="toggleQuickRange('month')" />
+      <StatCard line-icon="clipboard-check" label="完成訪客" :value="summary.completed" unit="人" tone="blue" clickable :active="applied.status === COMPLETED_STATUS" @click="toggleCompleted" />
     </div>
     <!-- 篩選 -->
     <section class="vrc__card vrc__filters">
       <div class="vrc__filter-row">
         <label class="vrc__field">
           <span class="vrc__label">日期區間</span>
-          <el-date-picker v-model="filters.range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" class="vrc__range" />
+          <el-date-picker v-model="filters.range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" :prefix-icon="GRID_DATE_ICON" class="vrc__range" />
         </label>
         <label class="vrc__field">
           <span class="vrc__label">訪客姓名</span>
@@ -36,10 +36,10 @@
         </label>
         <div class="vrc__buttons">
           <el-button type="primary" @click="handleSearch">
-            <i class="fa-solid fa-magnifying-glass vrc__icon" aria-hidden="true"></i>查詢
+            <LineIcon name="search" class="vrc__icon" />查詢
           </el-button>
           <el-button @click="handleClear">
-            <i class="fa-solid fa-rotate vrc__icon" aria-hidden="true"></i>清除
+            <LineIcon name="refresh" class="vrc__icon" />清除
           </el-button>
         </div>
       </div>
@@ -55,7 +55,7 @@
       </div>
       <button type="button" class="vrc__more" :aria-expanded="showMore" @click="showMore = !showMore">
         {{ showMore ? '收合篩選條件' : '更多篩選條件' }}
-        <i :class="showMore ? 'fa-solid fa-angle-up' : 'fa-solid fa-angle-down'" aria-hidden="true"></i>
+        <LineIcon :name="showMore ? 'chevron-up' : 'chevron-down'" />
       </button>
     </section>
     <div class="vrc__layout">
@@ -64,13 +64,13 @@
           <h3 class="vrc__title">訪客記錄清單 <span class="vrc__count">(共 {{ total }} 筆)</span></h3>
           <div class="vrc__actions">
             <el-button :loading="exporting === 'excel'" :disabled="Boolean(exporting)" @click="handleExport('excel')">
-              <i class="fa-regular fa-file-excel vrc__icon vrc__icon--green" aria-hidden="true"></i>匯出 Excel
+              <FileTypeIcon type="excel" class="vrc__icon" />匯出 Excel
             </el-button>
             <el-button :loading="exporting === 'pdf'" :disabled="Boolean(exporting)" @click="handleExport('pdf')">
-              <i class="fa-regular fa-file-pdf vrc__icon vrc__icon--red" aria-hidden="true"></i>匯出 PDF
+              <FileTypeIcon type="pdf" class="vrc__icon" />匯出 PDF
             </el-button>
             <el-button @click="reloadAll">
-              <i class="fa-solid fa-rotate vrc__icon" aria-hidden="true"></i>重新整理
+              <LineIcon name="refresh" class="vrc__icon" />重新整理
             </el-button>
           </div>
         </div>
@@ -107,10 +107,10 @@
           <el-table-column label="操作" width="96" align="center">
             <template #default="{ row }">
               <el-button link type="primary" aria-label="查看詳細資料" @click="currentId = row.id">
-                <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                <LineIcon name="eye" />
               </el-button>
               <el-button link type="primary" aria-label="列印訪客單" title="列印訪客單" :loading="printingId === row.id" @click.stop="handlePrint(row)">
-                <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+                <LineIcon name="file-text" />
               </el-button>
             </template>
           </el-table-column>
@@ -149,6 +149,9 @@ import { RECORD_STATUS } from './constants';
 import { confirmExportLimit, saveBlob } from './download';
 import { formatClock, formatDate, monthRange, mondayWeekRange, todayString } from './format';
 import { useVisitReasons } from './useVisitReasons';
+import LineIcon from './components/LineIcon.vue';
+import FileTypeIcon from './components/FileTypeIcon.vue';
+import { GRID_DATE_ICON } from './components/dateIcon';
 const { reasonLabel, reasonOptions } = useVisitReasons();
 // 完成訪客＝已離場(50)，後端的累計數也是這樣算。
 const COMPLETED_STATUS = 50;
@@ -465,5 +468,14 @@ onMounted(reloadAll);
   .vrc__stats{
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* 上方統計卡片的圖示依設計稿放大（只影響本頁）。 */
+.vrc__stats :deep(.stat__icon){
+  width: 56px;
+  height: 56px;
+  font-size: 24px;
+}
+.vrc__stats :deep(.stat__icon .fa-users){
+  font-size: 27px;
 }
 </style>

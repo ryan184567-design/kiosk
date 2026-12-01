@@ -26,10 +26,10 @@ import { todayString, weekRange } from './format';
 //    排序與每頁筆數維持使用者原本的選擇。
 // ─────────────────────────────────────────────────────────────
 export const STATUS_TABS = [
-  { key: 'pending', label: '待審核', icon: 'fa-solid fa-hourglass-half', tone: 'navy', status: PENDING_STATUSES },
-  { key: 'approved', label: '已核准', icon: 'fa-regular fa-square-check', tone: 'green', status: [10, 11] },
-  { key: 'rejected', label: '已拒絕', icon: 'fa-solid fa-xmark', tone: 'red', status: [REJECTED_STATUS] },
-  { key: 'all', label: '全部', icon: 'fa-regular fa-calendar-days', tone: 'navy', status: null },
+  { key: 'pending', label: '待審核', icon: 'hourglass', tone: 'navy', status: PENDING_STATUSES },
+  { key: 'approved', label: '已核准', icon: 'check-square', tone: 'green', status: [10, 11] },
+  { key: 'rejected', label: '已拒絕', icon: 'cross', tone: 'red', status: [REJECTED_STATUS] },
+  { key: 'all', label: '全部', icon: 'calendar-dots', tone: 'navy', status: null },
 ];
 export const QUICK_RANGES = {
   today: () => [todayString(), todayString()],

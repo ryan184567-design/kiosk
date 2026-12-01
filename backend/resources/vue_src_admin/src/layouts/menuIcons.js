@@ -12,11 +12,11 @@ Description: 側邊欄選單圖示對照表：依選單 key 對應 Font Awesome 
 const ICON_BY_KEY = {
   dashboard: 'fa-solid fa-house',
   // 分類（設計稿：訪客管理用人像圖示）
-  'group-guest': 'fa-solid fa-user',
+  'group-guest': 'line:person',
   'group-account': 'fa-solid fa-user-lock',
   'group-setting': 'fa-solid fa-building',
-  'group-system': 'fa-solid fa-gear',
-  'group-access': 'fa-solid fa-shield',
+  'group-system': 'line:gear',
+  'group-access': 'line:door-card',
   // 門禁設定
   accessfloor: 'fa-solid fa-elevator',
   accesscard: 'fa-solid fa-address-card',
@@ -41,6 +41,11 @@ const ICON_BY_KEY = {
   plugins: 'fa-solid fa-plug',
   portals: 'fa-solid fa-network-wired',
 };
+// 設計稿有指定樣式的分類改用 LineIcon，值寫成 'line:名稱'。
+export function menuLineIcon(item){
+  const value = menuIconClass(item);
+  return value.startsWith('line:') ? value.slice(5) : '';
+}
 export function menuIconClass(item){
   if(typeof item.icon === 'string' && item.icon.startsWith('fa-')){
     return item.icon;

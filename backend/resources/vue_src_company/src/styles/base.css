@@ -57,3 +57,24 @@ button,
   transition-duration: var(--app-transition-duration);
   transition-timing-function: var(--app-transition-timing);
 }
+
+/* 表格排序箭頭：設計稿是上下兩個尖角，不是 Element Plus 預設的實心三角。 */
+.el-table .caret-wrapper .sort-caret{
+  left: 8px;
+  width: 6px;
+  height: 6px;
+  border: solid #7b86a3;
+  transform: rotate(45deg);
+}
+.el-table .caret-wrapper .sort-caret.ascending{
+  top: 2px;
+  border-width: 1.5px 0 0 1.5px;
+}
+.el-table .caret-wrapper .sort-caret.descending{
+  bottom: 1px;
+  border-width: 0 1.5px 1.5px 0;
+}
+.el-table .ascending .caret-wrapper .sort-caret.ascending,
+.el-table .descending .caret-wrapper .sort-caret.descending{
+  border-color: var(--el-color-primary);
+}

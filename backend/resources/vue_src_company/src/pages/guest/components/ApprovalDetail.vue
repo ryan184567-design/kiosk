@@ -1,14 +1,14 @@
 <template>
   <aside class="apd">
     <h3 class="apd__title">
-      <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
+      <LineIcon name="document" class="apd__glyph" />
       預約申請詳情
     </h3>
     <div v-if="!row" class="apd__empty">請從左側列表選擇一筆預約，這裡會顯示詳細資料。</div>
     <template v-else>
       <section class="apd__section">
         <h4 class="apd__heading">
-          <i class="fa-regular fa-user" aria-hidden="true"></i>
+          <LineIcon name="person" class="apd__glyph" />
           訪客資料
         </h4>
         <dl class="apd__list">
@@ -22,7 +22,7 @@
       </section>
       <section class="apd__section">
         <h4 class="apd__heading">
-          <i class="fa-regular fa-calendar-days" aria-hidden="true"></i>
+          <LineIcon name="agenda" class="apd__glyph" />
           來訪資訊
         </h4>
         <dl class="apd__list">
@@ -38,7 +38,7 @@
       </section>
       <section class="apd__section">
         <h4 class="apd__heading">
-          <i class="fa-regular fa-comment-dots" aria-hidden="true"></i>
+          <LineIcon name="chat" class="apd__glyph" />
           備註
         </h4>
         <div class="apd__remark">{{ row.remark || '無' }}</div>
@@ -47,10 +47,10 @@
     <div class="apd__footer">
       <el-button @click="emit('back')">返回列表</el-button>
       <el-button type="danger" plain :disabled="!canReview" :loading="busy" @click="emit('reject')">
-        <i class="fa-solid fa-xmark apd__icon" aria-hidden="true"></i>拒絕
+        <LineIcon name="cross" class="apd__icon" />拒絕
       </el-button>
       <el-button type="primary" :disabled="!canReview" :loading="busy" @click="emit('approve')">
-        <i class="fa-solid fa-check apd__icon" aria-hidden="true"></i>核准
+        <LineIcon name="check" class="apd__icon" />核准
       </el-button>
     </div>
   </aside>
@@ -66,6 +66,7 @@ import { computed } from 'vue';
 import { PENDING_STATUSES } from '../constants';
 import { formatDateWithWeekday } from '../format';
 import { useVisitReasons } from '../useVisitReasons';
+import LineIcon from './LineIcon.vue';
 
 const { reasonLabel } = useVisitReasons();
 const props = defineProps({
@@ -98,7 +99,10 @@ const canReview = computed(() => Boolean(props.row) && PENDING_STATUSES.includes
   font-weight: 600;
   color: #1f2937;
 }
-.apd__title i,.apd__heading i{
+/* 區塊標題圖示：LineIcon 實際大小是字級的 1.5 倍（24px）。 */
+.apd__glyph{
+  flex-shrink: 0;
+  font-size: 16px;
   color: var(--el-color-primary);
 }
 .apd__empty{
@@ -143,7 +147,8 @@ const canReview = computed(() => Boolean(props.row) && PENDING_STATUSES.includes
   color: #1f2937;
   word-break: break-all;
 }
-.apd__link{
+/* 要比 .apd__item dd 的選擇器權重高，否則藍色會被蓋掉。 */
+.apd__item dd.apd__link{
   color: var(--el-color-primary);
 }
 .apd__more{
@@ -170,6 +175,7 @@ const canReview = computed(() => Boolean(props.row) && PENDING_STATUSES.includes
   border-top: 1px solid #f0f1f3;
 }
 .apd__icon{
-  margin-right: 6px;
+  margin-right: 4px;
+  font-size: 14px;
 }
 </style>

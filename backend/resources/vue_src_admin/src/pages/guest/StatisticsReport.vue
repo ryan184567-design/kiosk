@@ -3,14 +3,14 @@
     <!-- 報表頁籤(設計稿只有「訪客統計總覽」的畫面；趨勢、事由分析 2026-11-26 依現有 API 自行規劃) -->
     <div class="rpt__tabs" role="group" aria-label="報表類型">
       <button v-for="tab in tabs" :key="tab.key" type="button" class="rpt__tab" :class="{ 'rpt__tab--active': activeTab === tab.key }" :aria-pressed="activeTab === tab.key" @click="activeTab = tab.key">
-        <i :class="tab.icon" aria-hidden="true"></i>{{ tab.label }}
+        <LineIcon :name="tab.icon" />{{ tab.label }}
       </button>
     </div>
     <!-- 篩選（已完成的報表共用同一組條件） -->
     <section class="rpt__filters">
       <label class="rpt__field">
         <span class="rpt__label">統計期間</span>
-        <el-date-picker v-model="filters.range" type="daterange" single-panel :clearable="false" value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" class="rpt__range" />
+        <el-date-picker v-model="filters.range" type="daterange" single-panel :clearable="false" value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" :prefix-icon="BLANK_DATE_ICON" class="rpt__range" />
       </label>
       <label class="rpt__field">
         <span class="rpt__label">樓層</span>
@@ -32,11 +32,11 @@
         </el-select>
       </label>
       <el-button type="primary" @click="handleSearch">
-        <i class="fa-solid fa-magnifying-glass rpt__icon" aria-hidden="true"></i>查詢
+        <LineIcon name="search" class="rpt__icon" />查詢
       </el-button>
     </section>
     <p class="rpt__source">
-      <i class="fa-solid fa-circle-info rpt__icon" aria-hidden="true"></i>統計資料每天凌晨彙整到前一天，不含今天；只計算「已到」與「已離場」的預約。<template v-if="activeTab !== 'overview'">「較上期同期」是跟上期相同天數的比較（本期只到昨天，就只比上期的前幾天）。</template>
+      <LineIcon name="info" class="rpt__icon" />統計資料每天凌晨彙整到前一天，不含今天；只計算「已到」與「已離場」的預約。<template v-if="activeTab !== 'overview'">「較上期同期」是跟上期相同天數的比較（本期只到昨天，就只比上期的前幾天）。</template>
     </p>
     <LoadErrorAlert v-if="optionsError" class="rpt__notice" :message="optionsError" @retry="loadFilterOptions" />
     <TrendAnalysis v-if="activeTab === 'trend'" :params="reportParams" :version="queryVersion" />
@@ -127,13 +127,15 @@ import ReasonAnalysis from './report/ReasonAnalysis.vue';
 import TrendAnalysis from './report/TrendAnalysis.vue';
 import { useVisitReasons } from './useVisitReasons';
 import { formatDateWithWeekday } from './format';
+import LineIcon from './components/LineIcon.vue';
+import { BLANK_DATE_ICON } from './components/dateIcon';
 const { reasonOptions } = useVisitReasons();
 // 設計稿有六種報表，只有第一種有畫面。趨勢、事由分析用現有的統計 API 就能做（2026-11-26 自行規劃畫面）；
 // 「樓層/公司分析」「預約統計」「自訂報表」後端沒有 API，頁籤已拿掉（2026-11-30）。
 const tabs = [
-  { key: 'overview', label: '訪客統計總覽', icon: 'fa-solid fa-chart-column' },
-  { key: 'trend', label: '來訪趨勢分析', icon: 'fa-solid fa-chart-line' },
-  { key: 'reason', label: '來訪事由分析', icon: 'fa-solid fa-tag' },
+  { key: 'overview', label: '訪客統計總覽', icon: 'chart-bars' },
+  { key: 'trend', label: '來訪趨勢分析', icon: 'chart-trend' },
+  { key: 'reason', label: '來訪事由分析', icon: 'tag' },
 ];
 const pad = (n) => String(n).padStart(2, '0');
 // 預設統計期間：本月 1 日到本月最後一天。

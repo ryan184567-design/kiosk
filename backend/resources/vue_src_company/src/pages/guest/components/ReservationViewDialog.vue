@@ -12,10 +12,10 @@
     <!-- 外殼與標題列的樣式沿用 ReservationDialog.vue 的全域 rsv-dialog 樣式。 -->
     <template #header>
       <div class="rsv-dialog__header">
-        <i class="fa-regular fa-eye rsv-dialog__header-icon" aria-hidden="true"></i>
+        <LineIcon name="eye" class="rsv-dialog__header-icon" />
         <span class="rsv-dialog__title">預約詳情</span>
         <button type="button" class="rsv-dialog__close" aria-label="關閉" @click="close">
-          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          <LineIcon name="cross" />
         </button>
       </div>
     </template>
@@ -24,7 +24,7 @@
       <template v-if="detail">
         <section class="rsv-card">
           <h3 class="rsv-card__title">
-            <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+            <LineIcon name="calendar-check" />
             預約基本資訊
             <el-tag :type="status.type" class="rvd__status">{{ status.label }}</el-tag>
           </h3>
@@ -43,7 +43,7 @@
         </section>
         <section class="rsv-card">
           <h3 class="rsv-card__title">
-            <i class="fa-regular fa-user" aria-hidden="true"></i>
+            <LineIcon name="person" />
             來訪者資料
           </h3>
           <el-table :data="detail.guests" size="small" class="rsv-visitors" empty-text="沒有來訪者資料">
@@ -62,14 +62,14 @@
         <div class="rsv-row">
           <section class="rsv-card rsv-card--half">
             <h3 class="rsv-card__title">
-              <i class="fa-regular fa-clipboard" aria-hidden="true"></i>
+              <LineIcon name="agenda" />
               備註
             </h3>
             <p class="rvd__remark">{{ detail.remark || '無' }}</p>
           </section>
           <section class="rsv-card rsv-card--half">
             <h3 class="rsv-card__title">
-              <i class="fa-regular fa-bell" aria-hidden="true"></i>
+              <LineIcon name="bell-fill" />
               通知設定
             </h3>
             <ul class="rvd__notify">
@@ -100,6 +100,7 @@ import { fetchReservationDetail } from '../../../api/guest';
 import { RESERVATION_STATUS } from '../constants';
 import { formatDateWithWeekday } from '../format';
 import { useVisitReasons } from '../useVisitReasons';
+import LineIcon from './LineIcon.vue';
 const { reasonLabel } = useVisitReasons();
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
