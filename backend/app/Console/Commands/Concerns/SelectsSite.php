@@ -23,11 +23,14 @@ trait SelectsSite
 {
     protected function resolveSiteOrFail(): ?Site
     {
-        // 單站部署包沒有站點清單可選（見 HqPresence），--site 沒有意義；維持
-        // site_current 佔位設定即可——單站模式下它會由 EnsureSiteContext 對照
-        // 預設連線（見 SiteResolver::singleSiteConfig），而這幾支指令查的是
-        // 預設連線（子站資料庫就是預設連線），本來就不需要切換。
+        // 單站部署包沒有站點清單可選（見 HqPresence），--site 沒有意義。
+        // 但 CLI 不經過 EnsureSiteContext，site_current 仍是佔位設定；固定用
+        // site_current 的 Model（例 FactoryApp）會連到不存在的主機，所以這裡
+        // 比照 DashboardReportHeartbeatCommand 等排程指令，綁到單站連線。
         if (! HqPresence::available()) {
+            Config::set('database.connections.site_current', SiteDatabaseConfig::singleSiteConnection());
+            DB::purge('site_current');
+
             return null;
         }
 

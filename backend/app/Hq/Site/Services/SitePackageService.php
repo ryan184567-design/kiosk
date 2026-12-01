@@ -38,9 +38,11 @@ class SitePackageService
         'app/Models',
         'app/Providers',
         'app/Http',
-        // app/Jobs 刻意不在清單內：目前只有主站用的 ProvisionSiteJob（依賴
-        // app/Hq），單站部署包不需要；日後若新增與站點無關的共用 Job，記得
-        // 把 app/Jobs 加進來，否則匯出包會少檔案。
+        // 共用佇列任務（例 SendDashboardNotification：儀錶板上報）。主站專用的
+        // ProvisionSiteJob 依賴 app/Hq，在 EXCLUDED_PATHS 排除。
+        'app/Jobs',
+        // 語系檔：少了它所有 __() 都會直接顯示鍵值（例 api.guest_kiosk.kiosk_id_missing）。
+        'lang',
         'config',
         'database/migrations',
         'database/seeders',
@@ -104,6 +106,7 @@ class SitePackageService
         'public/hot',          // Vite dev server 標記檔，帶到現場會讓頁面去連開發機
         'public/hq-assets',    // 主站後台建置產物，單站部署包不含主站
         'public/vue-sites',    // 各站獨立前台建置產物，含其他客戶的客製化頁面
+        'app/Jobs/ProvisionSiteJob.php', // 主站開站任務，依賴 app/Hq
         self::MODULE_LIST_PATH, // 由 writeSiteModuleList() 依本站重新產生
     ];
 
@@ -409,6 +412,8 @@ class SitePackageService
             'APP_KEY' => 'base64:'.base64_encode(random_bytes(32)),
             'JWT_SITE_SECRET' => bin2hex(random_bytes(32)),
             'JWT_HQ_SECRET' => bin2hex(random_bytes(32)),
+            // 廠商 App（訪客機）換 token 用；少了它 /api/factory/token 直接 500
+            'FACTORY_JWT_SECRET' => bin2hex(random_bytes(32)),
             'DB_DATABASE' => $site->db_name,
             'MULTI_SITE_ENABLED' => 'false',
             'SITE_ID' => (string) $site->site_id,

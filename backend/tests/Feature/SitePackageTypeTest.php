@@ -89,6 +89,10 @@ class SitePackageTypeTest extends TestCase
         $this->assertFileExists("{$output}/".SitePackageService::MODULE_LIST_PATH);
         $this->assertSame(['auth'], require "{$output}/".SitePackageService::MODULE_LIST_PATH);
         $this->assertStringContainsString('更新包（update）', File::get("{$output}/DEPLOY.md"));
+        // 共用佇列任務與語系檔要帶，主站專用的開站任務不帶
+        $this->assertFileExists("{$output}/app/Jobs/SendDashboardNotification.php");
+        $this->assertFileDoesNotExist("{$output}/app/Jobs/ProvisionSiteJob.php");
+        $this->assertFileExists("{$output}/lang/zh_TW/api.php");
     }
 
     public function test_full_package_includes_env_and_storage_skeleton(): void
@@ -99,6 +103,10 @@ class SitePackageTypeTest extends TestCase
 
         $this->assertFileExists("{$output}/.env");
         $this->assertMatchesRegularExpression('/^APP_KEY=base64:.+$/m', File::get("{$output}/.env"));
+        // 所有密鑰都要自動產生（FACTORY_JWT_SECRET 少了會讓訪客機換 token 失敗）
+        foreach (['JWT_SITE_SECRET', 'JWT_HQ_SECRET', 'FACTORY_JWT_SECRET'] as $key) {
+            $this->assertMatchesRegularExpression("/^{$key}=[0-9a-f]{64}$/m", File::get("{$output}/.env"));
+        }
         $this->assertDirectoryExists("{$output}/storage/framework/views");
         $this->assertDirectoryExists("{$output}/storage/logs");
         $this->assertDirectoryDoesNotExist("{$output}/public/uploads");
