@@ -153,10 +153,9 @@
         </h3>
         <div class="rsv-notify">
           <el-checkbox v-model="form.is_email_notify">Email 通知受訪人</el-checkbox>
-          <el-checkbox v-model="form.is_sms_notify">簡訊通知來訪者（預約成功／變更／取消）</el-checkbox>
           <div class="rsv-notify__remind">
             <el-checkbox v-model="form.is_auto_remind">到訪前自動提醒</el-checkbox>
-            <el-tooltip content="核准後系統會自動寄速通碼給名單中第一位來訪者，不受勾選影響；受訪人 Email、簡訊與到訪前提醒目前只儲存設定，不會發送" placement="top">
+            <el-tooltip content="核准後系統會自動寄速通碼給名單中第一位來訪者，不受勾選影響；Email 通知只在新增預約時寄給受訪公司管理者；到訪前提醒目前只儲存設定，不會發送" placement="top">
               <LineIcon name="info" class="rsv-notify__hint" />
             </el-tooltip>
             <el-select v-model="form.remind_time" :disabled="!form.is_auto_remind" class="rsv-notify__select">
@@ -235,7 +234,6 @@ function emptyForm(){
     guest_count: 1,
     remark: '',
     is_email_notify: true,
-    is_sms_notify: true,
     is_auto_remind: true,
     remind_time: 30,
   };
@@ -346,7 +344,6 @@ function fillFromReservation(r){
     guest_count: r.guest_count,
     remark: r.remark || '',
     is_email_notify: Boolean(r.is_email_notify),
-    is_sms_notify: Boolean(r.is_sms_notify),
     is_auto_remind: Boolean(r.is_auto_remind),
     remind_time: r.remind_time || emptyForm().remind_time,
   });
@@ -436,7 +433,8 @@ function buildPayload(){
     visit_reason: Number(form.visit_reason),
     remark: blankToNull(form.remark),
     is_email_notify: form.is_email_notify,
-    is_sms_notify: form.is_sms_notify,
+    // 沒有簡訊功能；後端沒收到這欄會預設為 true，所以固定送 false。
+    is_sms_notify: false,
     is_auto_remind: form.is_auto_remind,
     // 後端 Service 的 reminder_time 參數型別是 int（不接受 null），關閉自動提醒
     // 時也要送數字；Service 會在關閉時自行忽略，不會存進資料庫。

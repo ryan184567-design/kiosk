@@ -74,7 +74,6 @@
             </h3>
             <ul class="rvd__notify">
               <li>Email 通知受訪人：{{ yesNo(detail.is_email_notify) }}</li>
-              <li>簡訊通知來訪者：{{ yesNo(detail.is_sms_notify) }}</li>
               <li>到訪前自動提醒：{{ detail.is_auto_remind ? `提前 ${detail.remind_time} 分鐘` : '否' }}</li>
             </ul>
           </section>
