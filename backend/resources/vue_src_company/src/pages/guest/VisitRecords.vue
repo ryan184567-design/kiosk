@@ -81,8 +81,11 @@
           <el-table-column label="來訪時間" prop="visit_at" width="160" sortable="custom" :sort-orders="['descending', 'ascending']">
             <template #default="{ row }">{{ formatDate(row.visit_date) }} {{ row.visit_start_time }}</template>
           </el-table-column>
-          <el-table-column label="訪客姓名" width="100">
-            <template #default="{ row }">{{ row.guests?.[0]?.name || '—' }}</template>
+          <!-- 清單只列第一位訪客；超過 1 人時標出人數，跟上方卡片的「人」對得起來。 -->
+          <el-table-column label="訪客姓名" width="130">
+            <template #default="{ row }">
+              {{ row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
+            </template>
           </el-table-column>
           <el-table-column label="訪客公司" min-width="170">
             <template #default="{ row }">{{ row.guests?.[0]?.company_name || '—' }}</template>
@@ -477,5 +480,9 @@ onMounted(reloadAll);
 }
 .vrc__stats :deep(.stat__icon .fa-users){
   font-size: 27px;
+}
+.vrc__count{
+  color: #6b7280;
+  white-space: nowrap;
 }
 </style>

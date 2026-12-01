@@ -43,3 +43,9 @@ Schedule::command('dashboard:report-heartbeat')
 Schedule::command('guest:apply-email')
     ->everyMinute()
     ->withoutOverlapping();
+
+Schedule::command('guest:apply-remind')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+
