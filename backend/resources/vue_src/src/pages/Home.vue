@@ -2,7 +2,7 @@
   <div class="home">
     <img v-if="siteConfig.logo" :src="siteConfig.logo" alt="" class="home__logo" />
     <h1>{{ siteConfig.siteName || 'WebBase' }}</h1>
-    <p>前台 Vue3 SPA 骨架，見 README 3.2、8 節。</p>
+    <p>前臺 Vue3 SPA 骨架，見 README 3.2、8 節。</p>
   </div>
 </template>
 
