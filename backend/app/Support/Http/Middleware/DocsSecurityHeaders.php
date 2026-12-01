@@ -33,6 +33,8 @@ class DocsSecurityHeaders
 
     public function handle(Request $request, Closure $next): Response
     {
+        abort_unless(config('docs.enabled'), 404);
+
         $response = $next($request);
 
         $nonce = Vite::cspNonce();
