@@ -1,6 +1,6 @@
 // 訪客螢幕：將目前步驟與訪客資料同步給櫃台，並接收櫃台的重置指令
 import { watch } from 'vue'
-import { emit, on } from './socket'
+import { emit, on, realtime } from './socket'
 import { resetVisit, visit } from '@/stores/visit'
 import { DEFAULT_LOCALE, setLocale } from '@/i18n'
 import { debug, snapshot } from '@/utils/logger'
@@ -38,6 +38,23 @@ export function setupVisitorSync(router) {
     reloadIfIdle()
   })
   watch(() => router.currentRoute.value.path, reloadIfIdle)
+
+  // 服務重新啟動過（bootId 改變，例如更新 dist 後重啟）：同樣在首頁時重新載入，取得新版畫面
+  watch(
+    () => realtime.serverRestarted,
+    (restarted) => {
+      if (!restarted) return
+      debug('App', '本機服務已重新啟動，回到首頁時重新載入')
+      reloadPending = true
+      reloadIfIdle()
+    },
+  )
+
+  // 櫃台要求立即重新整理
+  on('visitor:reload', () => {
+    debug('App', '櫃台要求重新整理訪客畫面')
+    location.reload()
+  })
 
   // 櫃台取消 / 重置本次報到
   on('session:reset', () => {

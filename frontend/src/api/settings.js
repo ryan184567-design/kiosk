@@ -41,6 +41,9 @@ export const listPrinterDevices = (pin) => request('GET', '/api/settings/devices
 /** 以目前（已儲存的）設定測試列印 */
 export const testPrint = (pin) => request('POST', '/api/settings/printer/test', { pin })
 
+/** 立即重新整理訪客畫面 */
+export const reloadVisitor = (pin) => request('POST', '/api/settings/reload-visitor', { pin })
+
 /** 重新啟動本機服務 */
 export const restartService = (pin) => request('POST', '/api/settings/restart', { pin })
 
