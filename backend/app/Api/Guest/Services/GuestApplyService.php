@@ -131,6 +131,12 @@ class GuestApplyService
             ]);
         }
 
+        if($email_notify){
+            $guest_first_name = $visitors[0]['name'];
+            $content = "您在" . $date . ' '.$start_time. '-'.$end_time.'有一件新的預約，來訪者:'. $guest_first_name. '('.$visitor_count.'人)';
+            $this->sendEmailToCompany($apply->id, "【訪客系統】預約通知", $content);
+        }
+
         // 公司設定免審核、事前預約直接核准：跟人工審核通過一樣上報儀錶板。
         // 現場預約（訪客機建立，本來就直接核准）維持原本不上報的行為。
         if ($reservation_type === GuestApply::TYPE_ADVANCE && $reservation_status === GuestApply::STATUS_APPROVED) {
@@ -406,6 +412,12 @@ class GuestApplyService
                 'remark' => '進場'
             ]);
 
+            $guest_first = $apply->guests->first();
+            $name        = $guest_first?->name;
+            $guest_count = $apply->guest_count;
+
+            $this->sendEmailToCompany($apply->id, "【訪客系統】訪客進場通知", '您的訪客 '.$name.'('.$guest_count.'人)已抵達。');
+
             return $apply;
         });
 
@@ -472,21 +484,16 @@ class GuestApplyService
         $today = date('Y-m-d');
         $list = GuestApply::query()
             ->with(['guests'])
-            ->where('visit_date' ,'>=', $today)
+            ->where('visit_date' ,'>=', $today) //預約日期大於等於今天才做通知
             ->whereIn('reservation_status', [GuestApply::STATUS_APPROVED, GuestApply::STATUS_EDIT_APPROVED])
             ->get();
 
         foreach($list as $item){
-            // $member = GuestCompanyMember::query()
-            //     ->with('user:id,email')
-            //     ->where('doorplate_id', $item->doorplate_id)
-            //     ->where('member_type', GuestCompanyMember::TYPE_ADMIN)
-            //     ->first();
 
             $code        = $item->fast_pass_code;
             $guest_first = $item->guests->first();
-            $email = $guest_first?->email;
-            \Log::info('sendEmail: ' . $email . ' code: ' . $code);
+            $email       = $guest_first?->email;
+
             if (!empty($email)) {
                 try {
                     $qrPng = $this->makeQrPng($code);
@@ -522,6 +529,34 @@ class GuestApplyService
 
         return (new QRCode($options))->render($content);
     }
+
+    /**
+     * 寄信受訪者公司
+     */
+    public function sendEmailToCompany(int $id, string $title, string $content)
+    {
+        $list = GuestApply::query()->with(['guests'])->find($id);
+        $member = GuestCompanyMember::query()
+            ->with('user:id,email')
+            ->where('doorplate_id', $list->doorplate_id)
+            ->where('member_type', GuestCompanyMember::TYPE_ADMIN)
+            ->first();
+
+        $email       = $member?->user?->email;
+
+        if (!empty($email)) {
+            try {
+                Mail::raw($content, function ($message) use ($email, $title) {
+                    $message->to($email)
+                        ->subject($title);
+                });
+
+            } catch (\Throwable $e) {
+
+            }
+        }
+    }
+
 
     /** 時段格式為 HH:mm~HH:mm（格式已由 Controller 驗證），結束時間必須晚於開始時間 */
     private function assertTimeRange(string $start, string $end): void

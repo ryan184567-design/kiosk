@@ -5,9 +5,10 @@ import { useRouter } from 'vue-router'
 import { RightOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import KioskLayout from '@/components/KioskLayout.vue'
 import WalkInSteps from '@/components/WalkInSteps.vue'
-import { getCompanies } from '@/api/visitor'
+import { message } from 'ant-design-vue'
+import { apiErrorMessage, getCompanies } from '@/api/visitor'
 import { visit } from '@/stores/visit'
-import { debug } from '@/utils/logger'
+import { debug, logWarning } from '@/utils/logger'
 
 const router = useRouter()
 const companies = ref([])
@@ -22,6 +23,9 @@ const filtered = computed(() => {
 onMounted(async () => {
   try {
     companies.value = await getCompanies(visit.walkIn.floor.id)
+  } catch (err) {
+    logWarning('Flow', '③ 無預約：無法取得受訪公司', err)
+    message.error(apiErrorMessage(err, err?.message))
   } finally {
     loading.value = false
   }

@@ -17,7 +17,8 @@ const STATUS_CODES = { 401: 'UNAUTHORIZED', 404: 'NOT_FOUND', 422: 'VALIDATION' 
  * 呼叫後端訪客機 API（經本機 /api/factory 代理）
  * 後端回應格式：成功 { status: true, error_code: 0, data }；失敗 { status: false, error_code, error_message, trace_id }
  * @returns {Promise<any>} 回應的 data
- * @throws {Error} err.code：NOT_FOUND | UNAUTHORIZED | VALIDATION | NETWORK | API_ERROR；另含 status、errorCode、traceId
+ * @throws {Error} err.code：NOT_FOUND | UNAUTHORIZED | VALIDATION | NETWORK | API_ERROR；
+ *   另含 status、errorCode、traceId、apiMessage（後端 error_message）
  */
 async function factoryRequest(method, path, { query, body } = {}) {
   const qs = new URLSearchParams()
@@ -47,10 +48,20 @@ async function factoryRequest(method, path, { query, body } = {}) {
     err.code = STATUS_CODES[res.status] || ([502, 504].includes(res.status) ? 'NETWORK' : 'API_ERROR')
     err.errorCode = data?.error_code
     err.traceId = data?.trace_id
+    // 後端回傳的錯誤訊息：畫面一律優先顯示（見 apiErrorMessage）
+    err.apiMessage = typeof data?.error_message === 'string' ? data.error_message.trim() : ''
     throw err
   }
   return data.data
 }
+
+/**
+ * 畫面要顯示的錯誤訊息：優先使用後端回傳的 error_message，
+ * 沒有時（連線失敗、非後端錯誤）才使用前端的預設訊息
+ * @param {any} err
+ * @param {string} [fallback] 前端預設訊息
+ */
+export const apiErrorMessage = (err, fallback = '') => err?.apiMessage || fallback
 
 /** 列表 API 的 data 實際為 { items, total, ... }（文件寫陣列），兩種都相容 */
 const listOf = (data) => (Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [])

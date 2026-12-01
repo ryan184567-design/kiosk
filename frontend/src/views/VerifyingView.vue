@@ -4,12 +4,13 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import KioskLayout from '@/components/KioskLayout.vue'
 import StatusPanel from '@/components/StatusPanel.vue'
-import { verifyAppointment } from '@/api/visitor'
+import { apiErrorMessage, verifyAppointment } from '@/api/visitor'
 import { visit } from '@/stores/visit'
 import { debug, logWarning } from '@/utils/logger'
 
 const router = useRouter()
 const failed = ref(false)
+const errorMessage = ref('') // 後端回傳的錯誤訊息
 
 onMounted(async () => {
   if (!visit.passCode) return router.replace('/appointment')
@@ -28,6 +29,7 @@ onMounted(async () => {
     router.replace('/appointment/verified')
   } catch (err) {
     logWarning('Flow', `③ 預約驗證失敗：${err?.code || err?.message}`)
+    errorMessage.value = apiErrorMessage(err)
     failed.value = true
   }
 })
@@ -41,7 +43,7 @@ onMounted(async () => {
       :title="$t('verify.verifying')"
       :hint="$t('verify.wait')"
     />
-    <StatusPanel v-else status="error" :title="$t('verify.failTitle')" :hint="$t('verify.failHint')">
+    <StatusPanel v-else status="error" :title="$t('verify.failTitle')" :hint="errorMessage || $t('verify.failHint')">
       <a-space :size="16">
         <a-button size="large" class="kiosk-btn" @click="router.replace('/')">
           {{ $t('common.backHome') }}

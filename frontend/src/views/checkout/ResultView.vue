@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import KioskLayout from '@/components/KioskLayout.vue'
 import StatusPanel from '@/components/StatusPanel.vue'
-import { checkOut } from '@/api/visitor'
+import { apiErrorMessage, checkOut } from '@/api/visitor'
 import { useCountdownHome } from '@/composables/useCountdownHome'
 import { visit } from '@/stores/visit'
 import { debug, logWarning } from '@/utils/logger'
@@ -16,6 +16,7 @@ const { t, locale } = useI18n()
 /** loading | success | error */
 const state = ref('loading')
 const errorCode = ref('')
+const errorMessage = ref('') // 後端回傳的錯誤訊息，有則優先顯示
 const result = computed(() => visit.checkOut.result)
 
 const { remaining, finish, start } = useCountdownHome(10, { autoStart: false })
@@ -44,6 +45,7 @@ onMounted(async () => {
     state.value = 'success'
   } catch (err) {
     errorCode.value = err?.code || ''
+    errorMessage.value = apiErrorMessage(err)
     logWarning('Flow', `離場② 離場失敗：${err?.code || err?.message}`)
     state.value = 'error'
   }
@@ -90,7 +92,7 @@ onMounted(async () => {
       v-else
       status="error"
       :title="$t(`checkOut.errors.${errorKey}.title`)"
-      :hint="$t(`checkOut.errors.${errorKey}.hint`)"
+      :hint="errorMessage || $t(`checkOut.errors.${errorKey}.hint`)"
     >
       <a-space :size="16">
         <a-button size="large" class="kiosk-btn" @click="finish">
