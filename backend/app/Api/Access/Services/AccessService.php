@@ -379,7 +379,7 @@ class AccessService
     }
 
     // 刪除柏聯的線上訪客卡資料
-    // $timeout：等待回應秒數，群英刪除人員需同步到卡機，裝置多或離線時回應較慢
+    // $timeout：等待回應秒數，柏聯刪除人員需同步到卡機，裝置多或離線時回應較慢
     public function DeletePersonInOrganize(string $card_no)
     {
         $card = AccessCard::query()->where('card_number', $card_no)->first();
@@ -432,20 +432,5 @@ class AccessService
         }
 
         return true;
-    }
-
-
-    public function GetSampleOrganize(){
-        return '{"Code":200,"Msg":"成功","Data":[{"OrganizeId":"84aefd26-06c8-4949-851e-6f14d22d0c38","OrganizeName":"住戶"},{"OrganizeId":"3ffa6dd4-0a41-44fa-a6e9-6d1deb362673","OrganizeName":"訪客"}]}';
-    }
-    public function GetSampleDevice()
-    {
-        return '{"Code":200,"Msg":"成功","Data":[{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"bd696c11-e054-45f2-9e97-493b96c3b5f4","DeviceName":"A棟B1入口","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"729d9e80-8b40-4891-b153-b88a0919d205","DeviceName":"大門內","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"e421d247-0d79-4358-b430-fb2fac2c796d","DeviceName":"大門外","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"4917b746-9835-47f1-8909-b17462d118cb","DeviceName":"無障礙電梯(左)","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"4027176b-ecb9-4fda-aa02-d7ca8437c269","DeviceName":"緊急電梯(右)","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"}]}';
-    }
-
-    public function GetSampleSchedule()
-    {
-        return '{"Code":200,"Msg":"成功","Data":[{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee"}],"ResultList":[{"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"-1","OrganizeName":null,"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee","Name":"全時段"},{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab"}],"ResultList":[{"ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"84aefd26-06c8-4949-851e-6f14d22d0c38","OrganizeName":"住戶","ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab","Name":"全時段"},{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168"}],"ResultList":[{"ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"3ffa6dd4-0a41-44fa-a6e9-6d1deb362673","OrganizeName":"訪客","ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168","Name":"All"}]}';
-
     }
 }

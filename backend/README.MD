@@ -718,7 +718,7 @@ php artisan up
 | 子站超級管理員（我方） | `admin`（`SITE_SUPER_ADMIN_USERNAME`） | `.env` 的 `SITE_SUPER_ADMIN_PASSWORD` | 各子站 |
 | 子站系統管理員（交付客戶） | **站代碼**（`SITE_DELEGATION_ROOT_USERNAME`） | `.env` 的 `SITE_DELEGATION_ROOT_PASSWORD` | 各子站 |
 
-> 同一個帳號在同一個端口只能有一個登入；在別的地方再登入一次，前一個登入會失效（錯誤碼 `20015`）。
+> 同一個帳號在同一個端口只能有一個登入；在別的地方再登入一次，前一個登入會失效（錯誤碼 `20015`）。要允許多處同時登入，把 `.env` 的 `JWT_SINGLE_USER_SESSION` 改為 `false`，再執行 `php artisan config:cache`（只影響子站，主站登入本來就不限制；詳見 DEVELOP.MD 11.1）。
 
 **用 PowerShell 測試 API**
 
