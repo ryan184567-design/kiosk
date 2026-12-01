@@ -4,9 +4,10 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import KioskLayout from '@/components/KioskLayout.vue'
 import WalkInSteps from '@/components/WalkInSteps.vue'
-import { getFloors } from '@/api/visitor'
+import { message } from 'ant-design-vue'
+import { apiErrorMessage, getFloors } from '@/api/visitor'
 import { visit } from '@/stores/visit'
-import { debug } from '@/utils/logger'
+import { debug, logWarning } from '@/utils/logger'
 
 const router = useRouter()
 const floors = ref([])
@@ -15,6 +16,9 @@ const loading = ref(true)
 onMounted(async () => {
   try {
     floors.value = await getFloors()
+  } catch (err) {
+    logWarning('Flow', '② 無預約：無法取得樓層', err)
+    message.error(apiErrorMessage(err, err?.message))
   } finally {
     loading.value = false
   }

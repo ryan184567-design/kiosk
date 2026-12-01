@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { message } from 'ant-design-vue'
 import KioskLayout from '@/components/KioskLayout.vue'
 import WalkInSteps from '@/components/WalkInSteps.vue'
-import { getVisitReasons, registerWalkIn } from '@/api/visitor'
+import { apiErrorMessage, getVisitReasons, registerWalkIn } from '@/api/visitor'
 import { visit } from '@/stores/visit'
 import { debug, logWarning } from '@/utils/logger'
 
@@ -76,7 +76,7 @@ const submit = async () => {
     router.replace('/walk-in/done')
   } catch (err) {
     logWarning('Flow', '④ 無預約：登記失敗', err)
-    message.error(t('walkIn.submitFailed'))
+    message.error(apiErrorMessage(err, t('walkIn.submitFailed')))
   } finally {
     submitting.value = false
   }

@@ -8,7 +8,7 @@ import { message } from 'ant-design-vue'
 import { InboxOutlined } from '@ant-design/icons-vue'
 import KioskLayout from '@/components/KioskLayout.vue'
 import LockerGrid from '@/components/LockerGrid.vue'
-import { assignLocker, getLockers } from '@/api/visitor'
+import { apiErrorMessage, assignLocker, getLockers } from '@/api/visitor'
 import { clearStepsFrom, visit } from '@/stores/visit'
 import { debug, logWarning } from '@/utils/logger'
 
@@ -24,6 +24,7 @@ const columns = ref(6)
 const slots = ref([])
 const loading = ref(false)
 const loadFailed = ref(false)
+const loadError = ref('') // 後端回傳的錯誤訊息
 const selected = ref(null)
 const assigning = ref(false)
 const selectedSlot = computed(() => slots.value.find((s) => s.id === selected.value))
@@ -38,6 +39,7 @@ const loadLockers = async () => {
     slots.value = data.slots || []
   } catch (err) {
     logWarning('Flow', '⑤-1 無法取得證件存放格位', err)
+    loadError.value = apiErrorMessage(err)
     loadFailed.value = true
   } finally {
     loading.value = false
@@ -54,7 +56,7 @@ const confirm = async () => {
     timer = setTimeout(() => router.push('/agreement'), NEXT_DELAY_MS)
   } catch (err) {
     logWarning('Flow', `⑤-1 格位指派失敗 ${selectedSlot.value?.label}`, err)
-    message.error(t('locker.assignFailed'))
+    message.error(apiErrorMessage(err, t('locker.assignFailed')))
     await loadLockers()
   } finally {
     assigning.value = false
@@ -79,7 +81,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
     <!-- 選擇格位 -->
     <div v-else class="picker panel">
-      <a-result v-if="loadFailed" status="warning" :title="$t('locker.loadFailed')">
+      <a-result v-if="loadFailed" status="warning" :title="$t('locker.loadFailed')" :sub-title="loadError">
         <template #extra>
           <a-button type="primary" size="large" class="kiosk-btn" @click="loadLockers">
             {{ $t('common.retry') }}
