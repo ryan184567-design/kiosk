@@ -11,7 +11,7 @@
     <template #reference>
       <!-- 按鈕外觀沿用 AdminLayout 的 .layout__icon-btn、.layout__badge（那邊是全域樣式）。 -->
       <button type="button" class="layout__icon-btn layout__bell" :aria-label="buttonLabel" :title="buttonLabel" aria-haspopup="dialog" :aria-expanded="open">
-        <i class="fa-regular fa-bell" aria-hidden="true"></i>
+        <LineIcon name="bell-fill" />
         <span v-if="enabled && pendingApprovals > 0" class="layout__badge">{{ badge }}</span>
       </button>
     </template>
@@ -72,6 +72,7 @@ import { fetchApprovalList } from '../api/guest';
 import { PENDING_STATUSES } from '../pages/guest/constants';
 import { formatClock, formatDate, formatTimeAgo, formatVisitSlot } from '../pages/guest/format';
 import { pendingApprovals, setPendingApprovals } from '../stores/pendingApprovals';
+import LineIcon from '../pages/guest/components/LineIcon.vue';
 const props = defineProps({
   // 選單裡有沒有「訪客審核」（沒有權限或模塊未開通就沒有）；沒有時面板只顯示「目前沒有通知」。
   enabled: { type: Boolean, default: false },

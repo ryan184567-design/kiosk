@@ -45,11 +45,11 @@ export const CHECKED_IN_STATUSES = [40, 50];
 // 設計稿沒有的狀態先歸入最接近的一組：30 未到、40 已到、50 已離場 → 已完成；70 已拒絕 → 已取消。
 // 顏色由 ReservationCalendar 的 CSS 依 key 決定（嚴格 CSP 不能用 inline style）。
 export const CALENDAR_GROUPS = [
-  { key: 'approved', label: '已核准', codes: [10, 11], icon: 'fa-solid fa-check' },
-  { key: 'pending', label: '待審核', codes: [0, 1], icon: 'fa-regular fa-hourglass' },
-  { key: 'notified', label: '已通知', codes: [20], icon: 'fa-regular fa-bell' },
-  { key: 'done', label: '已完成', codes: [30, 40, 50], icon: 'fa-regular fa-circle-check' },
-  { key: 'cancelled', label: '已取消', codes: [60, REJECTED_STATUS], icon: 'fa-solid fa-ban' },
+  { key: 'approved', label: '已核准', codes: [10, 11], icon: 'check' },
+  { key: 'pending', label: '待審核', codes: [0, 1], icon: 'hourglass' },
+  { key: 'notified', label: '已通知', codes: [20], icon: 'bell' },
+  { key: 'done', label: '已完成', codes: [30, 40, 50], icon: 'check-circle' },
+  { key: 'cancelled', label: '已取消', codes: [60, REJECTED_STATUS], icon: 'ban' },
 ];
 // 訪客記錄頁只看「已進場」的預約：後端狀態 40 已到＝設計稿的「在場中」、50 已離場。
 export const RECORD_STATUS = {

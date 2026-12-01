@@ -3,7 +3,7 @@
     <div class="rcd__head">
       <h3 class="rcd__title">訪客詳細資料</h3>
       <button type="button" class="rcd__close" aria-label="關閉詳細資料" @click="emit('close')">
-        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        <LineIcon name="cross" />
       </button>
     </div>
     <div v-if="!row" class="rcd__empty">請從左側列表選擇一筆訪客記錄，這裡會顯示詳細資料。</div>
@@ -14,22 +14,22 @@
             {{ visitor.name || '—' }}
             <el-tag :type="status.type" size="small">{{ status.label }}</el-tag>
           </div>
-          <div class="rcd__line"><i class="fa-regular fa-building" aria-hidden="true"></i>{{ visitor.company_name || '—' }}</div>
-          <div class="rcd__line"><i class="fa-solid fa-phone" aria-hidden="true"></i>{{ visitor.phone || '—' }}</div>
-          <div class="rcd__line"><i class="fa-regular fa-user" aria-hidden="true"></i>{{ reasonLabel(row.visit_reason) }}</div>
+          <div class="rcd__line"><LineIcon name="office" />{{ visitor.company_name || '—' }}</div>
+          <div class="rcd__line"><LineIcon name="phone" />{{ visitor.phone || '—' }}</div>
+          <div class="rcd__line"><LineIcon name="user" />{{ reasonLabel(row.visit_reason) }}</div>
         </div>
       </div>
       <dl class="rcd__list">
-        <div class="rcd__item"><dt><i class="fa-regular fa-calendar-days" aria-hidden="true"></i>登記時間</dt><dd>{{ formatDateTime(row.created_at) }}</dd></div>
-        <div class="rcd__item"><dt><i class="fa-regular fa-building" aria-hidden="true"></i>接待樓層</dt><dd>{{ row.floor ? `${row.floor}F` : '—' }}</dd></div>
-        <div class="rcd__item"><dt><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>進場時間</dt><dd>{{ formatDateTime(row.check_in_at) }}</dd></div>
-        <div class="rcd__item"><dt><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>離場時間</dt><dd>{{ formatDateTime(row.check_out_at) }}</dd></div>
-        <div class="rcd__item"><dt><i class="fa-solid fa-car" aria-hidden="true"></i>車牌號碼</dt><dd>{{ visitor.plate_number || '—' }}</dd></div>
-        <div class="rcd__item"><dt><i class="fa-regular fa-clipboard" aria-hidden="true"></i>備註</dt><dd>{{ row.remark || '—' }}</dd></div>
+        <div class="rcd__item"><dt><LineIcon name="calendar-grid" />登記時間</dt><dd>{{ formatDateTime(row.created_at) }}</dd></div>
+        <div class="rcd__item"><dt><LineIcon name="office" />接待樓層</dt><dd>{{ row.floor ? `${row.floor}F` : '—' }}</dd></div>
+        <div class="rcd__item"><dt><LineIcon name="login" />進場時間</dt><dd>{{ formatDateTime(row.check_in_at) }}</dd></div>
+        <div class="rcd__item"><dt><LineIcon name="login" />離場時間</dt><dd>{{ formatDateTime(row.check_out_at) }}</dd></div>
+        <div class="rcd__item"><dt><LineIcon name="car" />車牌號碼</dt><dd>{{ visitor.plate_number || '—' }}</dd></div>
+        <div class="rcd__item"><dt><LineIcon name="note" />備註</dt><dd>{{ row.remark || '—' }}</dd></div>
         <div v-if="row.health_declared !== undefined" class="rcd__item">
-          <dt><i class="fa-regular fa-file-lines" aria-hidden="true"></i>健康聲明</dt>
+          <dt><LineIcon name="file-text" />健康聲明</dt>
           <dd>
-            <span v-if="row.health_declared" class="rcd__agree"><i class="fa-regular fa-circle-check" aria-hidden="true"></i>已同意</span>
+            <span v-if="row.health_declared" class="rcd__agree"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>已同意</span>
             <span v-else>未同意</span>
           </dd>
         </div>
@@ -37,7 +37,7 @@
     </template>
     <div class="rcd__footer">
       <el-button :disabled="!row" @click="emit('print')">
-        <i class="fa-solid fa-print rcd__icon" aria-hidden="true"></i>列印訪客單
+        <LineIcon name="print" class="rcd__icon" />列印訪客單
       </el-button>
     </div>
   </aside>
@@ -53,6 +53,7 @@ import { computed } from 'vue';
 import { RECORD_STATUS } from '../constants';
 import { formatClock, formatDate } from '../format';
 import { useVisitReasons } from '../useVisitReasons';
+import LineIcon from './LineIcon.vue';
 
 const { reasonLabel } = useVisitReasons();
 const props = defineProps({
@@ -192,5 +193,13 @@ function formatDateTime(value) {
 }
 .rcd__icon{
   margin-right: 6px;
+}
+/* 線條圖示的外框比字型圖示寬，欄寬跟著放大。 */
+.rcd__line i,.rcd__item dt i{
+  width: 20px;
+}
+.rcd__close i{
+  display: flex;
+  font-size: 14px;
 }
 </style>

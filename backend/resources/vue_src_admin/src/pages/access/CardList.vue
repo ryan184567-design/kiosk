@@ -21,7 +21,7 @@
         </div>
       </div>
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
-      <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>持有人是用卡號比對在場訪客紀錄查到的；訪客離場後就不再顯示。</p>
+      <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>持有人只顯示目前在場的訪客；離場後就不再顯示。</p>
       <LoadErrorAlert v-if="holderError" class="ds__notice" :message="holderError" @retry="loadHolders" />
       <el-table v-loading="loading" :data="pageRows" :empty-text="cards.length ? '沒有符合條件的訪客卡' : '還沒有訪客卡，請按「新增訪客卡」建立'">
         <el-table-column label="卡號" prop="card_number" min-width="120" />
@@ -38,20 +38,22 @@
         </el-table-column>
         <el-table-column label="持有人" min-width="230">
           <template #default="{ row }">
-            <div v-for="h in holdersOf(row)" :key="h.id">
-              <p class="crd__line">{{ h.visitor }}</p>
-              <p class="crd__sub">拜訪 {{ h.host }}</p>
-            </div>
-            <span v-if="!holdersOf(row).length" class="crd__sub">{{ emptyHolderText(row) }}</span>
+            <template v-if="holderOf(row)">
+              <p class="crd__line">{{ holderOf(row).visitor }}</p>
+              <p class="crd__sub">拜訪 {{ holderOf(row).host }}</p>
+            </template>
+            <span v-else class="crd__sub">{{ emptyHolderText(row) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="預約單號／進場時間" min-width="170">
           <template #default="{ row }">
-            <div v-for="h in holdersOf(row)" :key="h.id">
-              <p class="crd__line">{{ h.reservationId }}</p>
-              <p class="crd__sub">{{ h.checkInAt }}</p>
-            </div>
-            <span v-if="!holdersOf(row).length" class="crd__sub">—</span>
+            <template v-if="holderOf(row)">
+              <p class="crd__line">{{ row.reservation_id }}</p>
+              <p class="crd__sub">{{ holderOf(row).checkInAt }}</p>
+            </template>
+            <!-- 查不到訪客紀錄時，使用中的卡仍顯示卡片自己記的單號 -->
+            <p v-else-if="isUsed(row) && row.reservation_id" class="crd__line">{{ row.reservation_id }}</p>
+            <span v-else class="crd__sub">—</span>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="160" align="center">
@@ -109,12 +111,12 @@ File: CardList.vue
 Author: Callum
 Date: 2026-11-27
 Description: 門禁設定「訪客卡號設定」：訪客卡的統計、篩選、新增、修改使用狀態、刪除。沒有設計稿，依現有 API 規劃。
-             2026-11-30 加上持有人：卡片 API 沒有持有人欄位，改用在場訪客紀錄的門禁卡號比對。
+             2026-11-30 加上持有人。2026-12-01 改用卡片 API 的 reservation_id 對照在場訪客紀錄(不用再逐筆查詳情)。
 ***************************************** */
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { createCard, deleteCard, fetchCards, updateCard } from '../../api/access';
-import { fetchVisitRecordDetail, fetchVisitRecords } from '../../api/guest';
+import { fetchVisitRecords } from '../../api/guest';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import StatCard from '../guest/components/StatCard.vue';
 import { formatClock, formatDate, todayString } from '../guest/format';
@@ -149,8 +151,7 @@ function toggleFilter(key){
 }
 // ── 持有人 ──
 const CHECKED_IN = 40;
-const DETAIL_BATCH = 5; // 紀錄列表沒有卡號，要逐筆查詳情，分批送避免一次太多
-const holders = ref(new Map()); // 卡號(數值) → 持有這張卡的在場訪客
+const holders = ref(new Map()); // 預約單號 → 在場訪客
 const holderLoading = ref(false);
 const holderError = ref('');
 let holderTicket = 0; // 連按重新整理時只採用最後一次的結果
@@ -159,10 +160,8 @@ function toHolder(record){
   const name = guest?.name || '—';
   const others = Number(record.guest_count) > 1 ? ` 等 ${record.guest_count} 人` : '';
   return {
-    id: record.id,
     visitor: `${name}${guest?.company_name ? `（${guest.company_name}）` : ''}${others}`,
     host: `${record.company_name || '—'}${record.floor ? ` ${record.floor}F` : ''}`,
-    reservationId: record.reservation_id,
     checkInAt: record.check_in_at ? `${formatDate(record.check_in_at)} ${formatClock(record.check_in_at)}` : '—',
   };
 }
@@ -171,27 +170,13 @@ async function loadHolders(){
   holderLoading.value = true;
   holderError.value = '';
   const list = await fetchVisitRecords({ status: CHECKED_IN, per_page: -1 });
-  const map = new Map();
-  let failure = list.ok ? '' : list.message;
-  const rows = list.ok ? list.data.items : [];
-  for(let i = 0; i < rows.length && ticket === holderTicket; i += DETAIL_BATCH){
-    const results = await Promise.all(rows.slice(i, i + DETAIL_BATCH).map((r) => fetchVisitRecordDetail(r.id)));
-    for(const result of results){
-      if(!result.ok){
-        failure = result.message;
-        continue;
-      }
-      if(!result.data.access_card_no) continue;
-      const key = Number(result.data.access_card_no);
-      map.set(key, [...(map.get(key) || []), toHolder(result.data)]);
-    }
-  }
   if(ticket !== holderTicket) return;
-  holders.value = map;
-  holderError.value = failure ? `持有人資料載入失敗：${failure}` : '';
+  const rows = list.ok ? list.data.items : [];
+  holders.value = new Map(rows.map((r) => [r.reservation_id, toHolder(r)]));
+  holderError.value = list.ok ? '' : `持有人資料載入失敗：${list.message}`;
   holderLoading.value = false;
 }
-const holdersOf = (card) => holders.value.get(Number(card.card_number)) || [];
+const holderOf = (card) => (card.reservation_id ? holders.value.get(card.reservation_id) : undefined);
 function emptyHolderText(card){
   if(holderLoading.value) return '讀取中…';
   if(!isUsed(card)) return '—';

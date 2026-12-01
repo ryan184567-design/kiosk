@@ -5,14 +5,19 @@
       <div class="cal__toolbar">
         <div class="cal__nav">
           <button type="button" class="cal__btn cal__btn--icon" aria-label="上一個" @click="go(-1)">
-            <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            <LineIcon name="chevron-left" />
           </button>
           <button type="button" class="cal__btn cal__btn--today" @click="goToday">今天</button>
           <button type="button" class="cal__btn cal__btn--icon" aria-label="下一個" @click="go(1)">
-            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            <LineIcon name="chevron-right" />
           </button>
         </div>
-        <el-date-picker :model-value="cursor" type="month" value-format="YYYY-MM-DD" format="YYYY年M月" :clearable="false" class="cal__month" @update:model-value="pickMonth" />
+        <!-- 圖示與下拉箭頭疊在日期選擇器上（不擋點擊），整塊點了都會開月份面板 -->
+        <div class="cal__month">
+          <LineIcon name="calendar-two" class="cal__month-icon" />
+          <el-date-picker :model-value="cursor" type="month" value-format="YYYY-MM-DD" format="YYYY年M月" :clearable="false" :editable="false" aria-label="選擇月份" @update:model-value="pickMonth" />
+          <LineIcon name="chevron-down" class="cal__month-arrow" />
+        </div>
         <div class="cal__views" role="group" aria-label="檢視方式">
           <button v-for="v in VIEWS" :key="v.key" type="button" class="cal__view" :class="{ 'cal__view--active': view === v.key }" @click="changeView(v.key)">{{ v.label }}</button>
         </div>
@@ -54,14 +59,14 @@
       <!-- 選取日期的預約清單 -->
       <div class="cal__day">
         <div class="cal__day-head">
-          <i class="fa-regular fa-calendar-days cal__day-icon" aria-hidden="true"></i>
+          <LineIcon name="agenda" class="cal__day-icon" />
           <div>
             <div class="cal__day-title">{{ selectedTitle }}</div>
             <div class="cal__day-count">共 {{ dayItems.length }} 筆預約</div>
           </div>
         </div>
         <el-button type="primary" class="cal__create" @click="emit('create', selected)">
-          <i class="fa-solid fa-plus cal__icon" aria-hidden="true"></i>新增預約
+          <LineIcon name="plus" class="cal__icon" />新增預約
         </el-button>
         <p v-if="!loading && dayItems.length === 0" class="cal__empty">這一天沒有預約</p>
         <ul class="cal__list">
@@ -69,20 +74,20 @@
             <div class="cal__card-top">
               <span class="cal__card-time">{{ item.visit_start_time }} – {{ item.visit_end_time }}</span>
               <span class="cal__tag" :class="`cal__tag--${groupKeyOf(item.reservation_status)}`">
-                <i :class="groupOf(item.reservation_status).icon" aria-hidden="true"></i>{{ statusLabel(item.reservation_status) }}
+                <LineIcon :name="groupOf(item.reservation_status).icon" />{{ statusLabel(item.reservation_status) }}
               </span>
             </div>
-            <div class="cal__card-line"><i class="fa-regular fa-building" aria-hidden="true"></i>{{ item.company_name || '—' }}</div>
-            <div class="cal__card-line"><i class="fa-regular fa-user" aria-hidden="true"></i>{{ item.host_name }}（{{ item.guest_count }} 人）</div>
+            <div class="cal__card-line"><LineIcon name="office" />{{ item.company_name || '—' }}</div>
+            <div class="cal__card-line"><LineIcon name="person" />{{ item.host_name }}（{{ item.guest_count }} 人）</div>
             <div class="cal__card-line cal__card-bottom">
-              <span class="cal__card-reason"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i>{{ reasonLabel(item.visit_reason) }}</span>
+              <span class="cal__card-reason"><LineIcon name="calendar-note" />{{ reasonLabel(item.visit_reason) }}</span>
               <span class="cal__actions">
                 <el-tooltip content="檢視" placement="top">
-                  <button type="button" class="cal__action" aria-label="檢視" @click="emit('view', item)"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
+                  <button type="button" class="cal__action" aria-label="檢視" @click="emit('view', item)"><LineIcon name="eye" /></button>
                 </el-tooltip>
                 <el-tooltip :content="editTip(item)" placement="top">
                   <span>
-                    <button type="button" class="cal__action" aria-label="編輯" :disabled="!canEdit(item)" @click="emit('edit', item)"><i class="fa-regular fa-pen-to-square" aria-hidden="true"></i></button>
+                    <button type="button" class="cal__action" aria-label="編輯" :disabled="!canEdit(item)" @click="emit('edit', item)"><LineIcon name="pencil" /></button>
                   </span>
                 </el-tooltip>
                 <el-tooltip :content="cancelTip(item)" placement="top">
@@ -112,6 +117,7 @@ import { CALENDAR_GROUPS, EDITABLE_STATUSES, RESERVATION_STATUS } from '../const
 import { todayString } from '../format';
 import LoadErrorAlert from './LoadErrorAlert.vue';
 import { useVisitReasons } from '../useVisitReasons';
+import LineIcon from './LineIcon.vue';
 
 const { reasonLabel } = useVisitReasons();
 const emit = defineEmits(['create', 'view', 'edit', 'cancel']);
@@ -256,23 +262,54 @@ onMounted(load);
 .cal__btn--today{
   min-width: 92px;
 }
-/* 月份選擇：只留文字與日曆圖示，外框拿掉，貼近設計稿。 */
-.cal__month.el-date-editor{
-  --el-date-editor-width: 200px;
+/* 月份選擇：藍色日曆圖示＋粗體年月＋下拉箭頭，沒有外框。
+   樣式要掛在外層 div 上：直接給 el-date-picker 的 class 吃不到 scoped 樣式。 */
+.cal__month{
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 200px;
+  border-radius: 6px;
+  transition: background var(--app-transition-duration) var(--app-transition-timing);
+}
+.cal__month:hover,.cal__month:focus-within{
+  background: #f3f5f9;
+}
+.cal__month :deep(.el-date-editor.el-input){
+  width: 100%;
+  height: 38px;
 }
 .cal__month :deep(.el-input__wrapper){
+  padding: 0 34px;
   background: transparent;
   box-shadow: none;
+}
+/* 內建的日曆圖示與清除鈕位置不合設計稿，改用自己放的圖示。 */
+.cal__month :deep(.el-input__prefix),.cal__month :deep(.el-input__suffix){
+  display: none;
 }
 .cal__month :deep(.el-input__inner){
   font-size: 22px;
   font-weight: 700;
-  color: #1f2937;
+  color: #101c3d;
   text-align: center;
+  cursor: pointer;
+  caret-color: transparent;
 }
-.cal__month :deep(.el-input__prefix){
-  font-size: 20px;
+.cal__month-icon,.cal__month-arrow{
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+.cal__month-icon{
+  left: 4px;
+  font-size: 19px;
   color: var(--el-color-primary);
+}
+.cal__month-arrow{
+  right: 10px;
+  font-size: 14px;
+  color: #101c3d;
 }
 .cal__views{
   gap: 0;
@@ -495,7 +532,7 @@ onMounted(load);
   align-items: center;
 }
 .cal__day-icon{
-  font-size: 30px;
+  font-size: 27px;
   color: var(--el-color-primary);
 }
 .cal__day-title{
@@ -646,5 +683,12 @@ onMounted(load);
   .cal {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/* 線條圖示的外框比字型圖示寬。 */
+.cal__card-line i{
+  width: 20px;
+}
+.cal__tag i{
+  font-size: 12px;
 }
 </style>

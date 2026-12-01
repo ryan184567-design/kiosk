@@ -11,10 +11,10 @@
   >
     <template #header>
       <div class="rsv-dialog__header">
-        <i :class="['rsv-dialog__header-icon', isEdit ? 'fa-regular fa-pen-to-square' : 'fa-regular fa-calendar-plus']" aria-hidden="true"></i>
+        <LineIcon :name="isEdit ? 'pencil' : 'calendar-plus'" class="rsv-dialog__header-icon" />
         <span class="rsv-dialog__title">{{ isEdit ? '編輯預約' : '新增預約' }}</span>
         <button type="button" class="rsv-dialog__close" aria-label="關閉" @click="close">
-          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          <LineIcon name="cross" />
         </button>
       </div>
     </template>
@@ -23,7 +23,7 @@
     <!-- 預約基本資訊 -->
     <section class="rsv-card">
       <h3 class="rsv-card__title">
-        <i class="fa-regular fa-calendar-check" aria-hidden="true"></i>
+        <LineIcon name="calendar-check" />
         預約基本資訊
       </h3>
       <el-form ref="baseFormRef" :model="form" :rules="baseRules" label-width="96px" class="rsv-grid">
@@ -37,6 +37,7 @@
         </el-form-item>
         <el-form-item label="預約日期" prop="visit_date">
           <el-date-picker
+            :prefix-icon="BLANK_DATE_ICON"
             v-model="form.visit_date"
             type="date"
             value-format="YYYY-MM-DD"
@@ -85,11 +86,11 @@
     <section class="rsv-card">
       <div class="rsv-card__head">
         <h3 class="rsv-card__title">
-          <i class="fa-regular fa-user" aria-hidden="true"></i>
+          <LineIcon name="person" />
           來訪者資料
         </h3>
         <el-button type="primary" plain size="small" @click="handleSaveVisitor">
-          <i class="fa-solid fa-plus rsv-icon" aria-hidden="true"></i>{{ editingIndex === null ? '新增來訪者' : '更新來訪者' }}
+          <LineIcon name="plus" class="rsv-icon" />{{ editingIndex === null ? '新增來訪者' : '更新來訪者' }}
         </el-button>
       </div>
       <el-form ref="visitorFormRef" :model="draft" :rules="visitorRules" label-width="96px" class="rsv-grid rsv-grid--column">
@@ -126,10 +127,10 @@
         <el-table-column label="操作" width="96" align="center">
           <template #default="{ $index }">
             <el-button link type="primary" aria-label="編輯" @click="handleEditVisitor($index)">
-              <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
+              <LineIcon name="pencil" />
             </el-button>
             <el-button link type="danger" aria-label="刪除" @click="handleRemoveVisitor($index)">
-              <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+              <LineIcon name="trash" />
             </el-button>
           </template>
         </el-table-column>
@@ -139,7 +140,7 @@
       <!-- 備註 -->
       <section class="rsv-card rsv-card--half">
         <h3 class="rsv-card__title">
-          <i class="fa-regular fa-clipboard" aria-hidden="true"></i>
+          <LineIcon name="agenda" />
           備註
         </h3>
         <el-input v-model="form.remark" type="textarea" :rows="4" maxlength="200" show-word-limit resize="none" placeholder="請輸入備註（選填）" />
@@ -147,7 +148,7 @@
       <!-- 通知設定 -->
       <section class="rsv-card rsv-card--half">
         <h3 class="rsv-card__title">
-          <i class="fa-regular fa-bell" aria-hidden="true"></i>
+          <LineIcon name="bell-fill" />
           通知設定
         </h3>
         <div class="rsv-notify">
@@ -155,8 +156,8 @@
           <el-checkbox v-model="form.is_sms_notify">簡訊通知來訪者（預約成功／變更／取消）</el-checkbox>
           <div class="rsv-notify__remind">
             <el-checkbox v-model="form.is_auto_remind">到訪前自動提醒</el-checkbox>
-            <el-tooltip content="目前只會儲存通知設定，系統尚未實際發送信件、簡訊或提醒" placement="top">
-              <i class="fa-solid fa-circle-info rsv-notify__hint" aria-hidden="true"></i>
+            <el-tooltip content="核准後系統會自動寄速通碼給名單中第一位來訪者，不受勾選影響；受訪人 Email、簡訊與到訪前提醒目前只儲存設定，不會發送" placement="top">
+              <LineIcon name="info" class="rsv-notify__hint" />
             </el-tooltip>
             <el-select v-model="form.remind_time" :disabled="!form.is_auto_remind" class="rsv-notify__select">
               <el-option v-for="o in remindOptions" :key="o.value" :label="o.label" :value="o.value" />
@@ -170,7 +171,7 @@
       <div class="rsv-footer">
         <el-button @click="close">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="handleSubmit">
-          <i class="fa-regular fa-calendar-check rsv-icon" aria-hidden="true"></i>{{ isEdit ? '儲存修改' : '儲存預約' }}
+          <LineIcon name="calendar-two" class="rsv-icon" />{{ isEdit ? '儲存修改' : '儲存預約' }}
         </el-button>
       </div>
     </template>
@@ -189,6 +190,8 @@ import { createReservation, fetchDoorplates, updateReservation } from '../../../
 import { MAX_GUESTS, PHONE_MESSAGE, PHONE_PATTERN } from '../constants';
 import { useVisitReasons } from '../useVisitReasons';
 import LoadErrorAlert from './LoadErrorAlert.vue';
+import LineIcon from './LineIcon.vue';
+import { BLANK_DATE_ICON } from './dateIcon';
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   // 有帶值＝編輯模式（傳入單筆預約詳情，欄位格式同 fetchReservationDetail 的回傳）；沒帶＝新增。
@@ -515,7 +518,7 @@ async function handleSubmit(){
   background: var(--el-color-primary);
 }
 .rsv-dialog__header-icon {
-  font-size: 20px;
+  font-size: 22px;
 }
 .rsv-dialog__title {
   flex: 1;
@@ -624,5 +627,9 @@ async function handleSubmit(){
 }
 .rsv-icon{
   margin-right: 6px;
+}
+/* 日期欄的行事曆圖示依設計稿放右邊。 */
+.rsv-card .el-date-editor .el-input__prefix{
+  order: 1;
 }
 </style>

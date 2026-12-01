@@ -15,7 +15,7 @@
       </el-select>
       <el-date-picker v-model="filters.range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" class="upl__range" />
       <el-button type="primary" @click="search">
-        <i class="fa-solid fa-magnifying-glass upl__icon" aria-hidden="true"></i>查詢
+        <LineIcon name="search" class="upl__icon" />查詢
       </el-button>
     </div>
     <LoadErrorAlert v-if="loadError" class="upl__notice" :message="loadError" @retry="load" />
@@ -68,6 +68,7 @@ Description: 上傳設定頁的「上傳紀錄」：依類型、結果、是否�
 import { onMounted, reactive, ref } from 'vue';
 import { fetchUploadLogs } from '../../../api/guest';
 import LoadErrorAlert from './LoadErrorAlert.vue';
+import LineIcon from './LineIcon.vue';
 const PER_PAGE = 10;
 // 後端字典 dashboard_notify_type。
 const NOTIFY_LABELS = {

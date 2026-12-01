@@ -4,12 +4,12 @@
     <aside class="ups__side">
       <h2 class="ups__side-title">資料上傳設定</h2>
       <button v-for="item in NAV" :key="item.key" type="button" class="ups__nav" :class="{ 'ups__nav--active': activeNav === item.key }" :aria-current="activeNav === item.key ? 'page' : undefined" @click="activeNav = item.key">
-        <i :class="item.icon" aria-hidden="true"></i>{{ item.label }}
+        <LineIcon :name="item.icon" />{{ item.label }}
       </button>
     </aside>
     <div class="ups__main">
       <header class="ups__banner">
-        <i class="fa-solid fa-cloud-arrow-up ups__banner-icon" aria-hidden="true"></i>
+        <LineIcon name="cloud-upload" class="ups__banner-icon" />
         <div>
           <h2 class="ups__banner-title">訪客記錄上傳設定</h2>
           <p class="ups__banner-text">設定將訪客記錄資料自動上傳至指定雲端 URL，供異地備份、資料彙整或第三方系統整合使用。</p>
@@ -30,11 +30,11 @@
               <el-input v-model="form.url" maxlength="500" placeholder="https://">
                 <template #suffix>
                   <button type="button" class="ups__copy" aria-label="複製網址" title="複製網址" :disabled="!form.url" @click="copyUrl">
-                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                    <LineIcon name="copy" />
                   </button>
                 </template>
               </el-input>
-              <p class="ups__hint"><i class="fa-solid fa-circle-info ups__icon" aria-hidden="true"></i>請輸入接收訪客記錄的雲端 API 網址（http 或 https）</p>
+              <p class="ups__hint"><LineIcon name="info" class="ups__icon" />請輸入接收訪客記錄的雲端 API 網址（http 或 https）</p>
             </div>
           </el-form-item>
           <el-form-item label="上傳方式">
@@ -74,10 +74,10 @@
                 </el-select>
                 <el-input v-model="item.value" type="password" show-password maxlength="500" autocomplete="new-password" class="ups__auth-value" :placeholder="keepsValue(item) ? `已設定 ${item.saved.masked}，留空表示不變` : '請輸入值'" aria-label="值" />
                 <el-checkbox v-model="item.bearer" :disabled="item.location !== 'header'">加 Bearer</el-checkbox>
-                <el-button link type="danger" aria-label="移除這一組" @click="removeAuth(index)"><i class="fa-regular fa-trash-can" aria-hidden="true"></i></el-button>
+                <el-button link type="danger" aria-label="移除這一組" @click="removeAuth(index)"><LineIcon name="trash" /></el-button>
               </div>
               <el-button :disabled="!loaded || form.auth_items.length >= AUTH_MAX" @click="addAuth">
-                <i class="fa-solid fa-plus ups__icon" aria-hidden="true"></i>新增一組
+                <LineIcon name="plus" class="ups__icon" />新增一組
               </el-button>
               <p v-if="authError" class="ups__error" role="alert">{{ authError }}</p>
             </div>
@@ -96,7 +96,7 @@
                   <span v-else>送一次心跳到上面的網址，確認網址與簽名正確（不需要先啟用）。</span>
                 </div>
                 <el-button :loading="testing" plain type="primary" @click="handleTest">
-                  <i v-if="!testing" class="fa-solid fa-wifi ups__icon" aria-hidden="true"></i>測試連線
+                  <LineIcon v-if="!testing" name="signal" class="ups__icon" />測試連線
                 </el-button>
               </div>
               <p v-if="authDirty" class="ups__hint">簽名有尚未儲存的修改：測試用的是「已儲存」的簽名，請先儲存。</p>
@@ -108,7 +108,7 @@
         <span v-if="savedAt" class="ups__saved">最後儲存：{{ savedAt }}</span>
         <el-button :disabled="!dirty || saving" @click="reset">取消</el-button>
         <el-button type="primary" :loading="saving" :disabled="!loaded" @click="handleSave">
-          <i v-if="!saving" class="fa-regular fa-floppy-disk ups__icon" aria-hidden="true"></i>儲存設定
+          <LineIcon v-if="!saving" name="calendar-two" class="ups__icon" />儲存設定
         </el-button>
       </footer>
     </div>
@@ -132,9 +132,10 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { fetchUploadSettings, saveUploadSettings, testUploadConnection } from '../../api/guest';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import UploadLogs from './components/UploadLogs.vue';
+import LineIcon from './components/LineIcon.vue';
 const NAV = [
-  { key: 'settings', label: '訪客記錄上傳', icon: 'fa-solid fa-cloud-arrow-up' },
-  { key: 'logs', label: '上傳紀錄', icon: 'fa-solid fa-list-check' },
+  { key: 'settings', label: '訪客記錄上傳', icon: 'cloud-upload' },
+  { key: 'logs', label: '上傳紀錄', icon: 'list' },
 ];
 // 後端字典 dashboard_content(值固定，後端只接受這六個)。
 const CONTENTS = [
@@ -359,7 +360,7 @@ onMounted(load);
   border-radius: 8px;
 }
 .ups__banner-icon{
-  font-size: 44px;
+  font-size: 46px;
   color: var(--el-color-primary);
 }
 .ups__banner-title{
@@ -519,5 +520,9 @@ onMounted(load);
   .ups__side-title{
     width: 100%;
   }
+}
+/* 橫幅的大雲朵依設計稿加淺藍填色（第一個路徑是雲朵、第二個是箭頭）。 */
+.ups__banner-icon :deep(path:first-child){
+  fill: #bcd6ff;
 }
 </style>

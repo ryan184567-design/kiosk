@@ -19,7 +19,8 @@
         <template v-for="item in sidebarMenu" :key="item.key">
           <el-sub-menu v-if="item.children && item.children.length" :index="item.key">
             <template #title>
-              <i v-if="menuIconClass(item)" :class="['layout__menu-icon', menuIconClass(item)]" aria-hidden="true"></i>
+              <LineIcon v-if="menuLineIcon(item)" :name="menuLineIcon(item)" class="layout__menu-icon" />
+              <i v-else-if="menuIconClass(item)" :class="['layout__menu-icon', menuIconClass(item)]" aria-hidden="true"></i>
               <el-tooltip v-if="item.subtitle" :content="item.subtitle" placement="right" :show-after="300">
                 <span>{{ item.title }}</span>
               </el-tooltip>
@@ -36,7 +37,8 @@
           </el-sub-menu>
           <el-tooltip v-else :content="item.subtitle" :disabled="!item.subtitle" placement="right" :show-after="300">
             <el-menu-item :index="item.path">
-              <i v-if="menuIconClass(item)" :class="['layout__menu-icon', menuIconClass(item)]" aria-hidden="true"></i>
+              <LineIcon v-if="menuLineIcon(item)" :name="menuLineIcon(item)" class="layout__menu-icon" />
+              <i v-else-if="menuIconClass(item)" :class="['layout__menu-icon', menuIconClass(item)]" aria-hidden="true"></i>
               <span>{{ item.title }}</span>
             </el-menu-item>
           </el-tooltip>
@@ -57,20 +59,20 @@
       />
       <header class="layout__header">
         <button type="button" class="layout__icon-btn" aria-label="收合或展開側邊欄" :aria-expanded="!collapsed" @click="toggleCollapsed">
-          <i class="fa-solid fa-bars" aria-hidden="true"></i>
+          <LineIcon name="menu" />
         </button>
         <div class="layout__header-right">
           <!-- 搜尋：後端目前沒有對應 API，只有外觀，操作不會有任何動作。 -->
           <el-input class="layout__search" placeholder="搜尋訪客姓名、公司、預約單號…">
-            <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
+            <template #prefix><LineIcon name="search" /></template>
           </el-input>
           <!-- 通知鈴鐺：紅色數字是「待審核預約」的筆數，點了展開最新幾筆待審核（見 PendingApprovalsBell.vue）。 -->
           <PendingApprovalsBell :enabled="hasApprovals" :approvals-path="APPROVALS_PATH" />
           <el-dropdown trigger="click">
             <button type="button" class="layout__user">
-              <span class="layout__avatar"><i class="fa-regular fa-user" aria-hidden="true"></i></span>
+              <span class="layout__avatar"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
               <span class="layout__user-name">{{ auth.name || auth.username }}</span>
-              <i class="fa-solid fa-chevron-down layout__user-arrow" aria-hidden="true"></i>
+              <LineIcon name="chevron-down" class="layout__user-arrow" />
             </button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -86,7 +88,7 @@
           <h1 class="layout__title">{{ pageTitle }}</h1>
           <nav v-if="activeGroup" class="layout__crumbs" aria-label="麵包屑">
             <span>{{ activeGroup.title }}</span>
-            <i class="fa-solid fa-chevron-right layout__crumb-sep" aria-hidden="true"></i>
+            <LineIcon name="chevron-right" class="layout__crumb-sep" />
             <span>{{ pageTitle }}</span>
           </nav>
         </div>
@@ -115,8 +117,9 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { auth, authFetch, loadProfile, logout, siteBranding } from '../stores/auth';
 import { pendingApprovals, startPendingApprovalsPolling, stopPendingApprovalsPolling } from '../stores/pendingApprovals';
-import { menuIconClass } from './menuIcons';
+import { menuIconClass, menuLineIcon } from './menuIcons';
 import PendingApprovalsBell from './PendingApprovalsBell.vue';
+import LineIcon from '../pages/guest/components/LineIcon.vue';
 const route = useRoute();
 const router = useRouter();
 const sidebarMenu = ref([]);
@@ -446,7 +449,7 @@ onUnmounted(stopPendingApprovalsPolling);
   height: 38px;
   font-size: 17px;
   color: #fff;
-  background: #c3cad6;
+  background: #8e9ab5;
   border-radius: 50%;
 }
 .layout__user-name{
@@ -454,7 +457,7 @@ onUnmounted(stopPendingApprovalsPolling);
   font-weight: 600;
 }
 .layout__user-arrow{
-  font-size: 12px;
+  font-size: 14px;
 }
 .layout__main{
   flex: 1;
@@ -499,5 +502,9 @@ onUnmounted(stopPendingApprovalsPolling);
   .layout__search{
     display: none;
   }
+}
+/* 側邊欄的線條圖示：外框是字級的 1.5 倍，字級調小才跟字型圖示一樣大。 */
+.layout__menu-icon.line-icon{
+  font-size: 15px;
 }
 </style>
