@@ -77,6 +77,17 @@ class DataSettingService
         return $data;
     }
 
+    public function deleteBuilding(int $id){
+        $building = Building::query()->find($id);
+        if (! $building) {
+            throw new RuntimeException(__('api.data_setting.building_not_found'), 404);
+        }
+
+        $building->delete();
+
+
+    }
+
     public function addDoorplate(int $doorplate, int $floor, int $household, string $company_name): Doorplate
     {
 

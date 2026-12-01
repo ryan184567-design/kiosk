@@ -3,6 +3,8 @@
 
 namespace App\Api\Guest\Services;
 
+use Carbon\Carbon;
+
 use App\Api\Guest\Models\Guest;
 use App\Api\Guest\Models\GuestApply;
 use App\Api\Guest\Models\GuestSlot;
@@ -535,6 +537,61 @@ class GuestApplyService
                 } catch (\Throwable $e) {
                     Log::error('sendEmail failed: ' . $email, ['exception' => $e]);
                     $allSuccess = false;
+                }
+            }
+        }
+
+        return $allSuccess;
+    }
+
+    /**
+     * 提前寄信通知到訪者有預約
+     */
+    public function sendRemindEmail()
+    {
+        $allSuccess = true;
+
+        $now = Carbon::now();
+        $list = GuestApply::query()
+            ->with(['guests'])
+            ->where('is_auto_remind', 1) // 有開啟事前通知
+            ->where('remind_status', 0) // 還未通知
+            ->where('reservation_status', GuestApply::STATUS_NOTIFIED) // 已完成通知過審的才做提醒
+            ->get();
+
+        foreach($list as $item){
+            $guest_first = $item->guests->first();
+            $email       = $guest_first?->email;
+
+            $visitDate = trim((string) $item->visit_date); //到訪日期
+            $dateOnly = substr($visitDate, 0, 10); // 例如 '2026-12-01'
+            $visitStartTime = trim((string) $item->visit_start_time);
+            $remindMinutes = is_numeric($item->remind_time) ? (int) $item->remind_time : 0; // 提前通知時間
+
+            $visitCarbon = Carbon::parse($dateOnly . ' ' . $visitStartTime);
+            $remindCarbon = $visitCarbon->copy()->subMinutes($remindMinutes);
+            $visit_time = $visitCarbon->format('Y-m-d H:i:s'); //到訪時間
+
+            $content = '提醒您，您在 '.$visit_time . '有一件預約，請準時抵達。';
+            if ($remindMinutes > 0 && $now->greaterThanOrEqualTo($remindCarbon)) {
+                if (!empty($email)) {
+                    try {
+                        Mail::raw($content, function ($message) use ($email) {
+                            $message->to($email)
+                                ->subject('【訪客系統】提醒您有預約');
+                        });
+
+                        Log::info('remind_status更新');
+                        // 沒有拋例外，代表寄信呼叫成功，接著做後續狀態更改
+                        $item->update([
+                            'remind_status' => 1,
+                        ]);
+
+                        Log::info('remind_status完成');
+                    } catch (\Throwable $e) {
+                        Log::error('sendEmail failed: ' . $email, ['exception' => $e]);
+                        $allSuccess = false;
+                    }
                 }
             }
         }
