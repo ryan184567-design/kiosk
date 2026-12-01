@@ -179,6 +179,8 @@ return [
     ],
 
     'guest_kiosk' => [
+        'kiosk_id_missing' => '缺少訪客機編號 kiosk_id（例 KIOSK-01）：GET 放在 query string，POST 放在請求內容',
+        'kiosk_id_invalid' => '訪客機編號格式錯誤，只能使用英數字、底線、連字號，最多 32 字',
         'fault_messages' => [
             'PRINTER_PAPER_OUT' => '熱敏出單機缺紙',
             'PRINTER_DISCONNECTED' => '熱敏出單機連接故障',

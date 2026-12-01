@@ -18,6 +18,7 @@ class ApiExampleFactory
      */
     private const BY_NAME = [
         '/^export$/' => 0,
+        '/^x-kiosk-id$/' => 'KIOSK-01',
         '/^dictionary$/' => 'guest_visit_reason',
         '/^reservation_status$/' => 40,
         '/job_title$/' => '業務經理',

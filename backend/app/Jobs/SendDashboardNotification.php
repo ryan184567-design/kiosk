@@ -23,6 +23,7 @@ use RuntimeException;
 
 // 重試規則（docs/DASHBOARD_REPORT.MD 第 3 節）：
 //   第 1 次送出失敗（逾時 5 秒、連不上、對方回非 2xx）→ 10 秒後第 2 次 → 再失敗 10 秒後第 3 次 → 仍失敗就丟棄（記 log，不進 failed_jobs）。
+//   對方回 HTTP 200 但 body code >= 400（被拒收，例如缺必填欄位）：重送也一樣，不重試，記 log 後結束。
 //
 // 任務建立時就把「網址、標頭（含簽名）、通知內容」全部帶進來，執行時不再讀設定也不需要子站連線：
 // 多站模式下 queue worker 是共用的一個程序，不會知道這則通知屬於哪個子站。
@@ -73,6 +74,12 @@ class SendDashboardNotification implements ShouldBeEncrypted, ShouldQueue
             'status' => $result['status_code'],
             'error' => $result['error'],
         ];
+
+        if ($result['rejected']) {
+            Log::error('儀錶板拒收通知，不重試', $context);
+
+            return;
+        }
 
         if ($this->attempts() >= $this->tries) {
             // 用盡次數：直接結束（不再丟例外），任務就此丟棄，不會留在 failed_jobs

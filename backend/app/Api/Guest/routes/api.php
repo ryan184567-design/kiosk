@@ -12,6 +12,7 @@ use App\Api\Guest\Controllers\GuestDashboardReportController;
 use App\Api\Guest\Controllers\GuestCompanyController;
 use App\Api\Guest\Controllers\GuestCompanyAdminController;
 use App\Api\Guest\Middleware\EnsureGuestCompanyScope;
+use App\Api\Guest\Middleware\EnsureKioskId;
 
 
 // EnsureGuestCompanyScope 必須在 jwt.auth 之後：登入 company 端口時套上「只看自己公司」的資料範圍，
@@ -91,7 +92,8 @@ Route::middleware(['module:guest', 'jwt.auth', EnsureGuestCompanyScope::class])-
 // 廠商模式（App Token）：訪客機以 App 身份呼叫，路徑一律在 /api/factory/*（DEVELOP.MD 12.8）。
 // 認證用 factory.auth、權限用 factory.scope，與上面的用戶 jwt.auth／permission.api 是兩套互不相干的認證；
 // 新增接口後執行 `php artisan factory:sync-scopes` 登記 scope。
-Route::prefix('factory/guest')->middleware(['module:guest', 'factory.auth'])->group(function () {
+// 所有訪客機共用同一個 App；是哪一台由 kiosk_id（例 KIOSK-01）區分，每支訪客機接口都必須帶：GET 放 query string、POST 放請求內容（EnsureKioskId）。
+Route::prefix('factory/guest')->middleware(['module:guest', 'factory.auth', EnsureKioskId::class])->group(function () {
     Route::get('applies', [FactoryGuestApplyController::class, 'index'])->middleware('factory.scope:guest.apply.read');
     Route::post('done', [FactoryGuestApplyController::class, 'done'])->middleware('factory.scope:guest.apply.done');
     Route::post('create', [FactoryGuestApplyController::class, 'create'])->middleware('factory.scope:guest.apply.create');

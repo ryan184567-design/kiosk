@@ -37,7 +37,7 @@ class FactoryCallLogTest extends FactoryTestCase
         [$app, $key] = $this->makeApp(['guest.apply.read']);
         $this->makeApply('12345678');
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=12345678', $this->bearer($app, $key))->assertOk();
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=12345678', $this->bearer($app, $key))->assertOk();
 
         $this->assertSame(0, $this->calls()->count());
     }
@@ -46,7 +46,7 @@ class FactoryCallLogTest extends FactoryTestCase
     {
         [$app, $key] = $this->makeApp(['guest.apply.read']);
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=99999999', $this->bearer($app, $key))->assertStatus(404);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=99999999', $this->bearer($app, $key))->assertStatus(404);
 
         $log = $this->calls()->firstOrFail();
         $this->assertSame($app->app_id, $log->app_id);
@@ -66,7 +66,7 @@ class FactoryCallLogTest extends FactoryTestCase
     {
         [$app, $key] = $this->makeApp(['guest.apply.read']);
 
-        $this->getJson('/api/factory/guest/applies', $this->bearer($app, $key))->assertStatus(422);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01', $this->bearer($app, $key))->assertStatus(422);
 
         $this->assertSame(422, $this->calls()->firstOrFail()->status_code);
     }
@@ -87,7 +87,7 @@ class FactoryCallLogTest extends FactoryTestCase
     {
         [$app, $key] = $this->makeApp(['other.read']);
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1', $this->bearer($app, $key))->assertStatus(403);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1', $this->bearer($app, $key))->assertStatus(403);
 
         // 呼叫記錄（含參數與回應），以及原本的「權限被拒」記錄，兩者都能依模塊／方法搜到
         $this->assertSame(403, $this->calls()->firstOrFail()->status_code);
@@ -103,7 +103,7 @@ class FactoryCallLogTest extends FactoryTestCase
         [$app, $key] = $this->makeApp(['guest.apply.read'], ['is_debug' => true]);
         $this->makeApply('12345678');
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=12345678', $this->bearer($app, $key))->assertOk();
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=12345678', $this->bearer($app, $key))->assertOk();
 
         $log = $this->calls()->firstOrFail();
         $this->assertTrue($log->success);
@@ -119,8 +119,8 @@ class FactoryCallLogTest extends FactoryTestCase
         [$normalApp, $k2] = $this->makeApp(['guest.apply.read']);
         $this->makeApply('12345678');
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=12345678', $this->bearer($debugApp, $k1))->assertOk();
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=12345678', $this->bearer($normalApp, $k2))->assertOk();
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=12345678', $this->bearer($debugApp, $k1))->assertOk();
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=12345678', $this->bearer($normalApp, $k2))->assertOk();
 
         $this->assertSame([$debugApp->app_id], $this->calls()->pluck('app_id')->all());
     }
@@ -197,8 +197,8 @@ class FactoryCallLogTest extends FactoryTestCase
 
     public function test_unidentifiable_calls_are_not_logged(): void
     {
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1')->assertStatus(401);
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1', ['Authorization' => 'Bearer garbage'])->assertStatus(401);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1')->assertStatus(401);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1', ['Authorization' => 'Bearer garbage'])->assertStatus(401);
 
         $this->assertSame(0, $this->calls()->count());
     }
@@ -209,7 +209,7 @@ class FactoryCallLogTest extends FactoryTestCase
         $headers = $this->bearer($app, $key);
         $app->update(['status' => false]);
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1', $headers)->assertStatus(401);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1', $headers)->assertStatus(401);
 
         $this->assertSame($app->app_id, $this->calls()->firstOrFail()->app_id);
     }
@@ -334,7 +334,7 @@ class FactoryCallLogTest extends FactoryTestCase
 
         try {
             [$app, $key] = $this->makeApp(['guest.apply.read'], ['is_debug' => true]);
-            $this->getJson('/api/factory/guest/applies?fast_pass_code=00000000', $this->bearer($app, $key))->assertStatus(404);
+            $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=00000000', $this->bearer($app, $key))->assertStatus(404);
 
             $log = $this->calls()->firstOrFail();
             $this->assertEqualsWithDelta($log->created_at->timestamp, $log->started_at->timestamp, 60);
@@ -348,7 +348,7 @@ class FactoryCallLogTest extends FactoryTestCase
     {
         [$app, $key] = $this->makeApp(['guest.apply.read']);
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=00000000', $this->bearer($app, $key))->assertStatus(404);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=00000000', $this->bearer($app, $key))->assertStatus(404);
 
         $log = $this->calls()->firstOrFail();
         $this->assertNotNull($log->started_at);

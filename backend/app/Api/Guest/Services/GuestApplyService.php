@@ -91,6 +91,15 @@ class GuestApplyService
         return GuestApply::STATUS_PENDING;
     }
 
+    /**
+     * 現場預約（訪客機建立）的初始狀態：一樣要經受訪公司審核（待審核 0）；
+     * 公司設定免審核時直接已核准（10）。審核通過時才上報儀錶板 reservation_approved。
+     */
+    public function walkInStatus(int $doorplate_id): int
+    {
+        return $this->approvalRequired($doorplate_id) ? GuestApply::STATUS_PENDING : GuestApply::STATUS_APPROVED;
+    }
+
     public function create(int $doorplate_id, string $date, string $start_time, string $end_time, int $visitor_count, string $host_name, int $purpose, string $notes, bool $email_notify, bool $sms_notify, bool $reminder_enabled, int $reminder_time, array $visitors, int $reservation_type, int $reservation_status, ?int $created_by = null): GuestApply
     {
         $this->assertTimeRange($start_time, $end_time);
@@ -137,9 +146,8 @@ class GuestApplyService
             $this->sendEmailToCompany($apply->id, "【訪客系統】預約通知", $content);
         }
 
-        // 公司設定免審核、事前預約直接核准：跟人工審核通過一樣上報儀錶板。
-        // 現場預約（訪客機建立，本來就直接核准）維持原本不上報的行為。
-        if ($reservation_type === GuestApply::TYPE_ADVANCE && $reservation_status === GuestApply::STATUS_APPROVED) {
+        // 建立當下就是已核准（公司設定免審核）：跟人工審核通過一樣上報儀錶板，事前預約與現場預約都一樣。
+        if ($reservation_status === GuestApply::STATUS_APPROVED) {
             DashboardReporter::approved($apply);
         }
 
@@ -307,15 +315,32 @@ class GuestApplyService
             $updateData['access_card_no'] = null;
         }
 
+        // 後台手動改成已到／已離場：補上報到、離場時間（儀錶板通知要帶 check_in_at／check_out_at），已有值不覆蓋
+        $statusChanged = (int) $reservation_status !== $status;
+        if ($statusChanged && $status === GuestApply::STATUS_CHECKED_IN && ! $apply->check_in_at) {
+            $updateData['check_in_at'] = now();
+        }
+        if ($statusChanged && $status === GuestApply::STATUS_CHECKED_OUT) {
+            if (! $apply->check_in_at) {
+                $updateData['check_in_at'] = now();
+            }
+            if (! $apply->check_out_at) {
+                $updateData['check_out_at'] = now();
+            }
+        }
+
         $apply->update($updateData);
 
-        // 上報儀錶板：審核通過（10 核准、11 修改後重新核准）
-        if ((int) $reservation_status === $status) {
-            // 狀態沒變（重複送出同一個狀態）不重複上報
-        } elseif ($status === GuestApply::STATUS_APPROVED) {
-            DashboardReporter::approved($apply);
-        } elseif ($status === GuestApply::STATUS_EDIT_APPROVED) {
-            DashboardReporter::modified($apply);
+        // 上報儀錶板：狀態沒變（重複送出同一個狀態）不重複上報
+        if ($statusChanged) {
+            match ($status) {
+                GuestApply::STATUS_APPROVED => DashboardReporter::approved($apply),
+                GuestApply::STATUS_EDIT_APPROVED => DashboardReporter::modified($apply),
+                GuestApply::STATUS_CHECKED_IN => DashboardReporter::checkin($apply),
+                GuestApply::STATUS_CHECKED_OUT => DashboardReporter::checkout($apply),
+                GuestApply::STATUS_CANCELLED => DashboardReporter::cancelled($apply),
+                default => null,   // 20 已通知、30 未到、70 已拒絕：規格書沒有對應通知
+            };
         }
 
         return $apply;

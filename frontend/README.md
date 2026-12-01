@@ -340,7 +340,7 @@ C:\visitor-front\          （位置可自訂，路徑建議不含中文與空�
    cd C:\visitor-front
    powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1 -Kiosk
    ```
-5. 開啟 `http://localhost:3000/staff` → 系統設定，填寫後端 API（`FACTORY_*`）、印表機、證件掃描器等設定
+5. 開啟 `http://localhost:3000/staff` → 系統設定，填寫後端 API（`FACTORY_*`；所有訪客機共用同一組 App ID／Secret，**`FACTORY_KIOSK_ID` 每台填自己的編號**，例 KIOSK-01～KIOSK-04，呼叫後端時一律帶上 `kiosk_id`：GET 在 query string、POST 在請求內容）、印表機、證件掃描器等設定
    （也可直接編輯 `.env`，參考 `.env.example` 的說明）
 6. 開啟 `http://localhost:<PORT>/health` 確認回傳 `{"status":"ok"}`；需要時執行 `netplwiz` 設定自動登入
 

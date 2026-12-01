@@ -4,7 +4,7 @@
 File: FactoryKioskTest.php
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-23
-Description: 訪客機狀態回報接口測試：心跳、故障／恢復／系統正常、離線判定、故障上報儀錶板
+Description: 訪客機狀態回報接口測試：訪客機編號（X-Kiosk-Id）、心跳、故障／恢復／系統正常、離線判定、故障上報儀錶板
 ***************************************** */
 
 namespace Tests\Feature\Factory;
@@ -27,58 +27,110 @@ class FactoryKioskTest extends FactoryTestCase
             '--database' => 'sqlite', '--force' => true, '--realpath' => true,
             '--path' => array_map('base_path', [
                 'database/migrations/2026_11_23_170000_create_guest_kiosk_tables.php',
+                'database/migrations/2026_12_01_100000_use_kiosk_id_for_guest_kiosk_tables.php',
                 'database/migrations/2026_11_23_170100_create_dashboard_report_settings_table.php',
                 'database/migrations/2026_11_24_100000_create_dashboard_report_logs_table.php',
             ]),
         ]);
     }
 
-    private function kiosk(array $scopes = ['guest.*']): array
+    /** 建立 App 並換 token；回傳的 $h 除了標頭，另帶 kiosk_id（由 kpost 放進請求內容） */
+    private function kiosk(array $scopes = ['guest.*'], string $kioskId = 'KIOSK-01'): array
     {
         [$app, $key] = $this->makeApp($scopes);
 
-        return [$app, $this->bearer($app, $key)];
+        return [$app, $this->bearer($app, $key) + ['kiosk_id' => $kioskId]];
+    }
+
+    /** POST 訪客機接口：kiosk_id 放進請求內容（JSON body），其餘當標頭 */
+    private function kpost(string $url, array $body = [], array $h = []): \Illuminate\Testing\TestResponse
+    {
+        $headers = $h;
+        unset($headers['kiosk_id']);
+
+        return $this->postJson($url, isset($h['kiosk_id']) ? ['kiosk_id' => $h['kiosk_id']] + $body : $body, $headers);
+    }
+
+    public function test_kiosk_id_is_required_in_body_for_post_and_in_query_for_get(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        $auth = $this->bearer($app, $key);
+        $url = '/api/factory/guest/kiosk/heartbeat';
+
+        $this->postJson($url, [], $auth)->assertStatus(422);
+        $this->postJson($url, ['kiosk_id' => '  '], $auth)->assertStatus(422);
+        $this->postJson($url, ['kiosk_id' => 'KIOSK 01'], $auth)->assertStatus(422);
+        $this->postJson($url, ['kiosk_id' => str_repeat('A', 33)], $auth)->assertStatus(422);
+        $this->postJson($url, ['kiosk_id' => ['KIOSK-01']], $auth)->assertStatus(422);
+        // POST 只看請求內容：放在 query string 或標頭都不算
+        $this->postJson($url.'?kiosk_id=KIOSK-01', [], $auth)->assertStatus(422);
+        $this->postJson($url, [], $auth + ['X-Kiosk-Id' => 'KIOSK-01'])->assertStatus(422);
+        // GET 看 query string
+        $this->getJson('/api/factory/guest/slot', $auth)->assertStatus(422);
+        $this->assertSame(0, DB::table('guest_kiosk_statuses')->count());
+
+        // 小寫一律轉大寫，視為同一台
+        $this->postJson($url, ['kiosk_id' => 'kiosk-01'], $auth)->assertOk();
+        $this->postJson($url, ['kiosk_id' => 'KIOSK-01'], $auth)->assertOk();
+        $this->assertSame(['KIOSK-01'], DB::table('guest_kiosk_statuses')->pluck('kiosk_id')->all());
+    }
+
+    public function test_kiosks_sharing_one_app_are_told_apart_by_kiosk_id(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        $auth = $this->bearer($app, $key);
+
+        $this->postJson('/api/factory/guest/kiosk/heartbeat', ['kiosk_id' => 'KIOSK-01'], $auth)->assertOk();
+        $this->postJson('/api/factory/guest/kiosk/fault', ['kiosk_id' => 'KIOSK-02', 'fault_code' => 'PRINTER_PAPER_OUT'], $auth)->assertOk();
+
+        $snapshot = collect(app(GuestKioskService::class)->snapshot())->keyBy('kiosk_id');
+        $this->assertSame(['KIOSK-01', 'KIOSK-02'], $snapshot->keys()->all());
+        $this->assertSame([], $snapshot['KIOSK-01']['faults']);
+        $this->assertSame('PRINTER_PAPER_OUT', $snapshot['KIOSK-02']['faults'][0]['fault_code']);
+        // 日誌同時記下訪客機編號與呼叫的 App
+        $this->assertSame(2, DB::table('guest_kiosk_logs')->where('app_id', $app->app_id)->count());
+        $this->assertSame(1, DB::table('guest_kiosk_logs')->where('kiosk_id', 'KIOSK-02')->where('log_type', 'fault')->count());
     }
 
     public function test_requires_token_and_scope(): void
     {
-        $this->postJson('/api/factory/guest/kiosk/heartbeat')->assertStatus(401);
+        $this->postJson('/api/factory/guest/kiosk/heartbeat', ['kiosk_id' => 'KIOSK-01'])->assertStatus(401);
 
         [$app, $key] = $this->makeApp(['guest.apply.read']);
-        $this->postJson('/api/factory/guest/kiosk/heartbeat', [], $this->bearer($app, $key))->assertStatus(403);
-        $this->postJson('/api/factory/guest/kiosk/fault', ['fault_code' => 'SYSTEM_OK'], $this->bearer($app, $key))->assertStatus(403);
+        $this->postJson('/api/factory/guest/kiosk/heartbeat', ['kiosk_id' => 'KIOSK-01'], $this->bearer($app, $key))->assertStatus(403);
+        $this->postJson('/api/factory/guest/kiosk/fault', ['kiosk_id' => 'KIOSK-01', 'fault_code' => 'SYSTEM_OK'], $this->bearer($app, $key))->assertStatus(403);
     }
 
     public function test_heartbeat_records_last_report_and_log(): void
     {
         [$app, $headers] = $this->kiosk();
 
-        $this->postJson('/api/factory/guest/kiosk/heartbeat', [], $headers)->assertOk()->assertJsonStructure(['data' => ['server_time']]);
+        $this->kpost('/api/factory/guest/kiosk/heartbeat', [], $headers)->assertOk()->assertJsonStructure(['data' => ['server_time']]);
 
-        $status = GuestKioskStatus::query()->where('app_id', $app->app_id)->firstOrFail();
+        $status = GuestKioskStatus::query()->where('kiosk_id', 'KIOSK-01')->firstOrFail();
         $this->assertTrue($status->isOnline());
         $this->assertSame([], $status->faults);
-        $this->assertSame(1, DB::table('guest_kiosk_logs')->where('app_id', $app->app_id)->where('log_type', 'heartbeat')->count());
+        $this->assertSame(1, DB::table('guest_kiosk_logs')->where('kiosk_id', 'KIOSK-01')->where('app_id', $app->app_id)->where('log_type', 'heartbeat')->count());
     }
 
     public function test_heartbeat_faults_overwrite_and_omitted_faults_keep(): void
     {
         [$app, $headers] = $this->kiosk();
 
-        $this->postJson('/api/factory/guest/kiosk/heartbeat', ['faults' => [['fault_code' => 'PRINTER_PAPER_OUT']]], $headers)->assertOk();
+        $this->kpost('/api/factory/guest/kiosk/heartbeat', ['faults' => [['fault_code' => 'PRINTER_PAPER_OUT']]], $headers)->assertOk();
         $this->assertSame('PRINTER_PAPER_OUT', GuestKioskStatus::query()->first()->faults[0]['fault_code']);
 
-        $this->postJson('/api/factory/guest/kiosk/heartbeat', [], $headers)->assertOk();
+        $this->kpost('/api/factory/guest/kiosk/heartbeat', [], $headers)->assertOk();
         $this->assertCount(1, GuestKioskStatus::query()->first()->faults);
 
-        $this->postJson('/api/factory/guest/kiosk/heartbeat', ['faults' => []], $headers)->assertOk();
+        $this->kpost('/api/factory/guest/kiosk/heartbeat', ['faults' => []], $headers)->assertOk();
         $this->assertSame([], GuestKioskStatus::query()->first()->faults);
     }
 
     public function test_more_than_one_minute_without_report_is_offline(): void
     {
         [$app, $headers] = $this->kiosk();
-        $this->postJson('/api/factory/guest/kiosk/heartbeat', [], $headers)->assertOk();
+        $this->kpost('/api/factory/guest/kiosk/heartbeat', [], $headers)->assertOk();
 
         $this->assertSame('online', app(GuestKioskService::class)->snapshot()[0]['status']);
 
@@ -91,18 +143,18 @@ class FactoryKioskTest extends FactoryTestCase
         [$app, $headers] = $this->kiosk();
         $url = '/api/factory/guest/kiosk/fault';
 
-        $this->postJson($url, ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)
+        $this->kpost($url, ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)
             ->assertOk()->assertJsonPath('data.changed', true)->assertJsonPath('data.faults.0.fault_code', 'PRINTER_PAPER_OUT');
 
         // 重複回報同一個故障：不算變動
-        $this->postJson($url, ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)->assertOk()->assertJsonPath('data.changed', false);
+        $this->kpost($url, ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)->assertOk()->assertJsonPath('data.changed', false);
 
-        $this->postJson($url, ['fault_code' => 'ID_SCANNER_DISCONNECTED'], $headers)->assertOk()->assertJsonCount(2, 'data.faults');
-        $this->postJson($url, ['fault_code' => 'PRINTER_PAPER_OUT', 'fault_status' => 'resolved'], $headers)->assertOk()->assertJsonCount(1, 'data.faults');
+        $this->kpost($url, ['fault_code' => 'ID_SCANNER_DISCONNECTED'], $headers)->assertOk()->assertJsonCount(2, 'data.faults');
+        $this->kpost($url, ['fault_code' => 'PRINTER_PAPER_OUT', 'fault_status' => 'resolved'], $headers)->assertOk()->assertJsonCount(1, 'data.faults');
 
         // 系統正常：清除全部故障；再報一次不算變動
-        $this->postJson($url, ['fault_code' => 'SYSTEM_OK'], $headers)->assertOk()->assertJsonPath('data.changed', true)->assertJsonCount(0, 'data.faults');
-        $this->postJson($url, ['fault_code' => 'SYSTEM_OK'], $headers)->assertOk()->assertJsonPath('data.changed', false);
+        $this->kpost($url, ['fault_code' => 'SYSTEM_OK'], $headers)->assertOk()->assertJsonPath('data.changed', true)->assertJsonCount(0, 'data.faults');
+        $this->kpost($url, ['fault_code' => 'SYSTEM_OK'], $headers)->assertOk()->assertJsonPath('data.changed', false);
 
         $this->assertSame(6, DB::table('guest_kiosk_logs')->where('log_type', 'fault')->count());
     }
@@ -111,19 +163,19 @@ class FactoryKioskTest extends FactoryTestCase
     {
         [, $headers] = $this->kiosk();
 
-        $this->postJson('/api/factory/guest/kiosk/fault', ['fault_code' => 'NOPE'], $headers)->assertStatus(422);
-        $this->postJson('/api/factory/guest/kiosk/fault', [], $headers)->assertStatus(422);
-        $this->postJson('/api/factory/guest/kiosk/fault', ['fault_code' => 'PRINTER_PAPER_OUT', 'fault_status' => 'bad'], $headers)->assertStatus(422);
+        $this->kpost('/api/factory/guest/kiosk/fault', ['fault_code' => 'NOPE'], $headers)->assertStatus(422);
+        $this->kpost('/api/factory/guest/kiosk/fault', [], $headers)->assertStatus(422);
+        $this->kpost('/api/factory/guest/kiosk/fault', ['fault_code' => 'PRINTER_PAPER_OUT', 'fault_status' => 'bad'], $headers)->assertStatus(422);
     }
 
     public function test_fault_change_is_reported_to_dashboard_only_when_enabled_and_changed(): void
     {
         Http::fake(['dash.test/*' => Http::response(['ok' => true])]);
-        [$app, $headers] = $this->kiosk();
+        [, $headers] = $this->kiosk(kioskId: 'KIOSK-02');
         $url = '/api/factory/guest/kiosk/fault';
 
         // 未啟用：不上報
-        $this->postJson($url, ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)->assertOk();
+        $this->kpost($url, ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)->assertOk();
         Http::assertNothingSent();
 
         app(DashboardReportService::class)->updateSettings([
@@ -131,14 +183,14 @@ class FactoryKioskTest extends FactoryTestCase
         ]);
 
         // 已啟用但狀態沒變（重複回報）：不上報
-        $this->postJson($url, ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)->assertOk();
+        $this->kpost($url, ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)->assertOk();
         Http::assertNothingSent();
 
         // 狀態有變：上報 device_fault，簽名放標頭並加 Bearer
-        $this->postJson($url, ['fault_code' => 'PRINTER_DISCONNECTED'], $headers)->assertOk();
+        $this->kpost($url, ['fault_code' => 'PRINTER_DISCONNECTED'], $headers)->assertOk();
         Http::assertSentCount(1);
         Http::assertSent(fn ($r) => $r['notify_type'] === 'device_fault'
-            && $r['kiosk_id'] === $app->app_id
+            && $r['kiosk_id'] === 'KIOSK-02'
             && $r['fault_code'] === 'PRINTER_DISCONNECTED'
             && $r['fault_status'] === 'occurred'
             && $r['fault_message'] === '熱敏出單機連接故障'
@@ -146,7 +198,7 @@ class FactoryKioskTest extends FactoryTestCase
 
         // 上傳內容沒勾「心跳」：不上報
         app(DashboardReportService::class)->updateSettings(['contents' => ['approved']]);
-        $this->postJson($url, ['fault_code' => 'SYSTEM_OK'], $headers)->assertOk();
+        $this->kpost($url, ['fault_code' => 'SYSTEM_OK'], $headers)->assertOk();
         Http::assertSentCount(1);
     }
 
@@ -156,16 +208,16 @@ class FactoryKioskTest extends FactoryTestCase
         [, $headers] = $this->kiosk();
         app(DashboardReportService::class)->updateSettings(['is_enabled' => true, 'url' => 'https://dash.test/in']);
 
-        $this->postJson('/api/factory/guest/kiosk/fault', ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)->assertOk();
+        $this->kpost('/api/factory/guest/kiosk/fault', ['fault_code' => 'PRINTER_PAPER_OUT'], $headers)->assertOk();
     }
 
     public function test_heartbeat_payload_lists_all_kiosks_with_status(): void
     {
         Http::fake(['dash.test/*' => Http::response(['ok' => true])]);
-        [, $h1] = $this->kiosk();
-        [, $h2] = $this->kiosk();
-        $this->postJson('/api/factory/guest/kiosk/heartbeat', [], $h1)->assertOk();
-        $this->postJson('/api/factory/guest/kiosk/heartbeat', [], $h2)->assertOk();
+        [, $h1] = $this->kiosk(kioskId: 'KIOSK-01');
+        [, $h2] = $this->kiosk(kioskId: 'KIOSK-02');
+        $this->kpost('/api/factory/guest/kiosk/heartbeat', [], $h1)->assertOk();
+        $this->kpost('/api/factory/guest/kiosk/heartbeat', [], $h2)->assertOk();
         DB::table('guest_kiosk_statuses')->orderBy('id')->limit(1)->update(['last_reported_at' => now()->subMinutes(5)]);
 
         $svc = app(DashboardReportService::class);
@@ -468,5 +520,53 @@ Evil: 1", 'location' => 'header', 'value' => 'v']]],
         $svc->status($b->id, 1);                     // 1 -> 11
         $svc->cancel($b->id);
         $this->assertSame(['reservation_approved', 'reservation_modified', 'reservation_cancelled'], $types());
+    }
+
+    public function test_admin_status_change_to_checkin_checkout_cancel_is_reported_with_times(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->mock(\App\Api\Guest\Services\GuestReasonDictionary::class, fn ($m) => $m->shouldReceive('label')->andReturn('洽公'));
+        app(DashboardReportService::class)->updateSettings(['is_enabled' => true, 'url' => 'https://dash.test/in']);
+        $svc = app(\App\Api\Guest\Services\GuestApplyService::class);
+        $payloads = fn () => \Illuminate\Support\Facades\Queue::pushed(\App\Jobs\SendDashboardNotification::class)
+            ->map(fn ($j) => $j->payload)->values();
+
+        $a = $this->makeApply('33333333');
+        $svc->status($a->id, 40);
+        $svc->status($a->id, 40);                    // 狀態沒變：不重複上報
+        $svc->status($a->id, 50);
+        $b = $this->makeApply('44444444');
+        $svc->status($b->id, 60);
+        $svc->status($b->id, 30);                    // 未到：規格書沒有對應通知
+
+        $sent = $payloads();
+        $this->assertSame(['reservation_checkin', 'reservation_checkout', 'reservation_cancelled'], $sent->pluck('notify_type')->all());
+        $this->assertNotNull($sent[0]['check_in_at']);
+        $this->assertNull($sent[0]['check_out_at']);
+        $this->assertSame($sent[0]['check_in_at'], $sent[1]['check_in_at']);   // 已有的報到時間不覆蓋
+        $this->assertNotNull($sent[1]['check_out_at']);
+        $this->assertSame(60, $sent[2]['reservation_status']);
+    }
+
+    public function test_walk_in_reservation_waits_for_company_approval_by_default(): void
+    {
+        // 門牌找不到（或公司要求審核）：現場預約一樣先待審核
+        $this->assertSame(\App\Api\Guest\Models\GuestApply::STATUS_PENDING, app(\App\Api\Guest\Services\GuestApplyService::class)->walkInStatus(999));
+    }
+
+    public function test_dashboard_rejection_in_body_is_not_retried_and_logged_as_failed(): void
+    {
+        Http::fake(['dash.test/*' => Http::response(['code' => 400, 'message' => '缺少 reservation_id'], 200)]);
+        \Illuminate\Support\Facades\Log::spy();
+
+        // 第 1 次就被拒收：不丟例外（不重試）
+        $this->jobAtAttempt(1, 'https://dash.test/in')->handle();
+
+        $log = \App\Api\Guest\Models\DashboardReportLog::query()->sole();
+        $this->assertFalse($log->success);
+        $this->assertSame(200, $log->status_code);
+        $this->assertSame('看板拒收：code 400，缺少 reservation_id', $log->error);
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('error')->once();
+        Http::assertSent(fn ($r) => $r->hasHeader('Content-Type', 'application/json; charset=utf-8'));
     }
 }

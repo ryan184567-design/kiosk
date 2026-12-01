@@ -38,9 +38,11 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-auth app
      * @api-scope guest.apply.read
      * @api-description
+     * query string 必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
      * 訪客機以速通碼查詢「今天、已通知」的預約單，只回傳訪客機需要的欄位。
      * 查無資料（速通碼錯誤、非今天、狀態不符、已取消）回 404。
-     * 查詢參數（query string）：`fast_pass_code`（必填，速通碼），例如 `GET /api/factory/guest/applies?fast_pass_code=12345678`。
+     * 查詢參數（query string）：`fast_pass_code`（必填，速通碼），例如 `GET /api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=12345678`。
+     * @api-query-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
      * @api-query-field fast_pass_code string 速通碼
      * @api-response-field data.id int 預約單ID
      * @api-response-field data.reservation_id string 預約單號
@@ -78,10 +80,13 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-auth app
      * @api-scope guest.apply.create
      * @api-description
+     * 請求內容必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
      * 建立一筆現場預約。單號、QR code、速通碼由系統產生，不接受外部傳入；
-     * 新增後審核狀態為 10（已審核），預約類型固定為 1（現場預約）。
+     * 預約類型固定為 1（現場預約）。現場預約一樣要經受訪公司審核：新增後為 0（待審核），公司審核通過後寄出速通碼通知；
+     * 受訪公司設定免審核時直接為 10（已核准）。核准時（含免審核）會依「儀錶板上報設定」上報 `reservation_approved`。
      * - `visit_date`、`visit_start_time`、`visit_end_time`、`guest_count`、`host_name`、`remark`
      * - `is_email_notify`、`is_sms_notify`、`is_auto_remind`、`remind_time`皆為系統寫入
+     * @api-request-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
      * @api-request-field doorplate_id int 受訪公司（門牌）ID
      * @api-request-field visit_reason int 拜訪事由，必填
      * @api-request-field visitor array 來訪者名單
@@ -89,7 +94,7 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-request-field visitor[].company_name string 公司名稱，必填，最長 150 字
      * @api-request-field visitor[].phone string 手機號碼，必填，數字、加號與連字號，8～30 字元
      * @api-request-field visitor[].email string Email，必填，需為合法格式，最長 150 字
-     * @api-request-example {"doorplate_id":12,"visit_reason": 1, "visitor":[{"name":"王小明","company_name":"宏昇工程股份有限公司","phone":"0912-345-678","email":"wang@hseng.com.tw"}]}
+     * @api-request-example {"kiosk_id":"KIOSK-01","doorplate_id":12,"visit_reason": 1, "visitor":[{"name":"王小明","company_name":"宏昇工程股份有限公司","phone":"0912-345-678","email":"wang@hseng.com.tw"}]}
      * @api-response-empty
      */
     public function create(Request $request, GuestApplyService $service)
@@ -118,7 +123,7 @@ class FactoryGuestApplyController extends BaseApiController
         $data['is_auto_remind'] = 0;
         $data['remind_time'] = 0;
         $data['reservation_type'] = GuestApply::TYPE_ONSITE;
-        $data['reservation_status'] = GuestApply::STATUS_APPROVED;
+        $data['reservation_status'] = $service->walkInStatus((int) $data['doorplate_id']);
 
         $guestApply = $service->create(
             $data['doorplate_id'],
@@ -150,13 +155,15 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-auth app
      * @api-scope guest.apply.done
      * @api-description
+     * 請求內容必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
      * 訪客在訪客機報到後，寫入登錄的欄位資訊，並回傳門禁卡號與訪客人數
      * 查無資料（預約單查詢不到，狀態不符、證件櫃使用中）回 404。
+     * @api-request-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
      * @api-request-field id int 預約單ID
      * @api-request-field slot int 證件櫃ID
      * @api-request-field guest_name string 證件人名稱
      * @api-request-field consent_form int 訪客同意書
-     * @api-request-example {"id": 1, "slot": 2, "consent_form": 1, "guest_name": "王大明"}
+     * @api-request-example {"kiosk_id":"KIOSK-01","id": 1, "slot": 2, "consent_form": 1, "guest_name": "王大明"}
      * @api-response-field data.id int 預約單ID
      * @api-response-field data.reservation_id string 預約單號
      * @api-response-field data.guest_count int 訪客人數
@@ -194,10 +201,12 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-auth app
      * @api-scope guest.apply.leave
      * @api-description
+     * 請求內容必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
      * 訪客在訪客機辦離場，使用門禁卡號比對已到的預約單，並將門禁卡號、速通碼、證件櫃清除
      * 查無資料（預約單查詢不到，證件櫃查詢不到）回 404。
+     * @api-request-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
      * @api-request-field card_no string 門禁卡號
-     * @api-request-example {"card_no": "2548932547"}
+     * @api-request-example {"kiosk_id":"KIOSK-01","card_no": "2548932547"}
      * @api-response-empty
      */
     public function leave(Request $request, GuestApplyService $service)
@@ -224,10 +233,12 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-auth app
      * @api-scope guest.apply.slot
      * @api-description
+     * query string 必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
      * 取得全部證件櫃及其目前狀態，供現場訪客機顯示可選擇的證件櫃。
      * 狀態以呼叫當下為準；實際報到時系統仍會再次檢查，已被占用的證件櫃會回傳 HTTP 404。
-     * 查詢參數（query string）：`status`（選填，使用狀態），例如 `GET /api/factory/guest/slot?status=1`。
+     * 查詢參數（query string）：`status`（選填，使用狀態），例如 `GET /api/factory/guest/slot?kiosk_id=KIOSK-01&status=1`。
      * @api-dict guest_slot_status 0=空閒,1=使用中
+     * @api-query-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
      * @api-query-field page int optional 頁碼（預設 1）
      * @api-query-field per_page int optional 每頁筆數，-1 代表全部，未傳則使用配置值
      * @api-query-field status int optional 使用狀態，0為未使用，1為使用中，未傳則回傳全部

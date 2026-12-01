@@ -8,6 +8,8 @@
 //   FACTORY_API_BASE    後端網址，例 http://kiosk.test:8080
 //   FACTORY_APP_ID      後台建立 App 時取得的 app_id
 //   FACTORY_APP_SECRET  App 的密鑰（只用於本機簽名）
+//   FACTORY_KIOSK_ID    這台訪客機的編號（例 KIOSK-01）；所有訪客機共用同一組 App，
+//                       後端靠每次請求帶的 kiosk_id 分辨是哪一台（GET 加在 query string、POST 加在請求內容）
 //   FACTORY_TIMEOUT     單次請求逾時秒數（預設 10）
 import crypto from 'node:crypto'
 import { Router } from 'express'
@@ -33,6 +35,7 @@ function getConfig() {
     base: String(process.env.FACTORY_API_BASE || '').trim().replace(/\/+$/, ''),
     appId: String(process.env.FACTORY_APP_ID || '').trim(),
     secret: String(process.env.FACTORY_APP_SECRET || '').trim(),
+    kioskId: String(process.env.FACTORY_KIOSK_ID || '').trim(),
     timeoutMs: (Number.isFinite(timeout) && timeout > 0 ? timeout : 10) * 1000,
   }
 }
@@ -138,12 +141,18 @@ async function getToken(config, { force = false } = {}) {
  */
 export async function callFactory(method, path, { query, body } = {}) {
   const config = getConfig()
-  if (!config.base || !config.appId || !config.secret) {
-    throw new FactoryError('尚未設定後端 API（FACTORY_API_BASE / FACTORY_APP_ID / FACTORY_APP_SECRET）', {
+  if (!config.base || !config.appId || !config.secret || !config.kioskId) {
+    throw new FactoryError('尚未設定後端 API（FACTORY_API_BASE / FACTORY_APP_ID / FACTORY_APP_SECRET / FACTORY_KIOSK_ID）', {
       status: 503,
       errorCode: -2,
     })
   }
+
+  // 訪客機編號 kiosk_id：GET／DELETE 放 query string，POST／PUT 放請求內容（後端只看對應的位置，不放標頭）；
+  // 一律以本機設定為準，覆蓋瀏覽器傳來的同名參數
+  const isRead = ['GET', 'HEAD', 'DELETE'].includes(String(method).toUpperCase())
+  if (isRead) query = { ...(query || {}), kiosk_id: config.kioskId }
+  else body = { ...(body && typeof body === 'object' && !Array.isArray(body) ? body : {}), kiosk_id: config.kioskId }
 
   const qs = new URLSearchParams()
   for (const [k, v] of Object.entries(query || {})) {
@@ -153,7 +162,12 @@ export async function callFactory(method, path, { query, body } = {}) {
 
   const send = async (force) => {
     const token = await getToken(config, { force })
-    return fetchJson(url, { method, headers: { Authorization: `Bearer ${token}` }, body, timeoutMs: config.timeoutMs })
+    return fetchJson(url, {
+      method,
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+      timeoutMs: config.timeoutMs,
+    })
   }
 
   let res = await send(false)
