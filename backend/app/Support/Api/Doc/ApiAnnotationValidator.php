@@ -51,6 +51,10 @@ class ApiAnnotationValidator
         foreach ($this->parser->queryFields($parsed) as $field) {
             $this->validateFieldEntry($field, $parsed, $context, 'query-field');
         }
+
+        foreach ($this->parser->headerFields($parsed) as $field) {
+            $this->validateFieldEntry($field, $parsed, $context, 'header-field');
+        }
     }
 
     private function requireNonEmpty(array $parsed, string $tag, string $context): void

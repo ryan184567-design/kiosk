@@ -123,6 +123,7 @@ abstract class FactoryTestCase extends TestCase
         ];
     }
 
+    /** 換 token 並組出 Bearer 標頭（訪客機接口另需 kiosk_id：GET 放 query string、POST 放請求內容） */
     protected function bearer(FactoryApp $app, string $key): array
     {
         $res = $this->postJson('/api/factory/token', $this->tokenPayload($app->app_id, $key));

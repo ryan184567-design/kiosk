@@ -11,6 +11,7 @@ import { createSettingsRouter } from './settingsRoutes.js'
 import { getScanner, startScanner } from './idscanner/index.js'
 import { getClientConfig } from './envSettings.js'
 import { createFactoryRouter } from './factoryApi.js'
+import { createKioskReporter } from './kioskReporter.js'
 import { logger, writeLog } from './logger.js'
 import { ENV_FILE, PUBLIC_DIR } from './paths.js'
 
@@ -47,6 +48,7 @@ app.post('/api/print/badge', express.json(), async (req, res) => {
     res.json({ ok: true, type: r.type })
   } catch (err) {
     logger.error('Printer', `列印失敗：${err.message}`, { qrContent, badgeNo, locker })
+    kioskReporter.onPrintFailed()
     res.status(err.status || 500).json({ ok: false, message: err.message })
   }
 })
@@ -74,6 +76,10 @@ app.post('/api/idcard/scan', async (req, res) => {
   }
 })
 app.get('/api/idcard/status', (req, res) => res.json({ ok: true, ...getScanner().getStatus() }))
+
+// 訪客機狀態回報（心跳＋故障，見 server/kioskReporter.js）：查看目前偵測到的故障
+const kioskReporter = createKioskReporter({ getScannerStatus: () => getScanner()?.getStatus() ?? null })
+app.get('/api/kiosk/status', (req, res) => res.json({ ok: true, ...kioskReporter.getStatus() }))
 
 // 系統設定（櫃台螢幕 /staff 的設定介面，直接修改 .env；見 server/settingsRoutes.js）
 let io
@@ -157,11 +163,17 @@ io = attachRealtime(server)
 
 // 證件掃描器：狀態廣播給所有畫面，掃描過程與結果送到訪客螢幕（個資只含遮罩後證號）
 startScanner({
-  onStatus: (status) => io.emit('scanner:status', status),
+  onStatus: (status) => {
+    io.emit('scanner:status', status)
+    kioskReporter.onScannerStatus()
+  },
   onScanning: () => io.to('visitor').emit('idcard:scanning'),
   onResult: (card) => io.to('visitor').emit('idcard:result', { card }),
   onError: (err) => io.to('visitor').emit('idcard:error', { code: err.code || 'SCANNER_ERROR', message: err.message }),
 })
+
+// 每 30 秒給後端心跳，印表機／掃描器故障有變動時即時回報（後端再上報看板）
+kioskReporter.start()
 
 function getLanIPs() {
   return Object.values(os.networkInterfaces())
@@ -179,6 +191,7 @@ server.on('error', (err) => {
 const shutdown = (signal) => {
   console.log(`[visitor-front] received ${signal}, shutting down`)
   writeLog({ level: 'info', channel: 'App', message: `服務停止（${signal}）` })
+  kioskReporter.stop()
   server.close(() => process.exit(0))
   setTimeout(() => process.exit(0), 5000).unref()
 }

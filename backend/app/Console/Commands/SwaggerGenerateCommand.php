@@ -274,6 +274,21 @@ class SwaggerGenerateCommand extends Command
             ];
         }
 
+        // 請求標頭見 @api-header-field；保留範例值，Swagger UI「Try it out」會預填，直接送出就帶得到必帶的標頭
+        foreach ($parser->headerFields($parsed) as $field) {
+            $schema = $this->leafSchema($field['type'], $field['description'], $dicts, $field['path']);
+            $description = $schema['description'] ?? $field['description'];
+            unset($schema['description']);
+
+            $parameters[] = [
+                'name' => $field['path'],
+                'in' => 'header',
+                'required' => str_contains($field['description'], '必填'),
+                'description' => $description,
+                'schema' => $schema,
+            ];
+        }
+
         if ($parameters) {
             $operation['parameters'] = $parameters;
         }
@@ -390,6 +405,12 @@ class SwaggerGenerateCommand extends Command
                 'type' => $numeric ? 'integer' : 'string',
                 'description' => trim("{$description}（字典：{$dictName}，可選值：{$optionsText}）"),
             ];
+
+            // 同時輸出 enum：Swagger UI 會列出可選值（Try it out 變成下拉選單），程式產生用戶端也拿得到合法值
+            if ($options) {
+                $schema['enum'] = collect(array_keys($options))
+                    ->map(fn ($k) => $numeric ? (int) $k : (string) $k)->values()->all();
+            }
 
             // 預設值取字典的第一個選項，不要讓 Swagger UI 顯示 "string"
             if ($options) {

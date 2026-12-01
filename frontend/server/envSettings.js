@@ -279,7 +279,17 @@ export const SCHEMA = [
         default: '',
         apply: 'live',
         pattern: '^[0-9A-Za-z_-]*$',
-        help: '後台建立 App 時取得的 app_id',
+        help: '後台建立 App 時取得的 app_id；所有訪客機共用同一組',
+      },
+      {
+        key: 'FACTORY_KIOSK_ID',
+        label: '訪客機編號',
+        type: 'text',
+        default: '',
+        apply: 'live',
+        pattern: '^[0-9A-Za-z_-]{0,32}$',
+        placeholder: 'KIOSK-01',
+        help: '這台訪客機的編號（例 KIOSK-01～KIOSK-04），每台不可重複；呼叫後端 API 時一律帶上 kiosk_id（GET 在 query string、POST 在請求內容）',
       },
       {
         key: 'FACTORY_APP_SECRET',

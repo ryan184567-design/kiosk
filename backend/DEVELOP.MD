@@ -874,10 +874,11 @@ public/
 2. **字典欄位一律用結構化標註，不要把選項清單寫在自由文字的 `@api-description` 裡**（舊版做法無法被機器驗證，容易寫了字典名稱卻忘記列出可選值，或列出的值跟後端實際邏輯對不上）：
    - 欄位型別標成 `dict:{字典名稱}`（取代 `int`/`string`，見 12.3 第 4 點）。
    - 同一段 docblock 內用 `@api-dict {字典名稱} {值}={說明}[,{值}={說明}...]` 列出實際可選值，例如 `@api-dict work_order_status 1=待處理,2=已完成,3=已取消`。
-   - `ApiAnnotationValidator` 會檢查每個 `dict:{name}` 型別都有對應的 `@api-dict {name}` 宣告，缺少或選項格式錯誤（不是「值=說明」逗號分隔）一律中斷（見 12.6）；`swagger:generate` 會把選項清單展開寫進該欄位的 `description`，Swagger UI 不需要額外外掛就能直接看到字典的實際內容，不是只看到「這是個字典」幾個字。
+   - `ApiAnnotationValidator` 會檢查每個 `dict:{name}` 型別都有對應的 `@api-dict {name}` 宣告，缺少或選項格式錯誤（不是「值=說明」逗號分隔）一律中斷（見 12.6）；`swagger:generate` 會把字典名稱與選項清單（值=說明）展開寫進該欄位的 `description`，並同時輸出 OpenAPI `enum`（Swagger UI 列出可選值、Try it out 變成下拉選單），Swagger UI 不需要額外外掛就能直接看到字典的實際內容，不是只看到「這是個字典」幾個字。同一個字典若在不同接口可選值不同（例如心跳的 `faults[].fault_code` 不含 `SYSTEM_OK`），各接口的 `@api-dict` 只列該接口實際接受的值。
 3. 若接口參數有特殊情況（如二者必須傳一種、特殊值有特殊意義），必須在 Swagger 文檔中明確寫清楚。
 4. 若需初始化字典等資料，需在 Swagger 文檔用 `@api-description` 備註字典名稱與可選項，初始化語句使用 seeders，執行前需檢查是否已存在重複字典，避免重複寫入。
 5. 修改字典值時，應同步修改所有用到該字典的接口的 `@api-dict` 宣告，並執行 `alter table` 更新欄位的 comment 說明，避免未來資料與文件對不上。
+6. **必帶的請求標頭用 `@api-header-field {名稱} {型別} {說明}` 標註**（說明含「必填」即為必填），`swagger:generate` 產出 `in: header` 參數並預填範例值，Swagger UI 的 Try it out 才送得出這個標頭。query string 參數同理用 `@api-query-field`。注意：訪客機編號 `kiosk_id` 不走標頭——GET 用 `@api-query-field kiosk_id …`、POST 用 `@api-request-field kiosk_id …`（並寫進 `@api-request-example`）。
 
 ### 12.6 標註格式錯誤處理
 `swagger:generate` / `permission:sync-api` 共用同一套 `ApiAnnotationValidator`（見 12.1），在遇到以下情況時，須明確報錯中斷，不可靜默略過或忽略錯誤標註：

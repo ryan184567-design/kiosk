@@ -5,6 +5,7 @@ File: GuestKioskService.php
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-23
 Description: 訪客機狀態 Service：記錄心跳與故障回報（日誌表＋最後回報時間表），並提供給儀錶板心跳用的各機狀態。
+每台訪客機以訪客機編號 kiosk_id（標頭 X-Kiosk-Id，例 KIOSK-01）區分；所有訪客機共用同一個 App，app_id 只記在日誌裡。
 訪客機每 30 秒回報一次；最後回報超過 1 分鐘（GuestKioskStatus::OFFLINE_AFTER_SECONDS）即視為離線。
 ***************************************** */
 
@@ -23,10 +24,10 @@ class GuestKioskService
      *
      * @param  array<int, array{fault_code: string, occurred_at?: string|null}>|null  $faults
      */
-    public function heartbeat(string $appId, ?array $faults, ?string $ip, array $payload = []): GuestKioskStatus
+    public function heartbeat(string $kioskId, string $appId, ?array $faults, ?string $ip, array $payload = []): GuestKioskStatus
     {
-        return DB::connection('site_current')->transaction(function () use ($appId, $faults, $ip, $payload) {
-            $status = $this->touch($appId);
+        return DB::connection('site_current')->transaction(function () use ($kioskId, $appId, $faults, $ip, $payload) {
+            $status = $this->touch($kioskId);
 
             if ($faults !== null) {
                 $status->faults = collect($faults)
@@ -36,6 +37,7 @@ class GuestKioskService
             }
 
             GuestKioskLog::query()->create([
+                'kiosk_id' => $kioskId,
                 'app_id' => $appId,
                 'log_type' => GuestKioskLog::TYPE_HEARTBEAT,
                 'payload' => $payload ?: null,
@@ -52,10 +54,10 @@ class GuestKioskService
      *
      * @return array{status: GuestKioskStatus, changed: bool} changed：故障清單有沒有真的變動（重複回報同一個狀態為 false，不需再通知儀錶板）
      */
-    public function fault(string $appId, string $faultCode, string $faultStatus, string $occurredAt, ?string $ip, array $payload = []): array
+    public function fault(string $kioskId, string $appId, string $faultCode, string $faultStatus, string $occurredAt, ?string $ip, array $payload = []): array
     {
-        return DB::connection('site_current')->transaction(function () use ($appId, $faultCode, $faultStatus, $occurredAt, $ip, $payload) {
-            $status = $this->touch($appId);
+        return DB::connection('site_current')->transaction(function () use ($kioskId, $appId, $faultCode, $faultStatus, $occurredAt, $ip, $payload) {
+            $status = $this->touch($kioskId);
             $before = collect($status->faults ?? []);
 
             if ($faultCode === GuestKioskStatus::SYSTEM_OK) {
@@ -78,6 +80,7 @@ class GuestKioskService
             }
 
             GuestKioskLog::query()->create([
+                'kiosk_id' => $kioskId,
                 'app_id' => $appId,
                 'log_type' => GuestKioskLog::TYPE_FAULT,
                 'fault_code' => $faultCode,
@@ -91,25 +94,25 @@ class GuestKioskService
     }
 
     /**
-     * 給儀錶板心跳用的各訪客機狀態（每台一筆，依 app_id 排序）。
+     * 給儀錶板心跳用的各訪客機狀態（每台一筆，依訪客機編號排序）。
      * online 依最後回報時間判斷：超過 1 分鐘沒回報＝offline。
      *
      * @return array<int, array{kiosk_id: string, status: string, last_reported_at: ?string, faults: array}>
      */
     public function snapshot(): array
     {
-        return GuestKioskStatus::query()->orderBy('app_id')->get()
+        return GuestKioskStatus::query()->orderBy('kiosk_id')->get()
             ->map(fn (GuestKioskStatus $s) => [
-                'kiosk_id' => $s->app_id,
+                'kiosk_id' => $s->kiosk_id,
                 'status' => $s->isOnline() ? 'online' : 'offline',
                 'last_seen_at' => $s->last_reported_at?->format('Y-m-d H:i:s'),
                 'faults' => $s->faults ?? [],
             ])->all();
     }
 
-    private function touch(string $appId): GuestKioskStatus
+    private function touch(string $kioskId): GuestKioskStatus
     {
-        $status = GuestKioskStatus::query()->lockForUpdate()->firstOrNew(['app_id' => $appId]);
+        $status = GuestKioskStatus::query()->lockForUpdate()->firstOrNew(['kiosk_id' => $kioskId]);
         $status->last_reported_at = now();
         $status->faults ??= [];
         $status->save();

@@ -4,7 +4,7 @@
 File: GuestKioskStatus.php
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-23
-Description: 訪客機最後回報狀態 Model：每台訪客機一列，記錄最後回報時間與目前未恢復的故障（子站庫，固定使用 site_current 連線）
+Description: 訪客機最後回報狀態 Model：每台訪客機（kiosk_id，例 KIOSK-01）一列，記錄最後回報時間與目前未恢復的故障（子站庫，固定使用 site_current 連線）
 ***************************************** */
 
 namespace App\Api\Guest\Models;
@@ -33,7 +33,7 @@ class GuestKioskStatus extends Model
 
     protected $table = 'guest_kiosk_statuses';
 
-    protected $fillable = ['app_id', 'last_reported_at', 'faults'];
+    protected $fillable = ['kiosk_id', 'last_reported_at', 'faults'];
 
     protected $casts = [
         'last_reported_at' => 'datetime',

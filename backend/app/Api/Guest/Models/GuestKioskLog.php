@@ -23,7 +23,7 @@ class GuestKioskLog extends Model
 
     protected $table = 'guest_kiosk_logs';
 
-    protected $fillable = ['app_id', 'log_type', 'fault_code', 'fault_status', 'payload', 'ip'];
+    protected $fillable = ['kiosk_id', 'app_id', 'log_type', 'fault_code', 'fault_status', 'payload', 'ip'];
 
     protected $casts = [
         'payload' => 'array',

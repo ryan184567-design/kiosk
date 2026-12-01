@@ -34,7 +34,7 @@
 - **自訂簽名／固定資料**：後台「儀錶板上報設定」可設定多組簽名／固定資料（`auth_items`，每組有欄位名稱、值、位置）：放在 HTTP 標頭（可選擇值前加 `Bearer `），或放進 POST 內容最上層當固定資料值，例如標頭 `X-API-Key` ＋ POST 內容 `site_code`。
 - 時間一律 `Asia/Taipei`，格式 `YYYY-MM-DD HH:mm:ss`；日期 `YYYY-MM-DD`；時段 `HH:mm`。
 - **冪等**：每則訊息有唯一的 `message_id`，對方可據此去重；重試時 `message_id` 不變。
-- **逾時與重試**：單次最多等 **5 秒**；對方回非 2xx、逾時或連不上都算失敗。失敗後 **10 秒**重試，**3 次都失敗就丟棄**（記 log）。重試沿用同一個 `message_id`，對方可據此去重。丟棄後不再補送；心跳每分鐘會再送一次、且帶著各訪客機目前狀態，所以漏掉的心跳與故障狀態會自動補正，預約類事件漏送則需人工對帳。
+- **逾時與重試**：單次最多等 **5 秒**；對方回非 2xx、逾時或連不上都算失敗。對方回 HTTP 200 但 body 的 `code >= 400`（缺必填欄位等永久性錯誤）視為**被拒收**：上報記錄標為失敗（錯誤欄寫「看板拒收：code …」），**不重試**。失敗後 **10 秒**重試，**3 次都失敗就丟棄**（記 log）。重試沿用同一個 `message_id`，對方可據此去重。丟棄後不再補送；心跳每分鐘會再送一次、且帶著各訪客機目前狀態，所以漏掉的心跳與故障狀態會自動補正，預約類事件漏送則需人工對帳。
 - **順序**：同一張預約單的訊息可能因重試而亂序，對方以 `updated_at` 較新者為準，較舊的忽略。
 
 ## 4. 所有訊息都有的共用欄位
@@ -90,7 +90,7 @@
 | --- | --- | --- |
 | `nsst.status` | string | 固定 `online`（能送出就代表活著；對方收不到心跳即視為 nsst 離線） |
 | `kiosks[]` | array | 曾經回報過的訪客機，**每次都完整列出**（從未回報過的訪客機不會出現） |
-| `kiosk_id` | string | 訪客機編號，等於該訪客機在 nsst 的 App ID（`app_id`） |
+| `kiosk_id` | string | 訪客機編號（例 `KIOSK-01`～`KIOSK-04`），即訪客機呼叫 nsst 時帶的 `kiosk_id`（一律轉大寫） |
 | `status` | string | `online`：最後一次回報在 **1 分鐘內**；`offline`：超過 1 分鐘沒回報（訪客機每 30 秒回報一次），視為故障 |
 | `last_seen_at` | string\|null | nsst 最後一次收到該機回報（心跳或故障回報）的時間；從未連線為 `null` |
 | `faults[]` | array | **目前仍未恢復**的故障清單，沒有故障為空陣列 |
@@ -135,15 +135,15 @@
 
 ### 5.4 訪客機 → nsst（內部接口，供訪客機開發者）
 
-沿用既有機器認證（`POST /api/factory/token` 換 token，之後帶 `Authorization: Bearer`），路徑在 `/api/factory/guest/` 底下。兩支接口的 scope 分別是 `guest.kiosk.heartbeat`、`guest.kiosk.fault`，需到後台「廠商 App 管理 → 授權」勾選。
+沿用既有機器認證（`POST /api/factory/token` 換 token，之後帶 `Authorization: Bearer`），路徑在 `/api/factory/guest/` 底下。**所有訪客機共用同一個 App（app_id／app_secret）**，每台以 `kiosk_id`（例 `KIOSK-01`）表明自己是哪一台：GET 放在 query string、POST 放在請求內容；`/api/factory/guest/*` 每支接口都必須帶，未帶或格式錯誤（只能英數字、底線、連字號，最多 32 字）回 422。兩支接口的 scope 分別是 `guest.kiosk.heartbeat`、`guest.kiosk.fault`，需到後台「廠商 App 管理 → 授權」勾選。
 
 | 接口 | 時機 | 請求 body |
 | --- | --- | --- |
-| `POST /api/factory/guest/kiosk/heartbeat` | 每 30 秒 | 選填 `{"faults": [{"fault_code": "PRINTER_PAPER_OUT", "occurred_at": "2026-11-13 07:20:11"}]}`：目前仍未恢復的故障。有帶以它為準整批覆蓋（沒有故障傳 `[]`）；沒帶則不動 |
-| `POST /api/factory/guest/kiosk/fault` | 偵測到異常、恢復、或系統正常時立即 | `{"fault_code": "PRINTER_PAPER_OUT", "fault_status": "occurred", "occurred_at": "2026-11-13 07:20:11"}`；`fault_status` 選填（預設 `occurred`，可為 `resolved`）；`fault_code` 為 `SYSTEM_OK` 時清除全部故障 |
+| `POST /api/factory/guest/kiosk/heartbeat` | 每 30 秒 | `{"kiosk_id": "KIOSK-01", "faults": [{"fault_code": "PRINTER_PAPER_OUT", "occurred_at": "2026-11-13 07:20:11"}]}`：目前仍未恢復的故障。有帶以它為準整批覆蓋（沒有故障傳 `[]`）；沒帶則不動 |
+| `POST /api/factory/guest/kiosk/fault` | 偵測到異常、恢復、或系統正常時立即 | `{"kiosk_id": "KIOSK-01", "fault_code": "PRINTER_PAPER_OUT", "fault_status": "occurred", "occurred_at": "2026-11-13 07:20:11"}`；`fault_status` 選填（預設 `occurred`，可為 `resolved`）；`fault_code` 為 `SYSTEM_OK` 時清除全部故障 |
 
-- `kiosk_id` 由 token 對應的 App 決定，訪客機不必自己傳。
-- 兩支接口都會更新「最後回報時間」（`guest_kiosk_statuses`），並寫一筆日誌（`guest_kiosk_logs`）。
+- `kiosk_id` 取自請求（兩支接口都是 POST，放在請求內容），不用 App ID 區分機台。訪客機前端在 `.env` 設定 `FACTORY_KIOSK_ID`，本機服務每次呼叫後端都會帶上（GET 加在 query string、POST 加在請求內容）。
+- 兩支接口都會更新該訪客機編號的「最後回報時間」（`guest_kiosk_statuses.kiosk_id`），並寫一筆日誌（`guest_kiosk_logs`，同時記 `kiosk_id` 與呼叫的 `app_id`）。
 - 故障狀態有變動時，nsst 立即組成 5.2 的 `device_fault` 上報；心跳由排程每分鐘統一組成 5.1 的 `heartbeat` 上報。
 
 ## 6. 預約類訊息（雙方已協商欄位，原樣沿用，只在最上層加共用欄位）
@@ -223,15 +223,15 @@
 
 | 事件 | `notify_type` | `reservation_status` | 備註 |
 | --- | --- | --- | --- |
-| 核准 | `reservation_approved` | 10 | |
+| 核准 | `reservation_approved` | 10 | 審核通過時；公司設定免審核、建立當下即核准時也送。現場預約（訪客機建立）一樣要經公司審核，核准時才送 |
 | 修改 | `reservation_modified` | 11 | 修改後需重新審核，**審核通過才通知**；欄位是修改後的完整資料 |
-| 取消 | `reservation_cancelled` | 60 | |
-| 報到 | `reservation_checkin` | 40 | `check_in_at` 有值 |
-| 離場 | `reservation_checkout` | 50 | `check_in_at`、`check_out_at` 皆有值 |
+| 取消 | `reservation_cancelled` | 60 | 訪客取消，或後台把狀態改成 60 |
+| 報到 | `reservation_checkin` | 40 | `check_in_at` 有值；後台手動改成 40 時也送（報到時間為空則補當下時間） |
+| 離場 | `reservation_checkout` | 50 | `check_in_at`、`check_out_at` 皆有值；後台手動改成 50 時也送（空的時間補當下） |
 
 ## 7. 對方回應（建議）
 
-HTTP 2xx 視為成功，其餘（含逾時）nsst 依第 3 節重試。**實際回應格式待對方確認。**
+依《系統串接規格書》2.1：成功回 HTTP 200、body `{"code": 200, "message": "Receive Success"}`；缺必填欄位等永久性錯誤也回 HTTP 200，body `code >= 400`，nsst 視為被拒收、不重試。非 2xx、逾時或連不上，nsst 依第 3 節重試。
 
 ## 8. nsst 端實作
 

@@ -112,8 +112,8 @@ class FactoryAuthTest extends FactoryTestCase
 
     public function test_protected_route_requires_token(): void
     {
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1')->assertStatus(401);
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1', ['Authorization' => 'Bearer garbage'])->assertStatus(401);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1')->assertStatus(401);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1', ['Authorization' => 'Bearer garbage'])->assertStatus(401);
     }
 
     public function test_jwt_algorithm_is_pinned_to_hs256(): void
@@ -126,7 +126,7 @@ class FactoryAuthTest extends FactoryTestCase
             self::SECRET, 'HS512'
         );
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1', ['Authorization' => "Bearer {$token}"])->assertStatus(401);
     }
 
     public function test_disabling_app_takes_effect_immediately(): void
@@ -136,7 +136,7 @@ class FactoryAuthTest extends FactoryTestCase
 
         $app->update(['status' => false]);
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1', $headers)->assertStatus(401);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1', $headers)->assertStatus(401);
     }
 
     // ── factory.scope ────────────────────────────────────────
@@ -145,7 +145,7 @@ class FactoryAuthTest extends FactoryTestCase
     {
         [$app, $key] = $this->makeApp(['other.read']);
 
-        $this->getJson('/api/factory/guest/applies?fast_pass_code=1', $this->bearer($app, $key))->assertStatus(403);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=1', $this->bearer($app, $key))->assertStatus(403);
     }
 
     public function test_scope_matching_exact_module_wildcard_and_all(): void
@@ -167,7 +167,7 @@ class FactoryAuthTest extends FactoryTestCase
         [$app, $key] = $this->makeApp(['guest.*']);
         $this->makeApply('12345678');
 
-        $res = $this->getJson('/api/factory/guest/applies?fast_pass_code=12345678', $this->bearer($app, $key))
+        $res = $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=12345678', $this->bearer($app, $key))
             ->assertOk()
             ->assertJsonPath('data.host_name', '陳志明')
             ->assertJsonPath('data.visitor.0.guest_name', '王小明');
@@ -208,7 +208,7 @@ class FactoryAuthTest extends FactoryTestCase
         $this->makeApply('22222222', GuestApply::STATUS_NOTIFIED, today()->subDay()->toDateString());
 
         foreach (['99999999', '11111111', '22222222'] as $code) {
-            $this->getJson("/api/factory/guest/applies?fast_pass_code={$code}", $headers)->assertStatus(404);
+            $this->getJson("/api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code={$code}", $headers)->assertStatus(404);
         }
     }
 
@@ -216,7 +216,7 @@ class FactoryAuthTest extends FactoryTestCase
     {
         [$app, $key] = $this->makeApp(['guest.apply.read']);
 
-        $this->getJson('/api/factory/guest/applies', $this->bearer($app, $key))->assertStatus(422);
+        $this->getJson('/api/factory/guest/applies?kiosk_id=KIOSK-01', $this->bearer($app, $key))->assertStatus(422);
     }
 
     // ── 命名與標註規範（README 5.8／DEVELOP.MD 12.9）─────────────

@@ -90,10 +90,12 @@
 ### 2.3 呼叫接口
 
 ```
-GET /api/factory/guest/applies?fast_pass_code=12345678
+GET /api/factory/guest/applies?kiosk_id=KIOSK-01&fast_pass_code=12345678
 Authorization: Bearer <access_token>
 Accept: application/json
 ```
+
+訪客機接口（`/api/factory/guest/*`）一律要帶訪客機編號 `kiosk_id`（例 `KIOSK-01`）：**GET 放在 query string，POST 放在請求內容（JSON body）**，不放標頭、也不混用。所有訪客機共用同一個 App，後端靠這個編號分辨是哪一台；沒帶或格式錯誤回 422。
 
 ## 3. 前端範例（Vue 3）
 
@@ -228,7 +230,7 @@ curl -s -X POST http://127.0.0.1:8000/api/factory/token \
 - **最小授權**：只授權該機器需要的 scope。例如大廳報到機授權 `guest.apply.read`＋`guest.apply.check_in`＋`guest.slot.assign`，不需要離場的就不給 `check_out`。
 - **業務規則在 Service**：狀態檢查（例如只有「已通知」才能報到、已離場不可再報到）、證件櫃是否被占用等，一律寫在 Service，並用 `MapsServiceExceptions::failFromService()` 回 404／422；不要依賴「機器不會亂送」。
 - **可重複送出**：機器網路不穩會重試，寫入接口要能安全地被重複呼叫（已完成就回成功或明確的狀態，不要產生重複紀錄）。
-- **要知道是哪台機器做的**：Controller 內可用 `$request->attributes->get('factory_app')->app_id` 取得呼叫的 App，業務紀錄需要時自行寫入（`factory_logs` 只記簽發、權限被拒與後台對 App 的操作，不記每次業務寫入）。
+- **要知道是哪台機器做的**：**所有訪客機共用同一個 App**，App 只代表「訪客機系統」這個呼叫方；是哪一台看請求帶的 `kiosk_id`（例 `KIOSK-01`；GET 在 query string、POST 在請求內容）。`/api/factory/guest/*` 路由群組已掛 `App\Api\Guest\Middleware\EnsureKioskId`（未帶或格式錯誤回 422），Controller 用 `EnsureKioskId::of($request)` 取得訪客機編號；呼叫的 App 則是 `$request->attributes->get('factory_app')->app_id`。業務紀錄需要時自行寫入（`factory_logs` 只記簽發、權限被拒與後台對 App 的操作，不記每次業務寫入）。
 - **回傳只給機器需要的欄位**；寫入成功回 200／201 與必要的結果，不回完整 Model。
 - **測試**：除了 401／403／404／422，寫入接口要測「狀態不符」與「重複送出」。
 
@@ -277,7 +279,7 @@ npm run admin:build
 ### 7.3 沒有後台帳號時用指令建立
 
 ```powershell
-php artisan factory:app-create "自助訪客機 1 號" --scope=guest.apply.read --site=1
+php artisan factory:app-create "自助訪客機" --scope=guest.apply.read --site=1
 ```
 
 app_id／app_secret 只會顯示這一次。

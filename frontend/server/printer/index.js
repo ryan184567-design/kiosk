@@ -207,8 +207,21 @@ async function saveMock(buffer, preview) {
   return file
 }
 
+// 列印中的工作數：狀態偵測（./status.js）在列印中略過網路印表機的連線檢查，避免搶占 9100 埠
+let printingCount = 0
+export const isPrinting = () => printingCount > 0
+
 /** 列印訪客證 */
 export async function printBadge(data) {
+  printingCount++
+  try {
+    return await doPrintBadge(data)
+  } finally {
+    printingCount--
+  }
+}
+
+async function doPrintBadge(data) {
   if (!data?.qrContent || !data?.badgeNo) {
     const err = new Error('缺少 qrContent 或 badgeNo')
     err.status = 400

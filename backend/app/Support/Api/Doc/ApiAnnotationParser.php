@@ -19,7 +19,7 @@ class ApiAnnotationParser
     private const MULTILINE = ['description', 'response', 'request-example'];
 
     // 可重複標註：每次出現都收集成一筆，見 12.3、12.5。
-    private const REPEATABLE = ['response-field', 'request-field', 'query-field', 'path-field', 'dict'];
+    private const REPEATABLE = ['response-field', 'request-field', 'query-field', 'path-field', 'header-field', 'dict'];
 
     public function parseMethod(ReflectionMethod $method): ?array
     {
@@ -104,6 +104,17 @@ class ApiAnnotationParser
     public function queryFields(array $parsed): array
     {
         return $this->splitFieldLines($parsed['query-field'] ?? []);
+    }
+
+    /**
+     * 請求標頭：`@api-header-field {name} {type} {說明}`，說明含「必填」二字即視為必填，
+     * 產出 OpenAPI 的 `in: header` parameter（例如訪客機接口必帶的 X-Kiosk-Id）。
+     *
+     * @return array<int, array{path: string, type: string, description: string}>
+     */
+    public function headerFields(array $parsed): array
+    {
+        return $this->splitFieldLines($parsed['header-field'] ?? []);
     }
 
     /**
