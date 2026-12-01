@@ -38,6 +38,8 @@ chcp 65001 > $null
 $env:Path = "D:\wamp64\bin\php\php8.2.29;" + $env:Path
 ```
 
+設定後用 `php -v` 確認是 8.2.x、`composer -V` 確認 Composer 可用；電腦上同時有 XAMPP 等其他 PHP 時，最容易抓到錯的版本。
+
 ### 1.2 首次建置步驟
 
 **步驟 1：安裝依賴**
@@ -583,7 +585,23 @@ Route::middleware(['module:order', 'jwt.auth'])->prefix('orders')->group(functio
 
 ### 6.3 部署（多站／SaaS）
 
+**部署前檢查**（6.3、6.4 都適用，在**要部署的伺服器目錄**下執行）
+
+```powershell
+php -v        # 必須是 8.2.x；顯示其他版本代表 PATH 指到別套 PHP（見 1.1）
+composer -V   # 顯示「無法辨識」代表沒裝 Composer：到 getcomposer.org 下載 Composer-Setup.exe，PHP 選 8.2，裝好後重開終端機
+node -v       # 要建置前端時才需要
+```
+
+> ⚠ 部署指令只在**伺服器的部署目錄**執行，不要在開發庫執行：`composer install --no-dev` 會把 phpunit、pint 等開發套件從 `vendor/` 移除，開發庫跑了之後 `php artisan test` 會變成「Command "test" is not defined」。誤跑時在開發庫執行 `composer install`（不加 `--no-dev`）就會裝回來。
+
 依序執行：
+
+**步驟 0：進入維護模式**（已上線的環境才需要；全新環境略過）
+
+```powershell
+php artisan down
+```
 
 **步驟 1：安裝後端依賴**
 
@@ -616,8 +634,15 @@ php artisan route:cache
 php artisan view:cache
 ```
 
+**步驟 5：驗收後解除維護模式**
+
+```powershell
+php artisan up
+```
+
 **部署注意事項**
 
+- 部署前先備份資料庫；`migrate --force` 失敗時不要重跑 `migrate:fresh`，先看錯誤訊息，必要時用備份回復。
 - 只對外開放 `public/`。
 - 共用前台的改動會讓**所有 shared 站同時生效**；dedicated 站要重新 `vue:build --site=` 才會更新。
 - 客戶現場的單站部署不走本節，見 6.4。
@@ -654,7 +679,7 @@ php artisan view:cache
 
 1. 匯出更新包，檢查包內該站客製化、模塊清單（`bootstrap/site_modules.php`）與 `DEPLOY.md`。
 2. 安排維護時段，備份現場資料庫與程式目錄。若現場有人直接改過客製化檔案，先把修改合併回開發庫，否則會被更新包的同名檔案蓋掉。
-3. 把更新包覆蓋到現場程式目錄。
+3. 進入維護模式（`php artisan down`），再把更新包覆蓋到現場程式目錄。
 4. 在現場執行：
 
    ```powershell
@@ -667,7 +692,8 @@ php artisan view:cache
    ```
 
    前端依 `DEPLOY.md` 第 6 節重建（獨立前台要用 `vue:build --site=... --output=public/vue`）。不要執行 `migrate:fresh`，`db:seed` 確認影響後才跑。
-5. 驗收登入、主要功能與各前端入口，確認 `storage/logs` 沒有新錯誤、`/docs` 回應 404。備份保留到確認穩定為止。
+5. 驗收登入、主要功能與各前端入口，確認 `storage/logs` 沒有新錯誤、`/docs` 回應 404，再執行 `php artisan up` 解除維護模式。備份保留到確認穩定為止。
+6. 驗收失敗要回復時：還原步驟 2 備份的程式目錄，再依需要還原資料庫，然後執行 `php artisan config:cache` 與 `php artisan up`。
 
 > - 本次更新若新增了 `.env` 設定項，對照包內 `.env.example` 手動補進現場 `.env`（舊現場若沒有 `API_DOCS_ENABLED`，補上 `API_DOCS_ENABLED=false`），再執行 `php artisan config:cache`。
 > - 現場 `storage/` 缺目錄時（例如 log 寫不進去、Blade 編譯失敗），執行 `php artisan site:storage-init` 補齊，只新增、不覆蓋。
