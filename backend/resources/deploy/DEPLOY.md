@@ -1,19 +1,31 @@
 # {{site_name}}（{{site_code}}）現場單站部署說明
 
-本目錄是由主站 `site:package`（見 README 6.8）產生的**單站部署包**：程式碼結構與 SaaS 開發庫完全一致，
+本目錄是由主站 `site:package`（見開發庫 README.MD 6.4）產生的**單站部署包**：程式碼結構與 SaaS 開發庫完全一致，
 只保留本客戶自己的客製化目錄（其他客戶的客製化程式碼與主站專屬的 `app/Hq` 都不在包內）。
 
 | 項目 | 值 |
 | --- | --- |
+| 部署包類型 | **{{package_type}}** |
 | 站點代碼 | `{{site_code}}` |
 | 站點編號（site_id） | `{{site_id}}` |
 | 站點類型 | `{{site_type}}` |
 | 前台 Vue 建置模式 | `{{vue_build_mode}}` |
 | 資料庫名稱 | `{{db_name}}` |
 
+## 0. 先確認部署包類型
+
+| 類型 | 用途 | 包含 | 不包含 |
+| --- | --- | --- | --- |
+| 首次完整包（full） | **全新現場**第一次部署 | 程式碼、自動產生的 `.env`、`storage/` 空目錄骨架 | `vendor/`、`node_modules/`、上傳檔案 |
+| 更新包（update） | **已在運行的現場**更新程式碼 | 程式碼 | `.env`、`storage/`、`public/uploads`、`vendor/`、`node_modules/` |
+
+- 首次完整包的 `.env` 含新產生的 `APP_KEY`／JWT 密鑰，**不可覆蓋到已在運行的現場**，否則所有登入狀態與已加密資料會失效。
+- 更新包不含任何現場資料，可直接覆蓋到現場程式目錄；覆蓋前仍請先備份（見第 9 點）。
+- 更新包請跳過第 3、4 點的「首次部署」項目，其餘步驟相同。
+
 ## 1. 環境需求
 
-- PHP 8.2（與開發環境同一條基線，見 README 2.1）
+- PHP 8.2（與開發環境同一條基線，見開發庫 DEVELOP.MD 2.1）
 - MySQL 8.4（`utf8mb4` / `utf8mb4_unicode_ci`）
 - Web 伺服器的 **DocumentRoot 指向本目錄的 `public/`**（不是專案根目錄）
 - 需要可執行 `composer`（本部署包刻意不含 `vendor/`，見第 2 點）
@@ -27,26 +39,36 @@ composer install --no-interaction --optimize-autoloader --no-dev
 `vendor/` 不隨部署包附上，原因是「依賴由 composer 依 `composer.lock` 還原」才能保證與開發庫一致，
 且可避免不同作業系統（Windows 開發 / Linux 上線）的二進位差異。
 
-## 3. 檢查 `.env`
+## 3. `.env`
 
-部署包已附一份**可直接使用的 `.env`**（由 `.env.example` 產生），匯出時已寫入：
+**首次完整包**：已附一份**可直接使用的 `.env`**（由 `.env.example` 產生），匯出時已寫入：
 
-- `APP_ENV=production`、`APP_DEBUG=false`（見 README 4.2「嚴格優先」）
+- `APP_ENV=production`、`APP_DEBUG=false`、`API_DOCS_ENABLED=false`（關閉 `/docs`）
 - `APP_KEY`、`JWT_SITE_SECRET`、`JWT_HQ_SECRET`：**匯出當下自動產生**，每個部署包都不同。
   這幾個值變更會讓既有登入狀態與已加密資料失效，部署後請勿隨意更換。
-- `MULTI_SITE_ENABLED=false`、`SITE_TEMPLATE_NAMESPACE={{site_code}}`、`SITE_ID={{site_id}}`（見 6.8）
+- `MULTI_SITE_ENABLED=false`、`SITE_TEMPLATE_NAMESPACE={{site_code}}`、`SITE_ID={{site_id}}`
 - `DB_DATABASE={{db_name}}`
 
 現場只需依實際狀況調整 `DB_HOST`、`DB_PORT`、`DB_USERNAME`、`DB_PASSWORD`、`APP_URL`。
 `DB_USERNAME` 請填實際帳號（常見錯誤：把 `root` 打成 `rot`，症狀是 `SQLSTATE[HY000] [1045] Access denied`）。
 
-另外，`storage/app/site_modules.php` 是匯出時產生的「已開通模塊清單」（見 README 6.9 第 6 點），
-單站環境靠它判斷哪些模塊可用；**請勿刪除或搬動**，否則所有模塊會被視為未開通，且 log 會出現
-`單站模式找不到模塊開通清單` 的警告。
+**更新包**：不含 `.env`，沿用現場既有的 `.env`，不要更換 `APP_KEY`／JWT 密鑰。
+若本次更新新增了設定項，請對照包內 `.env.example` 手動補進現場 `.env`。
 
-## 4. 目錄權限
+`bootstrap/site_modules.php` 是匯出時產生的「已開通模塊清單」，兩種部署包都有，單站環境靠它判斷哪些模塊可用；
+**請勿刪除或搬動**，否則所有模塊會被視為未開通，log 會出現 `單站模式找不到模塊開通清單` 的警告。
+（舊版部署包放在 `storage/app/site_modules.php`，新位置存在時以新位置為準，舊檔可保留不需處理。）
 
-`bootstrap/cache/` 需可寫入。部署包已建立好 `storage/` 目錄骨架，Linux 上通常需要：
+## 4. `storage/` 與目錄權限
+
+首次完整包已附 `storage/` 空目錄骨架；更新包不含 `storage/`，沿用現場既有目錄。
+不論哪種，若 `storage/` 底下缺目錄（例如解壓時漏掉），執行下列指令補齊（只新增缺少的目錄，不會動到既有檔案）：
+
+```bash
+php artisan site:storage-init
+```
+
+`storage/` 與 `bootstrap/cache/` 需可寫入，Linux 上通常需要：
 
 ```bash
 chmod -R 775 storage bootstrap/cache
@@ -67,7 +89,7 @@ php artisan migrate --path=database/sites/{{site_code}}/migrations --force   # �
 
 若現場資料庫是**從開發庫匯入的既有資料**（一般情況，客戶資料已存在），跑 `migrate` 只會補上缺少的
 遷移，不會清空資料；仍建議先在測試庫驗證。另外，正式部署**不要**執行 `migrate:fresh` 或
-`db:seed`（baseline seed 會重建初始帳號／模組授權，需自行確認影響，見 README 6.6）。
+`db:seed`（baseline seed 會重建初始帳號／模組授權，需自行確認影響，見開發庫 DEVELOP.MD 6.6）。
 
 ## 6. 前端建置（Node.js）
 
@@ -124,28 +146,32 @@ php artisan package:discover
 
 | 症狀 | 原因 | 處理 |
 | --- | --- | --- |
-| 頁面 500，log 顯示 `Please provide a valid cache path` 或找不到 `storage/framework/views` | 部署包被解開時漏了 `storage/` 骨架 | 確認 `storage/framework/{cache/data,sessions,views}`、`storage/logs` 存在且可寫（見第 4 點） |
-| 頁面 500，log 顯示 `No application encryption key has been specified` | `.env` 的 `APP_KEY` 是空的 | 執行 `php artisan key:generate`（正常情況下匯出包已自動產生，不需手動） |
+| 頁面 500，log 顯示 `Please provide a valid cache path` 或找不到 `storage/framework/views` | `storage/` 骨架缺目錄（首次部署誤用更新包，或解壓時漏掉） | 執行 `php artisan site:storage-init` 補齊，並確認可寫（見第 4 點） |
+| 頁面 500，log 顯示 `No application encryption key has been specified` | `.env` 的 `APP_KEY` 是空的 | 執行 `php artisan key:generate`（首次完整包已自動產生；若是誤用更新包做首次部署，請改用首次完整包，或對照 `.env.example` 建立 `.env` 後執行 `key:generate`、`jwt:secret`） |
 | 頁面 500，log 顯示 `SQLSTATE[HY000] [1045] Access denied for user 'xxx'@'localhost'` | `.env` 的 `DB_USERNAME`／`DB_PASSWORD` 打錯（實際遇過把 `root` 打成 `rot`） | 修正 `.env` 後執行 `php artisan config:clear` |
 | 頁面 500，log 顯示 `rename(...bootstrap\cache\...): 存取被拒 (code: 5)` | 清完快取後多個請求同時重建 package manifest（見第 7 點） | 執行 `php artisan package:discover`，並確認 `bootstrap/cache` 可寫 |
 | 頁面顯示「Class \"view\" does not exist」 | 上述 manifest 寫入失敗的連鎖反應（facade 別名沒註冊成功），不是 view 相關設定有問題 | 同上 |
-| 頁面 500，log 顯示 `Class "App\Hq\SiteModule\Models\Module" not found` | 共用層依賴主站模塊表，但單站部署包不含 `app/Hq`（見 README 6.8 第 8 點、6.9 第 6 點） | 覆蓋共用目錄為最新版，並確認 `storage/app/site_modules.php` 存在 |
-| 頁面 500，log 顯示 `Access denied for user ''@'localhost'`（帳號與資料庫名都是空的） | 執行期 `env()` 在 `config:cache` 後回傳 null（見 README 6.4 第 4 點） | 覆蓋共用目錄為最新版，重新 `config:clear`／`config:cache` |
+| 頁面 500，log 顯示 `Class "App\Hq\SiteModule\Models\Module" not found` | 共用層依賴主站模塊表，但單站部署包不含 `app/Hq`（見開發庫 DEVELOP.MD 6.8 第 8 點、6.9 第 6 點） | 以最新更新包覆蓋程式碼，並確認 `bootstrap/site_modules.php` 存在 |
+| 頁面 500，log 顯示 `Access denied for user ''@'localhost'`（帳號與資料庫名都是空的） | 執行期 `env()` 在 `config:cache` 後回傳 null（見開發庫 DEVELOP.MD 6.4 第 4 點） | 以最新更新包覆蓋程式碼，重新 `config:clear`／`config:cache` |
 | `/admin` 404 或空白頁 | 子站後台 SPA 未建置 | 執行 `npm ci && npm run admin:build` |
 | `/company` 404 或空白頁 | 公司端口 SPA 未建置 | 執行 `npm ci && npm run company:build` |
 | 首頁 302 轉到 `/admin` | 正常行為（裸網域導向後台入口，見 `SpaFallbackController`） | 無需處理 |
 
 ## 8. 登入帳號
 
-初始帳號沿用匯出前該子站在多站環境下已 seed 的帳密（見 `config/initial_accounts.php`、README 6.3／6.12）。
+初始帳號沿用匯出前該子站在多站環境下已 seed 的帳密（見 `config/initial_accounts.php`、開發庫 DEVELOP.MD 6.3／6.12）。
 若客戶資料庫是從開發庫匯入的，帳號即為開發庫上該站的帳號。
 **上線後請立即更換初始密碼**，並確認 `.env` 中不再需要保留 `HQ_ADMIN_PASSWORD` 等 seed 用變數。
 
 ## 9. 後續維護
 
-- 公版更新：覆蓋共用目錄（`app/Api`、`app/Support`、`resources/views/{module}`、`public/vue` 等），
-  **不要**覆蓋 `app/Sites/{{site_code}}` 底下的客製化檔案（見 README 6.8 第 6 點）。
+- 更新程式碼時，請主站匯出此站的**更新包**（`site:package {{site_code}} --type=update`，見開發庫 README.MD 6.4），
+  先備份現場資料庫與程式目錄，再把更新包覆蓋到現場程式目錄。更新包不含 `.env`、`storage/`、`public/uploads`，
+  覆蓋時不會動到現場設定與上傳檔案；**不要用首次完整包更新**（它的 `.env` 會換掉現場的 `APP_KEY`／JWT 密鑰）。
+  覆蓋後依第 2、5、6、7 節安裝依賴、執行遷移、重建前端及快取，再驗收主要功能。
+- 若只手動更新公版目錄，覆蓋共用目錄（`app/Api`、`app/Support`、`resources/views/{module}`、`public/vue` 等）時，
+  **不要**覆蓋 `app/Sites/{{site_code}}` 底下的客製化檔案（見開發庫 DEVELOP.MD 6.8 第 6 點）。
 - 追加客製化：直接在 `app/Sites/{{site_code}}`、`resources/views/sites/{{site_code}}`、
   `resources/vue_src/src/site-overrides/{{site_code}}` 加檔案，操作方式與 SaaS 開發模式相同。
 - 共用程式碼不可寫死判斷其他 `site_code` 的例外邏輯，否則這個部署包會失去「只服務單一客戶」的前提
-  （見 README 6.8 第 7 點）。
+  （見開發庫 DEVELOP.MD 6.8 第 7 點）。

@@ -20,6 +20,7 @@ use App\Hq\Site\Models\Site;
 use App\Support\Hq\HqPresence;
 use App\Support\Identity\Models\IdentityType;
 use App\Support\Menu\MenuCacheVersion;
+use App\Support\Module\ModuleAccessService;
 use App\Support\Module\ModuleRegistryService;
 use App\Support\Portal\Models\Portal;
 use App\Support\Site\SiteDatabaseConfig;
@@ -201,8 +202,9 @@ class SiteBaselineSeeder extends Seeder
         $registry = app(ModuleRegistryService::class);
 
         if (! HqPresence::available()) {
-            // 單站部署包：已開通模塊清單讀匯出時固化的 storage/app/site_modules.php。
-            $path = storage_path('app/site_modules.php');
+            // 單站部署包：已開通模塊清單讀匯出時固化的 bootstrap/site_modules.php
+            // （舊版部署包為 storage/app/site_modules.php，見 ModuleAccessService）。
+            $path = ModuleAccessService::singleSiteModuleListPath();
 
             if (! is_file($path)) {
                 throw new RuntimeException("找不到單站模塊開通清單：{$path}");

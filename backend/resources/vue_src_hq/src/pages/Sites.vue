@@ -59,7 +59,7 @@
                 :disabled="site.provision_status !== 'ready' || packagingId === site.site_id"
                 @click="handlePackage(site)"
               >
-                {{ packagingId === site.site_id ? '輸出中...' : '輸出部署包' }}
+                {{ packagingId === site.site_id ? '輸出中...' : '輸出更新包' }}
               </button>
             </td>
           </tr>
@@ -159,8 +159,8 @@ async function handleCreate() {
   }
 }
 
-// 單站部署包輸出（見 README 6.8）：列表頁以預設輸出資料夾
-// storage/app/packages/{code} 直接輸出，需要自訂資料夾（或看打包後的注意事項）
+// 單站部署包輸出（見 README 6.4、DEVELOP.MD 6.8）：列表頁固定輸出「更新包」到預設資料夾
+// storage/app/packages/{code}_update_{時間}；首次完整包、自訂資料夾或看打包後的注意事項
 // 時再到子站詳細頁操作。後端輸出目錄若已存在會直接擋下，不會覆蓋既有部署包。
 async function handlePackage(site) {
   packageError.value = '';
@@ -171,7 +171,7 @@ async function handlePackage(site) {
     const res = await authFetch(`/api/hq/sites/${site.site_id}/package`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ type: 'update' }),
     });
 
     if (res.status === 401) {
@@ -188,7 +188,7 @@ async function handlePackage(site) {
       return;
     }
 
-    packageNotice.value = `${site.code} 已輸出部署包：${body.data.item.output_path}（${body.data.item.file_count} 個檔案）`;
+    packageNotice.value = `${site.code} 已輸出更新包：${body.data.item.output_path}（${body.data.item.file_count} 個檔案）`;
   } finally {
     packagingId.value = null;
   }

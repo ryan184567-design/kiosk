@@ -185,7 +185,7 @@ SPA dev server 已用 proxy 轉發 `/api`（可用 `VUE_DEV_API_PROXY` 覆寫）
 | 同步單一子站的 migration | `php artisan site:migrate 2` |
 | 同步所有啟用子站的 migration | `php artisan site:migrate --all` |
 | 重跑 baseline seed | `php artisan site:migrate --all --seed=Database\Seeders\SiteBaselineSeeder` |
-| 匯出單站部署包 | `php artisan site:package vendor_a --output=D:\deploy\vendor_a` |
+| 匯出單站部署包（首次完整包／更新包，見 6.4） | `php artisan site:package vendor_a --type=full`／`--type=update` |
 | 清理建站失敗留下的資料庫 | `php artisan site:cleanup-failed` |
 
 - `site:migrate` 會自動疊加該站的 `database/sites/{code}/` 專屬 migration。
@@ -215,6 +215,7 @@ SPA dev server 已用 proxy 轉發 `/api`（可用 `VUE_DEV_API_PROXY` 覆寫）
 | 產生 API 文件 | `php artisan swagger:generate --pretty` |
 
 - API 文件產生後在 `/docs`（內部）、`/docs/partner`（第三方）、`/docs/hq`（主站）。
+- `.env` 的 `API_DOCS_ENABLED=false` 可關閉所有 `/docs` 路徑（回應 404）；預設為 `true`。變更後需重建設定快取（`php artisan config:cache`，或先 `php artisan config:clear`）。
 - `@api-*` 標註有缺漏時，`swagger:generate` 與 `permission:sync-api` 會**直接報錯中斷**，訊息會指出是哪支 Controller。
 - `@api-portal` 標了資料庫裡沒有的端口，也會報錯中斷（例如「@api-portal 標註了不存在的端口：company」，處理方式見 4.5）。
 
@@ -577,7 +578,8 @@ Route::middleware(['module:order', 'jwt.auth'])->prefix('orders')->group(functio
 > ⚠ **尚未實作**（做某站前台客製化前，先補實作並寫回文件，詳見 DEVELOP.MD 21.2、21.3）：
 > - 共用前台站的「專屬頁面動態掛載」：`custom_routes` 目前固定回空陣列，頁面做了也掛不上去。
 > - 獨立前台的「公版＋該站覆寫檔合併後建置」：`--site` 目前只換輸出目錄，內容其實還是公版。
-> - `vue:build --output=` 已實作（單站部署包用）。
+>
+> `vue:build --output=` 已實作，供單站部署包把獨立前台輸出到 `public/vue`（見 6.4）。
 
 ### 6.3 部署（多站／SaaS）
 
@@ -618,7 +620,7 @@ php artisan view:cache
 
 - 只對外開放 `public/`。
 - 共用前台的改動會讓**所有 shared 站同時生效**；dedicated 站要重新 `vue:build --site=` 才會更新。
-- 單站部署包（`site:package`）只含該站客製化，不含 `vendor/`、`node_modules/`：現場要 `composer install`、`npm ci` 並重建前端（DEVELOP.MD 6.8、21.5）。
+- 客戶現場的單站部署不走本節，見 6.4。
 - 排程：生產環境每分鐘觸發一次 `php artisan schedule:run`（DEVELOP.MD 18.4）。
 
 **驗收**
@@ -627,6 +629,49 @@ php artisan view:cache
 - 瀏覽器主控台沒有 CSP violation。
 - 用路徑前綴進站登入一次，確認 API 打到正確的站。
 - 獨立的 dev server 看不到 CSP 違規，**上線前必須建置後走 Laravel 路由驗證**（DEVELOP.MD 4.2.1）。
+
+### 6.4 現場單站部署包（首次部署與更新）
+
+把某個子站匯出成可在客戶機房獨立運行的「單站部署包」。包內含共用程式碼與**該站自己**的客製化，不含 `vendor/`、`node_modules/`；現場的安裝、建置步驟寫在包內的 `DEPLOY.md`。設計細節見 DEVELOP.MD 6.8。
+
+**部署包分兩種，用錯會出事，先選對類型**
+
+| 類型 | 什麼時候用 | 指令 | 內容 |
+| --- | --- | --- | --- |
+| 首次完整包 | 全新現場，第一次部署 | `php artisan site:package vendor_a --type=full` | 程式碼＋自動產生的 `.env`（新的 `APP_KEY`／JWT 密鑰）＋空的 `storage/` |
+| 更新包（預設） | 已在運行的現場，更新程式碼 | `php artisan site:package vendor_a --type=update` | 只有程式碼 |
+
+- 兩種都**不含**現場上傳檔（`public/uploads`、`public/storage`）與其他站的建置產物。
+- 更新包不含 `.env`、`storage/`，可直接整包覆蓋到現場，不會蓋掉現場設定與資料。
+- ⚠ **不可用首次完整包更新現場**：它的 `.env` 會換掉 `APP_KEY`／JWT 密鑰，所有登入與已加密資料都會失效。
+- 預設輸出到 `storage/app/packages/{站代碼}_{類型}_{時間}`；`--output=D:\deploy\xxx` 可指定位置，但目錄已存在時會拒絕輸出。
+- 主站後台也能輸出：子站列表的「輸出更新包」，或子站詳細頁「單站部署輸出」選擇類型。
+- 只有建置完成（`ready`）、且已開通模塊的依賴都滿足的子站才能匯出。
+
+**首次部署**：匯出首次完整包，複製到現場後照包內 `DEPLOY.md` 依序執行（調整 `.env` 的 `DB_*`／`APP_URL` → `composer install` → 目錄權限 → 遷移 → 前端建置 → 快取）。
+
+**更新現場**
+
+1. 匯出更新包，檢查包內該站客製化、模塊清單（`bootstrap/site_modules.php`）與 `DEPLOY.md`。
+2. 安排維護時段，備份現場資料庫與程式目錄。若現場有人直接改過客製化檔案，先把修改合併回開發庫，否則會被更新包的同名檔案蓋掉。
+3. 把更新包覆蓋到現場程式目錄。
+4. 在現場執行：
+
+   ```powershell
+   composer install --no-interaction --optimize-autoloader --no-dev
+   php artisan migrate --force
+   # 包內有 database/sites/{站代碼}/migrations 時，依 DEPLOY.md 第 5 節再跑一次
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   ```
+
+   前端依 `DEPLOY.md` 第 6 節重建（獨立前台要用 `vue:build --site=... --output=public/vue`）。不要執行 `migrate:fresh`，`db:seed` 確認影響後才跑。
+5. 驗收登入、主要功能與各前端入口，確認 `storage/logs` 沒有新錯誤、`/docs` 回應 404。備份保留到確認穩定為止。
+
+> - 本次更新若新增了 `.env` 設定項，對照包內 `.env.example` 手動補進現場 `.env`（舊現場若沒有 `API_DOCS_ENABLED`，補上 `API_DOCS_ENABLED=false`），再執行 `php artisan config:cache`。
+> - 現場 `storage/` 缺目錄時（例如 log 寫不進去、Blade 編譯失敗），執行 `php artisan site:storage-init` 補齊，只新增、不覆蓋。
+> - SaaS 多站環境的部署見 6.3，不是本節。
 
 ---
 

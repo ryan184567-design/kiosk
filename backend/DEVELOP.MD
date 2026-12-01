@@ -249,8 +249,8 @@ Laravel 會自動替換語言字串中的 placeholder，常見如下：
 本節即 6.1 所述「單站模式」的產生方式：開發永遠在多站環境完成，多站環境下的某個客製化子站，可以透過本節流程固化匯出成獨立部署包，不存在「單站升級為多站」的反向路徑。情境：某客製化子站需要整套獨立部署到客戶自己的機房/伺服器。透過 `php artisan site:package {site_code}` 產生「單站部署包」（輸出到獨立目錄，不影響原開發庫）。
 
 **兩種觸發方式（共用同一份實作）**：
-- CLI：`php artisan site:package {site_code}`，輸出到獨立目錄（預設 `storage/app/packages/{site_code}`，可用 `--output=` 指定到任意路徑，例如 `D:\deploy\vendor_a`），不影響原開發庫。
-- 主站後台（見 6.12）：「子站列表」每一列有「輸出部署包」按鈕（以預設資料夾輸出），「子站詳細」頁另有「單站部署輸出」區塊，可自訂輸出資料夾並顯示打包結果與注意事項。對應 API 為 `POST /api/hq/sites/{siteId}/package`（`hq.super_admin` + `throttle:site-package`，與開站限流同一套原則，見 4.2.2、6.3），request 欄位 `output` 為相對 `storage/app/packages` 的資料夾（可留空＝用站點代碼），回應附上 `output_path`、`file_count`、`size_bytes` 與 `notes`（依站點類型／Vue 建置模式產生的後續提醒）。
+- CLI：`php artisan site:package {site_code} --type=update|full`，輸出到獨立目錄（預設 `storage/app/packages/{site_code}_{type}_{時間}`，可用 `--output=` 指定到任意路徑，例如 `D:\deploy\vendor_a`），不影響原開發庫。`--type` 省略時為 `update`，兩種類型的差異見第 8 點。
+- 主站後台（見 6.12）：「子站列表」每一列有「輸出更新包」按鈕（固定輸出更新包到預設資料夾），「子站詳細」頁另有「單站部署輸出」區塊，可選擇類型（更新包／首次完整包，選完整包會再確認一次）、自訂輸出資料夾並顯示打包結果與注意事項。對應 API 為 `POST /api/hq/sites/{siteId}/package`（`hq.super_admin` + `throttle:site-package`，與開站限流同一套原則，見 4.2.2、6.3），request 欄位 `type`（`update`／`full`，省略＝`update`）與 `output`（相對 `storage/app/packages` 的資料夾，可留空＝`{code}_{type}_{時間}`），回應附上 `type`、`output_path`、`file_count`、`size_bytes` 與 `notes`（依類型、站點類型／Vue 建置模式產生的後續提醒）。
 
 **兩條路徑共用 `App\Hq\Site\Services\SitePackageService`，不是各寫一套**：打包是一連串「哪些目錄要複製、哪些要排除」的規則，兩份實作一旦分岔，最糟的後果是某天從後台輸出的部署包悄悄夾帶了其他客戶的客製化程式碼，而 CLI 輸出的是乾淨的，卻沒有地方看得出來。也因為共用，後台點按鈕與下指令得到的部署包內容保證一致。
 
@@ -266,7 +266,7 @@ Laravel 會自動替換語言字串中的 placeholder，常見如下：
    - **排除**其他客戶的客製化目錄：`app/Sites/{other_code}`、`resources/views/sites/{other_code}`、`resources/vue_src/src/site-overrides/{other_code}`、`database/sites/{other_code}` 等，一律不進入此客戶的部署包，避免不同客戶的客製化程式碼互相外流。
    - Controller/Service 覆寫解析（9.2 第一點）、全新 API 路由掛載（9.2 第二點）、View/Blade fallback（8.5）等執行期機制**原封不動保留**在部署包裡，跟 SaaS 模式邏輯完全相同，程式碼層級不需要任何特殊處理。
 2. 「單機模式」的意思：`MULTI_SITE_ENABLED=false`，不需要 `SiteResolver` 判斷網域/路徑前綴、不需要 `site_current` 連線動態切換（見 6.1）——但**不等於拿掉客製化覆寫機制**。`SiteContext->templateNamespace` 改由設定檔直接寫死該客戶的 `site_code`（不再依網域/路徑動態判斷），override resolver 仍照常依這個固定值決定 resolve 共用類別還是 `App\Sites\{site_code}\...` 覆寫類別。
-3. `.env`：匯出時**自動產生一份可直接使用的 `.env`**（以 `.env.example` 為底改寫，不是只給五行提示），已寫入 `MULTI_SITE_ENABLED=false`、`SITE_TEMPLATE_NAMESPACE={site_code}`、`SITE_ID`（原本在多站環境下的 `site_id`，不是固定 1，用來對應資料庫內以 `site_id` 標記的既有資料）、`DB_DATABASE`（該站資料庫名），並自動產生 `APP_KEY`、`JWT_SITE_SECRET`、`JWT_HQ_SECRET`（每個部署包各自一組，不沿用開發機密鑰），`APP_ENV=production`、`APP_DEBUG=false`。現場只需調整 `DB_HOST/DB_PORT/DB_USERNAME/DB_PASSWORD`、`APP_URL`。
+3. `.env`（**僅首次完整包**）：匯出時**自動產生一份可直接使用的 `.env`**（以 `.env.example` 為底改寫，不是只給五行提示），已寫入 `MULTI_SITE_ENABLED=false`、`SITE_TEMPLATE_NAMESPACE={site_code}`、`SITE_ID`（原本在多站環境下的 `site_id`，不是固定 1，用來對應資料庫內以 `site_id` 標記的既有資料）、`DB_DATABASE`（該站資料庫名），並自動產生 `APP_KEY`、`JWT_SITE_SECRET`、`JWT_HQ_SECRET`（每個部署包各自一組，不沿用開發機密鑰），`APP_ENV=production`、`APP_DEBUG=false`、`API_DOCS_ENABLED=false`。現場只需調整 `DB_HOST/DB_PORT/DB_USERNAME/DB_PASSWORD`、`APP_URL`。更新包不產生 `.env`，見第 8 點。
    - 早期版本只輸出一個 `.env.package` 提示檔（內容僅 5 行），現場得自己拼 `.env`，結果是最容易漏掉 `APP_KEY`／`JWT_SITE_SECRET` 這類「不填就 500、又不在提示檔裡」的設定，實際踩過（現場把 `root` 打成 `rot`，加上缺 `APP_KEY`、沒有 `storage/` 目錄，頁面直接掛掉）。改為直接產生完整 `.env` 後，這一類問題不會再發生在匯出流程這一段。
 4. Vue 前台建置：沿用該站點在 SaaS 模式下原本所屬的層級（8.1）建置，不需要為了「打包」另外設計一套建置方式：
    - 原本是 Tier 2（共用建置＋動態掛載，8.3）：部署包一樣跑共用 `php artisan vue:build --clean`，客製頁面仍靠 `custom_routes` 動態掛載。
@@ -283,13 +283,21 @@ Laravel 會自動替換語言字串中的 placeholder，常見如下：
 7. 限制與提醒：
    - `site:package` 是「篩選必要目錄＋固定站點識別碼」，不做程式碼合併，執行速度快、邏輯單純，但仍需注意共用程式碼裡不能有寫死判斷其他 `site_code` 的例外邏輯（若有應改用 override resolver 處理）。
    - 打包前建議先在開發庫用 `site:migrate {site_id}` 驗證過該站點兩層 migration 皆可正常執行，避免到現場才發現遷移檔缺漏。
-8. 匯出包除了程式碼，還會一併產生「讓它當場可跑」的配套（早期版本只複製程式碼，匯出物其實只是原始碼備份，現場必定撞牆）：
-   - **`storage/` 目錄骨架**：`storage/app`、`storage/app/private`、`storage/app/public`、`storage/framework/{cache,cache/data,sessions,testing,views}`、`storage/logs`（含 `.gitignore`）。Laravel 沒有這些目錄無法運作（Blade 編譯、log、session、cache 全都要落地），而開發庫的 `storage/` 內容（編譯過的 Blade、舊 log、上傳檔案）本來就不該帶到客戶機房，所以只建空目錄。
+8. 部署包分兩種類型（`--type`／後台下拉），差別只在「現場專屬、不可被覆蓋」的內容：
+
+   | 類型 | 用途 | `.env` | `storage/` 骨架 |
+   | --- | --- | --- | --- |
+   | `update` 更新包（預設） | 已在運行的現場覆蓋更新 | 不含 | 不含 |
+   | `full` 首次完整包 | 全新現場第一次部署 | 含（自動產生密鑰） | 含（空目錄） |
+
+   - **為什麼要分**：早期只有一種部署包且一律附 `.env` 與 `storage/`，現場更新時若整包覆蓋，就會用新的 `APP_KEY`／JWT 密鑰蓋掉現場設定（所有登入與加密資料失效），空的 `storage/` 也可能取代現場的 log、session 與上傳檔。更新包把這些內容直接排除，覆蓋時就不存在誤蓋的可能；預設為更新包，因為誤用更新包做首次部署只是起不來（缺 `.env`），誤用完整包做更新卻會造成資料失效。
+   - **兩種都排除的路徑**（`SitePackageService::EXCLUDED_PATHS`，複製時直接跳過，符號連結也一律略過）：`public/uploads`（現場上傳檔）、`public/storage`（`storage:link` 連結）、`public/hot`（Vite dev server 標記，帶到現場會讓頁面去連開發機）、`public/hq-assets`（主站後台產物）、`public/vue-sites`（各站獨立前台產物，含其他客戶的客製化頁面）。
+   - **`storage/` 目錄骨架**（僅完整包）：`storage/app`、`storage/app/private`、`storage/app/public`、`storage/framework/{cache,cache/data,sessions,testing,views}`、`storage/logs`（含 `.gitignore`）。Laravel 沒有這些目錄無法運作（Blade 編譯、log、session、cache 全都要落地），而開發庫的 `storage/` 內容本來就不該帶到客戶機房，所以只建空目錄。現場缺目錄時可執行 `php artisan site:storage-init` 補齊（只新增、不覆蓋，可重複執行）。
    - **清空的 `bootstrap/cache`**：開發機的 `packages.php`／`services.php`／`config.php`／`routes-*.php` 是「當時那台機器 vendor 內容」的快照，現場 `composer install` 後不一定相同，帶著跑會載入不存在的 provider，一律清掉（目錄與 `.gitignore` 保留）。
    - **`DEPLOY.md`**：現場部署步驟說明書（環境需求、`composer install`、目錄權限、migrate、Tier 3 的 `vue:build`、快取指令、上線後換密碼），另附一節「常見錯誤排查」記錄實際遇過的症狀與處理（缺 `storage/`、空 `APP_KEY`、`DB_USERNAME` 打錯、`bootstrap/cache` 不可寫導致 `rename() 存取被拒` 而 500、首頁 302 到 `/admin` 是正常行為）。內容維護在 `resources/deploy/DEPLOY.md` 範本，匯出時置換站點資訊，維運要改說明直接改範本即可，不必動程式。
    - **一個實測踩到的坑**：`php artisan optimize:clear` 會連帶刪掉 `bootstrap/cache/packages.php`／`services.php`，這兩個檔案由「第一個進來的 HTTP 請求」即時重建——目錄不可寫就直接 500；Windows 上若同時多個請求一起重建，`rename()` 會被佔用而失敗（症狀是 500 加上 `存取被拒 (code: 5)`，緊接著的連鎖反應是 `Class "view" does not exist`，很容易誤判成 view 設定問題）。因此部署建議順序是 `composer install`（自動產生 manifest）→ 快取指令 → 才開放存取；若確實需要 `optimize:clear`，清完補一道 `php artisan package:discover`。已寫入 `DEPLOY.md` 第 7、7.1 節。
    - **`.env.example`**：一併複製，現場可對照有哪些可調整的設定。
-   - **模塊開通清單 `storage/app/site_modules.php`**：這個部署包已開通的模塊代碼（核心模塊 + 已購買未停用者），由匯出時依主站資料庫產生，現場不需修改，內容見 6.9 第 6 點。
+   - **模塊開通清單 `bootstrap/site_modules.php`**（兩種都有）：這個部署包已開通的模塊代碼（核心模塊 + 已購買未停用者），由匯出時依主站資料庫產生，現場不需修改，內容見 6.9 第 6 點。放在 `bootstrap/` 而不是 `storage/`，是因為更新包不帶 `storage/`，但開通狀態每次更新都可能變；舊版部署包的 `storage/app/site_modules.php` 仍可讀（新位置不存在時才沿用）。
    - **共用層不得依賴 `app/Hq`**：單站部署包沒有主站程式碼，共用層若有 `App\Hq\...` 的執行期相依就會在現場直接 `Class not found`（實際踩過：登入成功後載入選單時 500）。目前以 `App\Support\Hq\HqPresence` 統一判斷並優雅降級（模塊清單改讀上述檔案、JWT 會話清理改清單一連線），新增共用程式碼時請比照，不要直接 `use App\Hq\...`。
    - **刻意不含 `vendor/` 與 `node_modules/`**：依賴由現場 `composer install`／`npm ci` 依 lock 檔還原，才能保證與開發庫一致，也避免跨作業系統的二進位差異。
 
@@ -313,7 +321,7 @@ Laravel 會自動替換語言字串中的 placeholder，常見如下：
 4. **`permission:sync-api` 掃描時的核對**：掃描到的 API 若所屬 `module_code` 不存在於 `modules` 主表，需明確報錯中斷（比照 12.6 的錯誤處理原則，不可靜默略過），避免模塊寫好程式碼卻忘記登記，導致永遠無法被開通。
 5. **模塊關閉不影響資料與 Schema**：`site_modules` 只控制 API／選單是否可被存取（見上方第 3 點），該模塊相關資料表仍隨公版 migration 正常建立與更新（見 13），已產生的業務資料也不會被清除或搬移；模塊關閉純粹是功能鎖定，重新開通後資料原封不動可繼續使用，不需要為此額外設計資料隔離機制。
 6. **單站部署包（6.8）的模塊開通**：`modules`／`site_modules` 只存在主站資料庫，而部署包刻意不含 `app/Hq` 與主站資料庫；若共用層直接查這兩個表，單站環境會在「登入成功後第一次載入選單」時 `Class "App\Hq\SiteModule\Models\Module" not found`（實際踩過）。處理方式：
-   - 匯出時把該站已開通的模塊代碼固化到部署包的 `storage/app/site_modules.php`（核心模塊 + 已購買且未停用的模塊，見 `SitePackageService::writeSiteModuleList`）。
+   - 匯出時把該站已開通的模塊代碼固化到部署包的 `bootstrap/site_modules.php`（核心模塊 + 已購買且未停用的模塊，見 `SitePackageService::writeSiteModuleList`）。
    - `ModuleAccessService` 在偵測不到主站（`App\Support\Hq\HqPresence`）時改讀這份清單，因此 6.9 的「依模塊購買、子站需個別開通」在現場仍然成立，不會因為換成單站就整組解鎖。
    - `EnsureModuleEnabled`、`MenuService` 的判斷都走同一個服務，不需另外處理。
    - 選單管理的「模塊代碼」下拉在單站模式回傳空清單（該欄位本來就是選填），`module_code` 的登記核對一併跳過，避免選單管理在現場完全不能用。

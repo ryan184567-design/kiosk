@@ -11,6 +11,7 @@ namespace App\Hq\Site\Services;
 
 use App\Hq\Site\Models\Site;
 use App\Support\Module\ModuleRegistryService;
+use FilesystemIterator;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -73,10 +74,43 @@ class SitePackageService
         '.env.example',
     ];
 
-    // storage/ 骨架，見 6.8：Laravel 需要這些目錄才能運作（尤其 framework/views
-    // 是 Blade 編譯輸出、logs 是寫 log、framework/sessions 與 cache/data 是
-    // session/cache 落地位置）。匯出包只建立空目錄與 .gitignore，不複製開發機
-    // 的內容（編譯過的 Blade、舊 log、上傳檔案都不該帶到客戶機房）。
+    // 部署包類型，見 DEVELOP.MD 6.8 第 8 點：
+    // - full（首次完整包）：給「現場還沒有任何部署」時用，附自動產生的 .env
+    //   與 storage/ 空目錄骨架，解開即可依 DEPLOY.md 啟動。
+    // - update（更新包）：給「現場已在運行」時用，只含程式碼，刻意不含 .env
+    //   與 storage/——現場若把整包直接覆蓋上去，也不會蓋掉現場的 APP_KEY／
+    //   JWT 密鑰、資料庫設定、log、session 與上傳檔案。
+    // 預設是 update：誤用更新包做首次部署頂多啟動不了（缺 .env），誤用完整包
+    // 做更新卻可能讓現場所有登入與加密資料失效，兩者代價差很多。
+    public const TYPE_FULL = 'full';
+
+    public const TYPE_UPDATE = 'update';
+
+    public const TYPES = [self::TYPE_FULL, self::TYPE_UPDATE];
+
+    // 單站模塊開通清單在部署包內的位置（見 writeSiteModuleList()）。放在
+    // bootstrap/ 而不是 storage/：更新包不帶 storage/，清單卻必須隨每次更新
+    // 一起換新（模塊開通狀態可能變了）。
+    public const MODULE_LIST_PATH = 'bootstrap/site_modules.php';
+
+    // 任何類型的部署包都不帶的路徑（相對專案根目錄），複製時直接跳過，不是
+    // 複製完再刪——大量上傳檔若先完整複製一次，打包會又慢又佔空間。另外
+    // 符號連結一律略過（例如 public/storage 指向 storage/app/public）。
+    // storage/ 與 .env 本來就不在 SHARED_PATHS 內，由 package() 依類型決定
+    // 要不要產生。
+    private const EXCLUDED_PATHS = [
+        'public/uploads',      // 現場上傳檔（config/filesystems.php 的 public disk）
+        'public/storage',      // storage:link 產生的連結
+        'public/hot',          // Vite dev server 標記檔，帶到現場會讓頁面去連開發機
+        'public/hq-assets',    // 主站後台建置產物，單站部署包不含主站
+        'public/vue-sites',    // 各站獨立前台建置產物，含其他客戶的客製化頁面
+        self::MODULE_LIST_PATH, // 由 writeSiteModuleList() 依本站重新產生
+    ];
+
+    // storage/ 骨架（僅首次完整包），見 6.8：Laravel 需要這些目錄才能運作
+    // （尤其 framework/views 是 Blade 編譯輸出、logs 是寫 log、
+    // framework/sessions 與 cache/data 是 session/cache 落地位置）。只建立空目錄
+    // 與 .gitignore，不複製開發機的內容。與 site:storage-init 指令的清單一致。
     private const STORAGE_DIRECTORIES = [
         'storage/app',
         'storage/app/private',
@@ -92,10 +126,11 @@ class SitePackageService
 
     public function __construct(private readonly ModuleRegistryService $moduleRegistry) {}
 
-    // 輸出目錄預設位置，見 6.8：輸出到獨立目錄，不影響原開發庫。
-    public function defaultOutputPath(string $siteCode): string
+    // 輸出目錄預設位置，見 6.8：輸出到獨立目錄，不影響原開發庫。資料夾名稱
+    // 帶類型與時間，一眼看得出是完整包還是更新包，重複輸出也不會撞到既有目錄。
+    public function defaultOutputPath(string $siteCode, string $type): string
     {
-        return storage_path("app/packages/{$siteCode}");
+        return storage_path("app/packages/{$siteCode}_{$type}_".now()->format('Ymd_His'));
     }
 
     // 把後台傳入的「輸出資料夾」解析成實際路徑，只接受儲存在
@@ -106,12 +141,12 @@ class SitePackageService
     /**
      * @throws InvalidArgumentException 資料夾格式不合法（含 .. 或非英數底線斜線）
      */
-    public function resolveOutputPath(Site $site, ?string $folder): string
+    public function resolveOutputPath(Site $site, ?string $folder, string $type): string
     {
         $folder = trim((string) $folder);
 
         if ($folder === '') {
-            return $this->defaultOutputPath($site->code);
+            return $this->defaultOutputPath($site->code, $type);
         }
 
         if (! preg_match('/^[A-Za-z0-9._\-\/]+$/', $folder) || str_contains($folder, '..')) {
@@ -124,12 +159,17 @@ class SitePackageService
     /**
      * 產生單站部署包，回傳輸出位置與檔案統計供後台/CLI 顯示。
      *
-     * @return array{output_path: string, file_count: int, size_bytes: int}
+     * @param  string  $type  self::TYPE_FULL（首次完整包）或 self::TYPE_UPDATE（更新包）
+     * @return array{output_path: string, type: string, file_count: int, size_bytes: int}
      *
-     * @throws InvalidArgumentException 站點尚未就緒，或輸出目錄已存在（避免覆蓋）
+     * @throws InvalidArgumentException 類型不合法、站點尚未就緒，或輸出目錄已存在（避免覆蓋）
      */
-    public function package(Site $site, string $output): array
+    public function package(Site $site, string $output, string $type = self::TYPE_UPDATE): array
     {
+        if (! in_array($type, self::TYPES, true)) {
+            throw new InvalidArgumentException(__('hq.packaging.invalid_type'));
+        }
+
         // 建置中/失敗的子站連自己的資料庫都還沒好，輸出的部署包在現場也跑不
         // 起來，直接擋掉比讓人生成一包不能用的東西好。CLI 過去沒有這層檢查，
         // 這裡補上並在 README 6.8 說明。
@@ -163,18 +203,24 @@ class SitePackageService
         $this->copySiteSpecific($output, $site->code);
         $this->excludeOtherSites($output, $site->code);
 
-        // 讓匯出包「當場可跑」的三件事，見 6.8：沒有這幾步，匯出的東西只是原始碼
-        // 備份，現場一定會撞到 storage 不存在、.env 缺 APP_KEY、開發機快取殘留。
-        $this->writeStorageSkeleton($output);
         $this->cleanBootstrapCache($output);
-        $this->writeEnvFile($output, $site);
         $this->writeSiteModuleList($output, $site);
-        $this->writeDeployGuide($output, $site);
 
-        $files = File::allFiles($output);
+        // 只有首次完整包才產生 .env 與 storage/ 骨架（見 TYPE_FULL 註解）：
+        // 沒有這兩樣，全新現場一定會撞到 storage 不存在、.env 缺 APP_KEY；
+        // 但更新包帶著它們，現場整包覆蓋時就會蓋掉現場設定與資料。
+        if ($type === self::TYPE_FULL) {
+            $this->writeStorageSkeleton($output);
+            $this->writeEnvFile($output, $site);
+        }
+
+        $this->writeDeployGuide($output, $site, $type);
+
+        $files = File::allFiles($output, true);
 
         return [
             'output_path' => $output,
+            'type' => $type,
             'file_count' => count($files),
             'size_bytes' => (int) array_sum(array_map(fn ($file) => $file->getSize(), $files)),
         ];
@@ -192,8 +238,7 @@ class SitePackageService
             $target = "{$output}/{$path}";
 
             if (File::isDirectory($source)) {
-                File::ensureDirectoryExists($target);
-                File::copyDirectory($source, $target);
+                $this->copyFiltered($source, $target, $path);
             } else {
                 File::ensureDirectoryExists(dirname($target));
                 File::copy($source, $target);
@@ -217,7 +262,7 @@ class SitePackageService
                 continue;
             }
 
-            $this->copyDirectoryIfExists(base_path("app/Api/{$manifest['dir']}"), "{$output}/app/Api/{$manifest['dir']}");
+            $this->copyDirectoryIfExists("app/Api/{$manifest['dir']}", $output);
 
             // 這個模組宣告在哪些端口有選單，對應可能存在的
             // app/Web/{Portal}/{目錄} 衛星頁面（見 module.json 的
@@ -225,10 +270,7 @@ class SitePackageService
             // 就是靠這裡把每個端口各自的頁面目錄都篩進來。
             foreach (array_unique(array_column($manifest['menus'], 'portal')) as $portal) {
                 $portalDir = Str::studly($portal);
-                $this->copyDirectoryIfExists(
-                    base_path("app/Web/{$portalDir}/{$manifest['dir']}"),
-                    "{$output}/app/Web/{$portalDir}/{$manifest['dir']}"
-                );
+                $this->copyDirectoryIfExists("app/Web/{$portalDir}/{$manifest['dir']}", $output);
             }
         }
 
@@ -236,15 +278,40 @@ class SitePackageService
         // 不受這套篩選影響，一律複製；日後若新增其他這類「跟模組無關的
         // app/Web 骨架目錄」，記得補進這個清單，否則會被漏掉。
         foreach (['app/Web/Sso', 'app/Web/Front'] as $path) {
-            $this->copyDirectoryIfExists(base_path($path), "{$output}/{$path}");
+            $this->copyDirectoryIfExists($path, $output);
         }
     }
 
-    private function copyDirectoryIfExists(string $source, string $target): void
+    // $path 為相對專案根目錄的路徑，複製到部署包內的同一位置。
+    private function copyDirectoryIfExists(string $path, string $output): void
     {
+        $source = base_path($path);
+
         if (File::isDirectory($source)) {
-            File::ensureDirectoryExists($target);
-            File::copyDirectory($source, $target);
+            $this->copyFiltered($source, "{$output}/{$path}", $path);
+        }
+    }
+
+    // 逐層複製目錄，跳過 EXCLUDED_PATHS 與符號連結。不用 File::copyDirectory()
+    // 是因為它無法排除子路徑，且會跟著符號連結把連結目標整包複製進來。
+    // $relative 是 $source 相對專案根目錄的路徑，用來比對 EXCLUDED_PATHS。
+    private function copyFiltered(string $source, string $target, string $relative): void
+    {
+        File::ensureDirectoryExists($target);
+
+        foreach (new FilesystemIterator($source, FilesystemIterator::SKIP_DOTS) as $item) {
+            $name = $item->getFilename();
+            $childRelative = "{$relative}/{$name}";
+
+            if ($item->isLink() || in_array($childRelative, self::EXCLUDED_PATHS, true)) {
+                continue;
+            }
+
+            if ($item->isDir()) {
+                $this->copyFiltered($item->getPathname(), "{$target}/{$name}", $childRelative);
+            } else {
+                File::copy($item->getPathname(), "{$target}/{$name}");
+            }
         }
     }
 
@@ -253,19 +320,14 @@ class SitePackageService
         $siteStudly = Str::studly($siteCode);
 
         $pairs = [
-            "app/Sites/{$siteStudly}" => "app/Sites/{$siteStudly}",
-            "resources/views/sites/{$siteCode}" => "resources/views/sites/{$siteCode}",
-            "resources/vue_src/src/site-overrides/{$siteCode}" => "resources/vue_src/src/site-overrides/{$siteCode}",
-            "database/sites/{$siteCode}" => "database/sites/{$siteCode}",
+            "app/Sites/{$siteStudly}",
+            "resources/views/sites/{$siteCode}",
+            "resources/vue_src/src/site-overrides/{$siteCode}",
+            "database/sites/{$siteCode}",
         ];
 
-        foreach ($pairs as $source => $target) {
-            $sourcePath = base_path($source);
-
-            if (File::isDirectory($sourcePath)) {
-                File::ensureDirectoryExists("{$output}/{$target}");
-                File::copyDirectory($sourcePath, "{$output}/{$target}");
-            }
+        foreach ($pairs as $path) {
+            $this->copyDirectoryIfExists($path, $output);
         }
     }
 
@@ -288,7 +350,7 @@ class SitePackageService
         }
     }
 
-    // 建立 storage/ 骨架。目錄權限與 .gitignore 都比照開發庫（能複製就複製，
+    // 建立 storage/ 骨架（僅首次完整包）。.gitignore 比照開發庫（能複製就複製，
     // 沒得複製時用 Laravel 官方骨架的內容），讓現場不用自己猜要建哪些目錄。
     private function writeStorageSkeleton(string $output): void
     {
@@ -327,7 +389,7 @@ class SitePackageService
         }
     }
 
-    // 產生可直接使用的 .env，見 6.8 第 3 點。做法是以 .env.example 為底改寫，
+    // 產生可直接使用的 .env（僅首次完整包），見 6.8 第 3 點。以 .env.example 為底改寫，
     // 而不是自己拼一份五行設定——原本那種做法導致現場只知道資料庫要填什麼，
     // 其餘（APP_KEY、JWT secret、SESSION_DRIVER…）全缺，抄漏一個就 500。
     private function writeEnvFile(string $output, Site $site): void
@@ -340,6 +402,7 @@ class SitePackageService
         $overrides = [
             'APP_ENV' => 'production',
             'APP_DEBUG' => 'false',
+            'API_DOCS_ENABLED' => 'false',
             'APP_URL' => $site->primary_domain ? "http://{$site->primary_domain}" : 'http://localhost',
             // 每個部署包各自產生，不沿用開發機的密鑰（避免客戶機房拿到開發用密鑰，
             // 也讓各客戶之間的 token/加密資料無法互通）。
@@ -352,10 +415,11 @@ class SitePackageService
             'SITE_TEMPLATE_NAMESPACE' => $site->template_namespace,
         ];
 
-        $header = <<<TXT
+        $header = <<<'TXT'
         # ------------------------------------------------------------------
         # 本檔由主站 site:package 匯出時自動產生（見 README 6.8 第 3 點）。
         # DB_HOST/DB_PORT/DB_USERNAME/DB_PASSWORD、APP_URL 請依現場環境調整；
+        # API_DOCS_ENABLED=false 預設關閉 Swagger 文件，如需開放請明確改為 true。
         # APP_KEY 與 JWT_*_SECRET 已自動產生，部署後請勿隨意更換。
         # 現場部署步驟見同目錄的 DEPLOY.md。
         # ------------------------------------------------------------------
@@ -388,23 +452,24 @@ class SitePackageService
     // 判斷哪些模塊已購買——實際上就是「共用層查不到 modules 而直接 500」。
     // 固化之後，ModuleAccessService 在單站模式改讀這個檔案，6.9 的「依模塊
     // 購買、子站需個別開通」在現場仍然成立，不會因為換成單站就整組解鎖。
+    // 完整包與更新包都會產生（位置見 MODULE_LIST_PATH）：更新時開通狀態可能已變。
     private function writeSiteModuleList(string $output, Site $site): void
     {
         $enabled = $this->moduleRegistry->enabledCodesForSite($site);
         sort($enabled);
 
         $content = "<?php\n\n"
-            ."// 由主站 site:package 匯出時產生，見 README 6.8、6.9：\n"
+            ."// 由主站 site:package 匯出時產生，見 DEVELOP.MD 6.8、6.9：\n"
             ."// 這份部署包已開通的模塊代碼清單（含核心模塊），內容固定，現場不需修改。\n"
             .'return '.var_export($enabled, true).";\n";
 
-        File::put("{$output}/storage/app/site_modules.php", $content);
+        File::put("{$output}/".self::MODULE_LIST_PATH, $content);
     }
 
     // 現場部署說明（見 6.8）：從 resources/deploy/DEPLOY.md 範本置換站點資訊後
     // 放到部署包根目錄。步驟內容寫在範本檔案而不是程式碼裡，方便維運團隊直接
     // 改文件、不用動程式。
-    private function writeDeployGuide(string $output, Site $site): void
+    private function writeDeployGuide(string $output, Site $site, string $type): void
     {
         $template = resource_path('deploy/DEPLOY.md');
 
@@ -412,11 +477,13 @@ class SitePackageService
             return;
         }
 
+        $typeLabel = $type === self::TYPE_FULL ? '首次完整包（full）' : '更新包（update）';
+
         File::put(
             "{$output}/DEPLOY.md",
             str_replace(
-                ['{{site_code}}', '{{site_name}}', '{{site_id}}', '{{db_name}}', '{{site_type}}', '{{vue_build_mode}}'],
-                [$site->code, $site->name, (string) $site->site_id, (string) $site->db_name, (string) $site->site_type, (string) $site->vue_build_mode],
+                ['{{site_code}}', '{{site_name}}', '{{site_id}}', '{{db_name}}', '{{site_type}}', '{{vue_build_mode}}', '{{package_type}}'],
+                [$site->code, $site->name, (string) $site->site_id, (string) $site->db_name, (string) $site->site_type, (string) $site->vue_build_mode, $typeLabel],
                 File::get($template),
             )
         );

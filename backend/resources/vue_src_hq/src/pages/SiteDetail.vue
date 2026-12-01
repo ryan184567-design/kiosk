@@ -75,17 +75,29 @@
         <h2>單站部署輸出</h2>
         <p class="detail__hint">
           把此子站輸出成可獨立部署到客戶機房的「單站部署包」（見 README 6.8），
-          等同 CLI <code>php artisan site:package {{ site.code }}</code>，兩者共用同一份打包邏輯：
+          等同 CLI <code>php artisan site:package {{ site.code }} --type={{ packageType }}</code>，兩者共用同一份打包邏輯：
           只複製共用程式碼與本站自己的客製化目錄，其他子站的客製化內容不會進入部署包，
           主站專屬的 <code>app/Hq</code> 也不會被打包。
         </p>
+        <p class="detail__hint">
+          <strong>更新包</strong>：只含程式碼，不含 <code>.env</code>、<code>storage/</code> 與上傳檔案，
+          給已在運行的現場覆蓋更新用。<strong>首次完整包</strong>：另附自動產生的 <code>.env</code>
+          （含新的 APP_KEY／JWT 密鑰）與 <code>storage/</code> 骨架，只能用於全新現場，覆蓋到已運行的現場會讓登入與加密資料失效。
+        </p>
         <form class="detail__package" @submit.prevent="handlePackage">
+          <label class="detail__package-type">
+            部署包類型
+            <select v-model="packageType" :disabled="packaging || site.provision_status !== 'ready'">
+              <option value="update">更新包（已運行的現場）</option>
+              <option value="full">首次完整包（全新現場）</option>
+            </select>
+          </label>
           <label>
-            輸出資料夾（留空＝使用站點代碼）
+            輸出資料夾（留空＝站點代碼_類型_時間）
             <input
               v-model="packageFolder"
               type="text"
-              :placeholder="`storage/app/packages/${site.code}`"
+              :placeholder="`storage/app/packages/${site.code}_${packageType}_日期_時間`"
               :disabled="packaging || site.provision_status !== 'ready'"
             />
           </label>
@@ -98,6 +110,7 @@
         </p>
         <p v-if="packageError" class="detail__error">{{ packageError }}</p>
         <div v-if="packageResult" class="detail__result">
+          <p>類型：{{ packageResult.type === 'full' ? '首次完整包' : '更新包' }}</p>
           <p>輸出目錄：<code>{{ packageResult.output_path }}</code></p>
           <p>
             內容：{{ packageResult.file_count }} 個檔案／{{ formatSize(packageResult.size_bytes) }}
@@ -166,6 +179,9 @@ const domainInput = ref('');
 const savingDomain = ref(false);
 const domainError = ref('');
 const packageFolder = ref('');
+// 預設更新包：誤用更新包做首次部署只是缺 .env 起不來，誤用完整包覆蓋現場
+// 卻會換掉 APP_KEY／JWT 密鑰，見 README 6.4。
+const packageType = ref('update');
 const packaging = ref(false);
 const packageError = ref('');
 const packageResult = ref(null);
@@ -250,9 +266,16 @@ async function loadModules() {
   }
 }
 
-// 單站部署輸出，見 README 6.8。輸出資料夾留空＝由後端套用預設值
-// （storage/app/packages/{code}），填值時後端只接受該目錄底下的相對路徑。
+// 單站部署輸出，見 README 6.4、DEVELOP.MD 6.8。輸出資料夾留空＝由後端套用預設值
+// （storage/app/packages/{code}_{type}_{時間}），填值時後端只接受該目錄底下的相對路徑。
 async function handlePackage() {
+  if (
+    packageType.value === 'full' &&
+    !window.confirm('首次完整包含新的 .env（APP_KEY／JWT 密鑰），只能用於全新現場，確定要輸出？')
+  ) {
+    return;
+  }
+
   packageError.value = '';
   packageResult.value = null;
   packageNotes.value = [];
@@ -262,7 +285,7 @@ async function handlePackage() {
     const res = await guardedFetch(`/api/hq/sites/${props.id}/package`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ output: packageFolder.value }),
+      body: JSON.stringify({ type: packageType.value, output: packageFolder.value }),
     });
     if (!res) return;
 
@@ -496,7 +519,12 @@ td {
   flex: 1;
 }
 
-.detail__package input {
+.detail__package .detail__package-type {
+  flex: 0 0 220px;
+}
+
+.detail__package input,
+.detail__package select {
   padding: 8px 10px;
   border: 1px solid #d1d5db;
   border-radius: 4px;
@@ -512,7 +540,8 @@ td {
 }
 
 .detail__package button:disabled,
-.detail__package input:disabled {
+.detail__package input:disabled,
+.detail__package select:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }

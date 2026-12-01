@@ -38,9 +38,11 @@ return [
     'packaging' => [
         'site_not_ready' => '此子站尚未建置完成（provision_status 需為 ready），無法輸出部署包。',
         'unmet_dependencies' => '以下已開通模塊的依賴模塊尚未開通（或已全域下架），無法輸出部署包：:details（請先在此子站開通相依模塊）',
-        'output_exists' =>'輸出目錄已存在，避免覆蓋既有部署包：:path',
+        'output_exists' => '輸出目錄已存在，避免覆蓋既有部署包：:path',
         'invalid_output' => '輸出資料夾只能是英數、底線、減號、點與斜線組成的相對路徑。',
-        'env_hint' => '部署包已附可直接使用的 .env（APP_KEY／JWT secret 自動產生），現場只需依實際狀況調整 DB_HOST／DB_PORT／DB_USERNAME／DB_PASSWORD／APP_URL，並先執行 composer install（部署包不含 vendor，見 6.8 第 3 點）。',
+        'invalid_type' => '部署包類型只能是 update（更新包）或 full（首次完整包）。',
+        'full_hint' => '首次完整包：已附可直接使用的 .env（APP_KEY／JWT secret 自動產生）與 storage/ 骨架，只能用於全新現場，不可覆蓋到已運行的現場。現場只需調整 DB_HOST／DB_PORT／DB_USERNAME／DB_PASSWORD／APP_URL，並先執行 composer install（部署包不含 vendor）。',
+        'update_hint' => '更新包：不含 .env、storage/ 與上傳檔案，可直接覆蓋到已運行的現場，現場設定與資料不受影響；覆蓋前仍請先備份。全新現場請改輸出首次完整包。',
         'deploy_guide_hint' => '部署包根目錄另有 DEPLOY.md，列出完整現場部署步驟（composer install、目錄權限、migrate、Tier 3 的 vue:build、快取指令），見 6.8 第 8 點。',
         'no_merge_hint' => '打包只做篩選、不做程式碼合併：共用程式碼不可有寫死判斷其他 site_code 的例外邏輯（見 6.8 第 7 點）。',
         'standard_site_hint' => '此站是公版子站，部署包不含任何客製化目錄；若客戶日後要追加客製化，直接在 app/Sites/{StudlyCode} 加檔案即可。',

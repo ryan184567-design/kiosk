@@ -15,7 +15,6 @@ use App\Support\Hq\HqPresence;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 
-
 // 見 README 6.9 第 3 點「雙重保險（API 與選單都要擋）」：兩處判斷邏輯
 // 必須一致，抽成共用服務讓 EnsureModuleEnabled（API）、MenuService（選單）
 // 呼叫同一套，避免各自實作導致邏輯分岔。
@@ -63,7 +62,7 @@ class ModuleAccessService
             return $this->singleSiteModuleCodes;
         }
 
-        $path = storage_path('app/site_modules.php');
+        $path = self::singleSiteModuleListPath();
 
         if (! File::exists($path)) {
             Log::warning('單站模式找不到模塊開通清單，所有模塊將被視為未開通。', ['path' => $path]);
@@ -72,5 +71,18 @@ class ModuleAccessService
         }
 
         return $this->singleSiteModuleCodes = (array) require $path;
+    }
+
+    // 單站模塊開通清單的位置。目前匯出到 bootstrap/site_modules.php（見
+    // SitePackageService::MODULE_LIST_PATH，更新包不帶 storage/ 所以不放那裡）；
+    // 舊版部署包放在 storage/app/site_modules.php，新位置不存在時沿用舊檔，
+    // 讓舊現場套用第一個更新包之前也能正常運作。兩者都不存在時回傳新位置，
+    // 供錯誤訊息顯示。
+    public static function singleSiteModuleListPath(): string
+    {
+        $path = base_path('bootstrap/site_modules.php');
+        $legacy = storage_path('app/site_modules.php');
+
+        return ! is_file($path) && is_file($legacy) ? $legacy : $path;
     }
 }

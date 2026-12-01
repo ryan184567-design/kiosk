@@ -24,7 +24,8 @@ class SitePackageCommand extends Command
 {
     protected $signature = 'site:package
         {site_code : 要打包的子站代碼}
-        {--output= : 輸出目錄，預設 storage/app/packages/[site_code]}';
+        {--type=update : 部署包類型：update＝更新包（不含 .env、storage/），full＝首次完整包}
+        {--output= : 輸出目錄，預設 storage/app/packages/[site_code]_[type]_[時間]}';
 
     protected $description = '打包單一客製化子站為現場部署包（見 README 6.8）';
 
@@ -41,19 +42,32 @@ class SitePackageCommand extends Command
 
         // CLI 允許 --output 指定任何路徑（現場工程師輸出到 D:\deploy\xxx），
         // 不經過後台那套「只能寫在 storage/app/packages 底下」的限制。
-        $output = $this->option('output') ?: $packager->defaultOutputPath($siteCode);
+        $type = (string) $this->option('type');
+
+        if (! in_array($type, SitePackageService::TYPES, true)) {
+            $this->error('--type 只能是 update（更新包）或 full（首次完整包）。');
+
+            return self::FAILURE;
+        }
+
+        $output = $this->option('output') ?: $packager->defaultOutputPath($siteCode, $type);
 
         try {
-            $result = $packager->package($site, $output);
+            $result = $packager->package($site, $output, $type);
         } catch (InvalidArgumentException $e) {
             $this->error($e->getMessage());
 
             return self::FAILURE;
         }
 
-        $this->info("打包完成：{$result['output_path']}（{$result['file_count']} 個檔案）");
+        $this->info("打包完成（{$type}）：{$result['output_path']}（{$result['file_count']} 個檔案）");
         $this->warn('打包不做程式碼合併，見 6.8 第 7 點：共用程式碼不可有寫死判斷其他 site_code 的例外邏輯。');
-        $this->warn('已產生可直接使用的 .env（APP_KEY/JWT secret 自動產生）與 DEPLOY.md 現場部署步驟，見 6.8 第 3、8 點。');
+
+        if ($type === SitePackageService::TYPE_FULL) {
+            $this->warn('首次完整包：已產生 .env（APP_KEY/JWT secret 自動產生）與 storage/ 骨架，只能用於全新現場，不可覆蓋到已運行的現場。');
+        } else {
+            $this->warn('更新包：不含 .env、storage/ 與上傳檔案，可覆蓋到已運行的現場；全新現場請改用 --type=full。');
+        }
 
         return self::SUCCESS;
     }

@@ -33,3 +33,4 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 public/uploads/*
+/bootstrap/site_modules.php
