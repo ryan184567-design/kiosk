@@ -12,7 +12,7 @@ use App\Api\Access\Models\AccessCard;
 
 use RuntimeException;
 
-class AccessSampleService
+class AccessSampleService extends AccessService
 {
         // 查詢頁用的連線逾時秒數，避免測試環境連不上時卡住畫面太久
     const BUILDING_PLUS_QUERY_TIMEOUT = 5;
@@ -334,5 +334,35 @@ class AccessSampleService
     {
         return '{"Code":200,"Msg":"成功","Data":[{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee"}],"ResultList":[{"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"-1","OrganizeName":null,"ScheduleId":"9145c9b4-702f-408b-85f2-2daf9f6b17ee","Name":"全時段"},{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab"}],"ResultList":[{"ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"84aefd26-06c8-4949-851e-6f14d22d0c38","OrganizeName":"住戶","ScheduleId":"d4ea905f-6eca-46ad-aabe-0ddaae48a3ab","Name":"全時段"},{"DateList":[],"WeekList":[{"DayType":0,"DayList":[{"StartTime":"00:00","EndTime":"23:59","WeekDay":0,"Text":"Sunday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":1,"Text":"Monday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":2,"Text":"Tuesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":3,"Text":"Wednesday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":4,"Text":"Thursday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":5,"Text":"Friday"},{"StartTime":"00:00","EndTime":"23:59","WeekDay":6,"Text":"Saturday"}],"ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168"}],"ResultList":[{"ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168","Sun_StartTime":"00:00","Sun_EndTime":"23:59","Mon_StartTime":"00:00","Mon_EndTime":"23:59","Tue_StartTime":"00:00","Tue_EndTime":"23:59","Wed_StartTime":"00:00","Wed_EndTime":"23:59","Thu_StartTime":"00:00","Thu_EndTime":"23:59","Fri_StartTime":"00:00","Fri_EndTime":"23:59","Sat_StartTime":"00:00","Sat_EndTime":"23:59"}],"OrganizeId":"3ffa6dd4-0a41-44fa-a6e9-6d1deb362673","OrganizeName":"訪客","ScheduleId":"123a5d5b-d573-46f0-8e4f-6aca8a819168","Name":"All"}]}';
 
+    }
+
+    // 電梯樓層對照(來源：電梯廠商 EANF 設定的樓層名稱)
+    // device_ids：這部電梯在柏聯 GetDevice() 的 DeviceId(可填多台讀頭)，表單/列表依 DeviceId 對到這部電梯
+    // floors：柏聯 FloorList 的樓層代碼 => 樓層名稱，表單依此產生可到樓層勾選框
+    public function ElevatorSetting(){
+        return
+            [
+                [
+                    'id' => '01',
+                    'name' => '無障礙電梯(左)',
+                    'device_ids' => ['4917b746-9835-47f1-8909-b17462d118cb'], // 無障礙電梯(左)
+                    'floors' => [
+                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F',
+                        5 => '1F', 6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
+                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F', 16 => '12F',
+                        17 => 'RF',
+                    ],
+                ],
+                [
+                    'id' => '02',
+                    'name' => '緊急電梯(右)',
+                    'device_ids' => ['4027176b-ecb9-4fda-aa02-d7ca8437c269'], // 緊急電梯(右)
+                    'floors' => [
+                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F',
+                        5 => '1F', 6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
+                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F', 16 => '12F',
+                    ],
+                ],
+            ];
     }
 }
