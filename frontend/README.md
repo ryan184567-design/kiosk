@@ -186,7 +186,8 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 
 ## 環境需求
 
-- Node.js **20.19 以上**（建議 LTS）
+- Node.js **22 以上 LTS**（證件掃描器需要；只做開發 / 建置的電腦 20.19 以上即可）
+- 現場訪客機：Node.js 須為**系統層級安裝**（Windows `C:\Program Files\nodejs`），開機服務才找得到，見「現場部署 → 步驟 2」
 - npm（僅開發 / 建置的電腦需要；現場訪客機只需 Node.js，見「現場部署」）
 
 ## 專案結構
@@ -379,11 +380,8 @@ Add-LocalGroupMember -SID 'S-1-5-32-545' -Member kiosk
    powercfg /change monitor-timeout-ac 0
    powercfg /change standby-timeout-ac 0
    ```
-2. 開啟 `http://localhost:3000/staff` → 系統設定，填寫後端 API（`FACTORY_*`；所有訪客機共用同一組 App ID／Secret，**`FACTORY_KIOSK_ID` 每台填自己的編號**，例 KIOSK-01～KIOSK-04，呼叫後端時一律帶上 `kiosk_id`：GET 在 query string、POST 在請求內容）、印表機、證件掃描器等設定
-   （也可直接編輯 `.env`，參考 `.env.example` 的說明）
-3. 開啟 `http://localhost:<PORT>/health` 確認回傳 `{"status":"ok"}`；需要時執行 `netplwiz` 設定自動登入
-4. **Windows Update**：設定「使用時段」涵蓋營業時間，避免營業中自動重新開機。
-5. **雙螢幕**：「設定 → 系統 → 顯示器」選擇 **延伸這些顯示器**，並依實際擺放位置排列螢幕（螢幕編號依此排列由左到右算）。
+2. **Windows Update**：設定「使用時段」涵蓋營業時間，避免營業中自動重新開機。
+3. **雙螢幕**：「設定 → 系統 → 顯示器」選擇 **延伸這些顯示器**，並依實際擺放位置排列螢幕（螢幕編號依此排列由左到右算）。
 
 **1-3 kiosk 帳號的個人設定**（登出，改以 `kiosk` 登入一次）
 
@@ -397,8 +395,18 @@ Add-LocalGroupMember -SID 'S-1-5-32-545' -Member kiosk
 
 #### 步驟 2：安裝 Node.js 與硬體驅動程式
 
-1. 安裝 [Node.js LTS](https://nodejs.org/)，使用預設路徑 `C:\Program Files\nodejs`（**系統層級安裝**，開機服務以 SYSTEM 帳號執行才找得到；不要用 nvm 安裝在使用者目錄）。
-   開新的 PowerShell 確認：`node -v`
+1. 下載 [Node.js LTS](https://nodejs.org/) 的 Windows 安裝檔（`.msi`），使用預設路徑 `C:\Program Files\nodejs` 安裝。
+   開新的系統管理員 PowerShell 確認（大小約數十 MB 才是 Node 本體）：
+
+   ```powershell
+   & "C:\Program Files\nodejs\node.exe" -v                          # 22 以上
+   (Get-Item "C:\Program Files\nodejs\node.exe").Length / 1MB
+   ```
+
+   > **開機服務以 SYSTEM 帳號執行，只會使用 `C:\Program Files\nodejs\node.exe`。**
+   > 用 nvm 安裝在使用者目錄（`C:\Users\...`）的 Node，SYSTEM 帳號找不到，開機後 3000 埠不會啟動（`logs\service.log` 出現 `'"node"' 不是內部或外部命令`）。
+   > 電腦已裝 nvm 時可以並存，但仍須另外用 `.msi` 安裝系統層級的 Node；
+   > **不要**把 nvm 的 `...\nvm\.nodejs\node.exe` 複製過去，新版 nvm 的這個檔案只是轉接程式，SYSTEM 帳號執行會出現 `No active Node.js version is configured`。
 2. 安裝 POS 印表機驅動程式並接上印表機，在「設定 → 藍牙與裝置 → 印表機與掃描器」確認印表機名稱（例 `POS-80C`）。
 3. 安裝證件掃描器驅動程式與 `PlustekSDK_LDSetup_xxxxx_x64.exe`，接上掃描器（服務會在 17778 埠監聽）。
 4. QR Code / 感應卡讀取器為 USB 鍵盤模式，接上即可，不需安裝。
@@ -428,13 +436,22 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1 -Kiosk
 
 腳本會：
 
+- 檢查 Node：使用 `C:\Program Files\nodejs\node.exe`；只找到使用者目錄的 Node（nvm）時會停止並提示先完成步驟 2
 - 沒有 `.env` 時由 `.env.example` 複製一份
 - 建立工作排程 `visitor-front`：**開機即以 SYSTEM 身分啟動本機服務**（不需登入），程序結束 5 秒後自動重啟，記錄寫入 `logs\service.log`
 - 開放防火牆的 `PORT`（預設 3000）
 - 建立工作排程 `visitor-front-kiosk`：**指定帳號登入後**自動開啟全螢幕瀏覽器，記錄寫入 `logs\kiosk.log`
 - 立即啟動服務
 
-確認服務已啟動：瀏覽器開啟 `http://localhost:3000/health`，應回傳 `{"status":"ok",...}`。
+確認服務已啟動：
+
+```powershell
+Start-Sleep 5
+Get-Content logs\service.log -Tail 10 -Encoding UTF8   # 應有 using node: C:\Program Files\nodejs\node.exe、server started
+Invoke-WebRequest http://localhost:3000/health -UseBasicParsing | Select-Object -Expand Content   # {"status":"ok",...}
+```
+
+> 此時記錄中出現印表機（COM 埠）、掃描器（17778）、後端 API 未設定等訊息是正常的，完成步驟 5 後即消失；無法連線時見〈服務無法啟動排查〉。
 
 #### 步驟 5：系統設定
 
@@ -442,8 +459,8 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1 -Kiosk
 
 | 群組 | 設定 |
 | --- | --- |
-| 後端 API | `FACTORY_API_BASE` 後端網址、`FACTORY_APP_ID`、`FACTORY_APP_SECRET`（步驟 0 取得） |
-| 印表機 | 類型選 **usb**，印表機名稱從下拉選單選擇步驟 2 的印表機（沒出現時按重新偵測）（SYSTEM 帳號沒有預設印表機，**一定要指定名稱**），按 **測試列印** 確認可印出 QR Code；中文亂碼時調整編碼 / 中文模式 |
+| 後端 API | `FACTORY_API_BASE` 後端網址、`FACTORY_APP_ID`、`FACTORY_APP_SECRET`（步驟 0 取得）；**`FACTORY_KIOSK_ID` 每台填自己的編號**（例 KIOSK-01～KIOSK-04），呼叫後端時一律帶上 `kiosk_id`（GET 在 query string、POST 在請求內容） |
+| 印表機 | 類型選 **usb**，印表機名稱從下拉選單選擇步驟 2 的印表機（沒出現時按重新偵測）（SYSTEM 帳號沒有預設印表機，**一定要指定名稱**）；USB 轉序列埠機型也可選 **device** 並指定 COM 埠（例 `COM9`，需與裝置管理員顯示的埠號一致）。按 **測試列印** 確認可印出 QR Code；中文亂碼時調整編碼 / 中文模式 |
 | 證件掃描器 | 類型改為 **plustek**（存檔後需重新啟動服務），櫃台螢幕上方的掃描器狀態應顯示已連線 |
 | 訪客機 | 速通碼長度、無操作回首頁秒數 |
 | Kiosk 瀏覽器 | 模式 `dual`（雙螢幕）／`single`；訪客畫面、櫃台畫面所在螢幕編號（由左到右 1、2…） |
@@ -453,12 +470,41 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1 -Kiosk
 
 #### 步驟 6：自動登入
 
-讓開機後直接登入 kiosk 帳號（否則會停在登入畫面，Kiosk 畫面不會開啟）：
+讓開機後直接登入 kiosk 帳號、不需輸入密碼（否則會停在登入畫面，Kiosk 畫面不會開啟）。以**管理員帳號**設定：
 
-1. `Win + R` 執行 `netplwiz`
-2. 選擇 `kiosk` 帳號，取消勾選「使用者必須輸入使用者名稱和密碼，才能使用這台電腦」→ 套用，輸入 kiosk 帳號的密碼兩次
-   （Windows 11 若沒有這個選項：先到「設定 → 帳戶 → 登入選項」關閉「為了提高安全性，僅允許 Windows Hello 登入」）
-3. 之後需要維護時：在 kiosk 畫面按 `Alt + F4` 關閉瀏覽器 → `Ctrl + Alt + Del` →「切換使用者」改登入管理員帳號
+**方式 A：netplwiz（建議，密碼加密保存）**
+
+1. **Windows 11** 先關閉「僅允許 Windows Hello 登入」，否則 netplwiz 不會出現步驟 3 的勾選框（Windows 10 略過）。
+   「設定 → 帳戶 → 登入選項」關閉「為了提高安全性，僅允許 Windows Hello 登入」，或以系統管理員 PowerShell 執行：
+
+   ```powershell
+   Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\PasswordLess\Device' -Name DevicePasswordLessBuildVersion -Value 0 -Type DWord
+   ```
+
+2. `Win + R` 執行 `netplwiz`
+3. 選擇 `kiosk` 帳號，取消勾選「使用者必須輸入使用者名稱和密碼，才能使用這台電腦」→ 套用
+4. 使用者名稱填 `kiosk`，輸入 kiosk 帳號的密碼兩次 → 確定
+
+**方式 B：指令設定**（無法使用 netplwiz 畫面時；系統管理員 PowerShell）
+
+```powershell
+$wl = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+Set-ItemProperty $wl AutoAdminLogon '1'
+Set-ItemProperty $wl DefaultUserName 'kiosk'
+Set-ItemProperty $wl DefaultDomainName $env:COMPUTERNAME
+Set-ItemProperty $wl DefaultPassword 'kiosk帳號的密碼'
+Remove-ItemProperty $wl AutoLogonCount -ErrorAction SilentlyContinue
+```
+
+> 方式 B 的密碼以**明碼**存在登錄檔（管理員可讀取），能用方式 A 時優先使用方式 A。
+> 取消自動登入：`uninstall-task.ps1 -RemoveAutoLogon`（兩種方式都適用）。
+
+注意事項：
+
+- kiosk 帳號**必須有密碼**；自動登入是開機時代為輸入，不是取消密碼。
+- 修改 kiosk 帳號密碼後，需重新設定一次自動登入，否則開機會停在登入畫面。
+- 自動登入後沒有開啟訪客畫面：查看 `logs\kiosk.log`，並確認 `Get-ScheduledTask visitor-front-kiosk | Select-Object -ExpandProperty Principal` 的 `UserId` 是 `電腦名稱\kiosk`（不是時重新執行步驟 4 並加上 `-KioskUser`）。
+- 之後需要維護時：在 kiosk 畫面按 `Alt + F4` 關閉瀏覽器 → `Ctrl + Alt + Del` →「切換使用者」改登入管理員帳號。
 
 #### 步驟 7：重新開機驗收
 
@@ -476,10 +522,39 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1 -Kiosk
 離開 kiosk 全螢幕：`Alt + F4`；手動重新開啟：`Start-ScheduledTask -TaskName visitor-front-kiosk`。
 有問題時查看 `logs\service.log`（服務）、`logs\kiosk.log`（瀏覽器啟動）、`logs\visitor-YYYY-MM-DD.log`（操作流程與 API 錯誤）。
 
+### 服務無法啟動排查（3000 埠連不上）
+
+以系統管理員 PowerShell 依序執行（記錄檔為 UTF-8，Windows PowerShell 5.1 需加 `-Encoding UTF8`，否則中文顯示亂碼）：
+
+```powershell
+cd C:\visitor-front
+Get-ScheduledTask visitor-front | Select-Object TaskName, State      # 應為 Running
+Get-Content logs\service.log -Tail 30 -Encoding UTF8
+Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue |
+  Select-Object LocalAddress, @{n='Process';e={(Get-Process -Id $_.OwningProcess).ProcessName}}
+```
+
+手動執行可直接看到錯誤（先停止排程，確認後 `Ctrl + C` 結束，再 `Start-ScheduledTask -TaskName visitor-front`）：
+
+```powershell
+Stop-ScheduledTask -TaskName visitor-front
+& "C:\Program Files\nodejs\node.exe" dist\server.mjs
+```
+
+| `service.log` 訊息 | 原因 | 處理 |
+| --- | --- | --- |
+| `'"node"' 不是內部或外部命令`（code 9009）／`ERROR: node.exe not found` | 沒有系統層級的 Node（只有 nvm 裝在使用者目錄） | 完成步驟 2 安裝 Node，再重新執行步驟 4 |
+| `No active Node.js version is configured` | `C:\Program Files\nodejs\node.exe` 是從 nvm 複製來的轉接程式 | 刪除該檔後用 `.msi` 安裝 Node，再 `Stop-ScheduledTask` / `Start-ScheduledTask` 重啟服務 |
+| `EADDRINUSE` | 埠號被其他程式佔用 | 用上方 `Get-NetTCPConnection` 查是哪個程式，或修改 `.env` 的 `PORT` 後重新執行步驟 4 |
+| `EADDRNOTAVAIL` | `.env` 的 `HOST` 不是本機的 IP | 改回 `HOST=0.0.0.0` |
+| 本機正常，其他電腦連不到 | 防火牆 | `Get-NetFirewallRule -DisplayName 'visitor-front*'` 確認規則存在且啟用 |
+
+> 手動執行 `node dist\server.mjs` 正常、開機服務卻不行，幾乎都是 Node 路徑問題（前兩列）。
+
 ### 日常更新
 
 1. 開發機執行 `npm run build`，確認 `dist\version.json` 的版號是要上線的版本
-2. 將整個 `dist\` 複製到現場目錄，**整個取代**舊的 `dist\`（先刪除舊目錄再貼上，避免殘留舊檔）
+2. 將整個 `dist\` 複製到現場目錄，**整個取代**舊的 `dist\`（先刪除舊目錄再貼上，避免殘留舊檔）；`scripts\windows\` 有改版時一併取代，並重新執行步驟 4 的安裝指令
 3. 重新啟動服務（擇一，見下方「重新啟動服務」）
 4. 畫面會自動載入新版：櫃台畫面重新連線後立即重新載入；訪客畫面在首頁時立即載入，報到進行中則等回到首頁才載入
 5. 新版本若新增設定，參考新的 `.env.example` 補到 `.env`，或於 `/staff` 系統設定填寫
@@ -566,7 +641,7 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\install-task.ps1
 腳本會：
 
 - 建立工作排程 `visitor-front`：開機時以 SYSTEM 身分執行（**不需登入**）
-- 透過 `scripts\windows\start.bat` 啟動，程序意外結束會 5 秒後自動重啟
+- 透過 `scripts\windows\start.bat` 啟動，程序意外結束會 5 秒後自動重啟；使用的 node 路徑記錄在 `logs\service.log`（`using node: ...`）
 - 新增防火牆規則開放 `.env` 中的 PORT
 - 立即啟動服務；日誌寫入 `logs\service.log`
 
@@ -579,8 +654,8 @@ Stop-ScheduledTask -TaskName visitor-front; Start-ScheduledTask -TaskName visito
 powershell -ExecutionPolicy Bypass -File scripts\windows\uninstall-task.ps1   # 停止並移除（完整移除選項見「現場部署 → 解除安裝」）
 ```
 
-> 注意：Node 需安裝在系統層級（例如 `C:\Program Files\nodejs`），SYSTEM 帳號才能存取。
-> 若使用 nvm-windows 等安裝在使用者目錄，請確認 SYSTEM 對該路徑有讀取權限。
+> 注意：Node 需以 `.msi` 安裝在系統層級（`C:\Program Files\nodejs`），SYSTEM 帳號才能使用。
+> nvm 等安裝在使用者目錄的 Node 不支援，安裝腳本會拒絕並提示（說明見「現場部署 → 步驟 2」與〈服務無法啟動排查〉）。
 
 ---
 
@@ -621,8 +696,7 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\uninstall-kiosk.ps1
 ```
 
 - 建立工作排程 `visitor-front-kiosk`：指定帳號登入後執行 `scripts\windows\start-kiosk.ps1`，日誌寫入 `logs\kiosk.log`
-- 自動登入設定：執行 `netplwiz`，取消勾選「使用者必須輸入使用者名稱和密碼，才能使用這台電腦」
-  （Windows 11 若無此選項，需先在「設定 → 帳戶 → 登入選項」關閉「僅允許 Windows Hello 登入」）
+- 自動登入設定：見「現場部署 → 首次安裝 → 步驟 6：自動登入」（netplwiz 或指令設定、Windows 11 注意事項）
 - 測試啟動指令但不開啟瀏覽器：`... start-kiosk.ps1 -DryRun`
 
 ### Linux（桌面環境 XDG autostart）
