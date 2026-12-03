@@ -33,7 +33,7 @@
         </div>
         <!-- 篩選 -->
         <div class="apv__filters">
-          <el-input v-model="filters.keyword" class="apv__keyword" placeholder="關鍵字：預約單號 / 受訪人 / 來訪者姓名" clearable @keyup.enter="search">
+          <el-input v-model="filters.keyword" class="apv__keyword" placeholder="關鍵字：單號 / 受訪人 / 姓名" clearable @keyup.enter="search">
             <template #prefix><LineIcon name="search" /></template>
           </el-input>
           <label class="apv__field">
@@ -43,6 +43,12 @@
           <label class="apv__field">
             <span>來訪日期</span>
             <el-date-picker v-model="filters.visit_range" type="daterange" single-panel value-format="YYYY-MM-DD" format="YYYY/MM/DD" range-separator="–" start-placeholder="開始日期" end-placeholder="結束日期" :prefix-icon="BLANK_DATE_ICON" class="apv__range" />
+          </label>
+          <label class="apv__field">
+            <span>來訪事由</span>
+            <el-select v-model="filters.visit_reason" placeholder="全部" clearable class="apv__reason">
+              <el-option v-for="r in reasonOptions" :key="r.value" :label="r.label" :value="r.value" />
+            </el-select>
           </label>
           <el-button type="primary" @click="search">
             <LineIcon name="search" class="apv__icon" />查詢
@@ -135,10 +141,10 @@ import { STATUS_TABS, useApprovalQuery } from './useApprovalQuery';
 import { useVisitReasons } from './useVisitReasons';
 import LineIcon from './components/LineIcon.vue';
 import { BLANK_DATE_ICON } from './components/dateIcon';
-const { reasonLabel } = useVisitReasons();
+const { reasonOptions, reasonLabel } = useVisitReasons();
 const tabs = STATUS_TABS;
 // 卡片、頁籤、篩選列、分頁之間的互動規則都集中在 useApprovalQuery.js(檔案開頭有完整說明)。
-// filters：篩選列上的草稿（keyword、visit_range＝來訪日期、created_range＝申請日期），按查詢／點卡片／點頁籤才會套用。
+// filters：篩選列上的草稿（keyword、visit_range＝來訪日期、created_range＝申請日期、visit_reason＝來訪事由），按查詢／點卡片／點頁籤才會套用。
 const {
   filters,
   activeTab,
@@ -286,7 +292,7 @@ function handleBatch(kind){
   review(selection.value, kind);
 }
 // 匯出符合目前列表條件（狀態、關鍵字、來訪日期、申請日期）的全部資料，檔案由後端產生；超過上限會先詢問。
-// 後端目前只能匯出「全部」或單一狀態（見 exportApprovals），不能匯出的頁籤會顯示原因。
+// 後端目前只能匯出「全部」或單一狀態、且不能篩來訪事由（見 exportApprovals），不能匯出時會顯示原因。
 async function handleExport(){
   if(!(await confirmExportLimit(total.value)))return;
   exporting.value = true;
@@ -459,7 +465,10 @@ onMounted(() => {
   margin-bottom: 12px;
 }
 .apv__keyword{
-  width: 300px;
+  width: 260px;
+}
+.apv__reason{
+  width: 120px;
 }
 .apv__field{
   display: inline-flex;
@@ -470,9 +479,9 @@ onMounted(() => {
 }
 /* 日期區間(申請日期、來訪日期)的寬度。
    Element Plus 的寬度由 CSS 變數 --el-date-editor-daterange-width(預設 350px)決定，
-   直接寫 width 會被它蓋掉，所以要改這個變數。數字想再寬或窄，改這裡的 220px 即可。 */
+   直接寫 width 會被它蓋掉，所以要改這個變數。數字想再寬或窄，改這裡的 205px 即可。 */
 .apv__field :deep(.el-date-editor--daterange){
-  --el-date-editor-daterange-width: 220px;
+  --el-date-editor-daterange-width: 205px;
 }
 .apv__toolbar{
   display: flex;

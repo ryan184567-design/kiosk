@@ -6,7 +6,7 @@ Description: 訪客管理模塊的 API 呼叫封裝（預約、審核、門牌�
 ***************************************** */
 import { authFetch } from '../stores/auth';
 import { failureMessage, postJson, putJson, request } from './http';
-import { adaptListItem, adaptRecordDetail, adaptReportDay, adaptReportOverview, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, mergeStatusResults, normalizeStatuses } from './guestAdapter';
+import { adaptListItem, adaptRecordDetail, adaptReportDay, adaptReportOverview, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, countMatching, filterByVisitReason, hasVisitReason, mergeStatusResults, normalizeStatuses } from './guestAdapter';
 import { PENDING_STATUSES, REJECTED_STATUS } from '../pages/guest/constants';
 import { todayString, weekRange } from '../pages/guest/format';
 // 把查詢參數轉成網址：略過空值，陣列用 key[]=a&key[]=b 的寫法。
@@ -109,6 +109,7 @@ export async function fetchPendingCount(){
 // 一律抓全部回來由前端排序、分頁（見 guestAdapter.mergeStatusResults）。後端有排序參數後改成直接送參數。
 // 申請日期（params.created_from／created_to）：預約列表 API 沒有這個參數，只有審核 API 有（見 approvalQuery）。
 // 有填申請日期時，先向審核 API 查出符合所有條件的預約單 id，再從預約列表的資料裡只留下這些（所以一定是抓全部再由前端分頁）。
+// 來訪事由（params.visit_reason）：兩支 API 都沒有這個參數，由前端比對每筆的 visit_reason（同樣要抓全部再分頁）。
 async function fetchReservationsReal(params = {}){
   const statuses = normalizeStatuses(params.status);
   const options = { headers: { Accept: 'application/json' } };
@@ -119,7 +120,7 @@ async function fetchReservationsReal(params = {}){
     if(!ids.ok)return ids;
     keepMatching = (items) => items.filter((item) => ids.data.has(item.id));
   }
-  const sortLocally = Boolean(params.sort_by) || filterByCreated;
+  const sortLocally = Boolean(params.sort_by) || filterByCreated || hasVisitReason(params.visit_reason);
   if(!sortLocally && statuses.length <= 1){
     const result = await request(`/api/guest/applies?${buildListQuery(params, statuses[0])}`, options);
     if(!result.ok)return result;
@@ -130,7 +131,7 @@ async function fetchReservationsReal(params = {}){
   for(const status of statuses.length ? statuses : ['']){
     const result = await request(`/api/guest/applies?${buildListQuery({ ...params, page: 1, per_page: -1 }, status)}`, options);
     if(!result.ok)return result;
-    itemLists.push(keepMatching((result.data.items || []).map(adaptListItem)));
+    itemLists.push(filterByVisitReason(keepMatching((result.data.items || []).map(adaptListItem)), params.visit_reason));
   }
   return{ ok: true, data: mergeStatusResults(itemLists, params), message: '' };
 }
@@ -143,7 +144,7 @@ export function fetchReservations(params = {}){
   return fetchReservationsReal(params);
 }
 // 審核頁的列表（2026-11-23 起走真 API）。params 同預約列表：status、keyword、date_from／date_to（來訪日期）、page、per_page，
-// 另可帶 created_from／created_to（申請日期，見 fetchReservationsReal）。後端沒有來訪事由篩選與排序（審核頁已拿掉這些控制項）。
+// 另可帶 created_from／created_to（申請日期）、visit_reason（來訪事由），兩者的做法見 fetchReservationsReal。
 // 依申請時間排序（設計稿）：params.sort_order 'desc'（預設，新到舊）或 'asc'。後端沒有排序參數，由前端排序（見 fetchReservationsReal）。
 export function fetchApprovalList(params = {}){
   return fetchReservationsReal({ ...params, sort_by: 'created_at' });
@@ -242,6 +243,10 @@ async function fetchApprovalIds(params){
 }
 // 匯出審核列表（`?export=1|2`，後端 2026-11-24 `8b4f5e5` 完成）：條件同審核列表（不含分頁），上限 5000 筆。
 export async function exportApprovals(kind, params = {}){
+  // 審核匯出沒有來訪事由參數，照樣匯出會包含所有事由，所以直接說明、不匯出。
+  if(hasVisitReason(params.visit_reason)){
+    return{ ok: false, data: null, message: '後端的審核匯出不支援來訪事由篩選，請先清除「來訪事由」並按「查詢」，再匯出' };
+  }
   const { supported, group } = approvalStatusGroup(params.status);
   if(!supported){
     return{ ok: false, data: null, message: '這個狀態組合後端的審核匯出不支援，請改選「全部」再匯出' };
@@ -269,9 +274,20 @@ async function countReservations(params){
   }
   return{ ok: true, data: count, message: '' };
 }
+// 有選來訪事由時的統計卡片：兩支 API 都不能篩事由，逐張卡片查會重複抓好幾次全部資料，
+// 改成把符合共同條件（關鍵字、申請日期、事由）的預約一次抓回來，各張卡片的狀態與來訪日期在前端算。
+async function summarizeLocally(params, cards){
+  const result = await fetchReservationsReal({ keyword: params.keyword, created_from: params.created_from, created_to: params.created_to, visit_reason: params.visit_reason, per_page: -1 });
+  if(!result.ok)return result;
+  const summary = {};
+  for(const [key, card] of Object.entries(cards)){
+    summary[key] = countMatching(result.data.items, card);
+  }
+  return{ ok: true, data: summary, message: '' };
+}
 // 審核頁統計卡片：{ pending, approved, rejected, today, week }。
-// params 是目前列表的查詢條件（status、keyword、date_from、date_to、created_from、created_to，不含分頁）。
-// 每張卡片的數字＝「現在點這張卡片，列表會出現幾筆」：狀態卡片不套狀態、日期卡片不套來訪日期，其餘條件（含申請日期）都要套。
+// params 是目前列表的查詢條件（status、keyword、date_from、date_to、created_from、created_to、visit_reason，不含分頁）。
+// 每張卡片的數字＝「現在點這張卡片，列表會出現幾筆」：狀態卡片不套狀態、日期卡片不套來訪日期，其餘條件（含申請日期、來訪事由）都要套。
 // 共 5 張卡片，查詢次數 = 各狀態各一次，每次都是一支列表 API。
 export async function fetchApprovalSummary(params = {}){
   const base = { keyword: params.keyword, created_from: params.created_from, created_to: params.created_to };
@@ -283,6 +299,7 @@ export async function fetchApprovalSummary(params = {}){
     today: { ...base, date_from: todayString(), date_to: todayString(), status: params.status },
     week: { ...base, date_from: weekFrom, date_to: weekTo, status: params.status },
   };
+  if(hasVisitReason(params.visit_reason))return summarizeLocally(params, cards);
   const summary = {};
   for(const [key, cardParams] of Object.entries(cards)){
     const result = await countReservations(cardParams);
