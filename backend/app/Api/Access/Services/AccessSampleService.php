@@ -323,11 +323,11 @@ class AccessSampleService extends AccessService
 
 
     public function GetSampleOrganize(){
-        return '{"Code":200,"Msg":"成功","Data":[{"OrganizeId":"84aefd26-06c8-4949-851e-6f14d22d0c38","OrganizeName":"住戶"},{"OrganizeId":"3ffa6dd4-0a41-44fa-a6e9-6d1deb362673","OrganizeName":"訪客"}]}';
+        return '{"Code":200,"Msg":"成功","Data":[{"OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地"}';
     }
     public function GetSampleDevice()
     {
-        return '{"Code":200,"Msg":"成功","Data":[{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"bd696c11-e054-45f2-9e97-493b96c3b5f4","DeviceName":"A棟B1入口","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"729d9e80-8b40-4891-b153-b88a0919d205","DeviceName":"大門內","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"e421d247-0d79-4358-b430-fb2fac2c796d","DeviceName":"大門外","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"4917b746-9835-47f1-8909-b17462d118cb","DeviceName":"無障礙電梯(左)","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":2,"Description":"Card"},{"AccessModeType":14,"Description":"Card / PIN"},{"AccessModeType":9,"Description":"Card + PIN"}],"DeviceId":"4027176b-ecb9-4fda-aa02-d7ca8437c269","DeviceName":"緊急電梯(右)","OrganizeId":"-1","OrganizeName":"","DeviceType":"共用裝置"}]}';
+        return '{"Code":200,"Msg":"成功","Data":[{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"47e06b26-ec5d-4bf0-a29b-305802bcaaac","DeviceName":"防災中心門禁卡機","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"382110ab-06bb-47e0-af31-925c0c800d8c","DeviceName":"貨梯#20","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"13a62dd5-ed58-40b6-80b2-436f8109a58b","DeviceName":"通關機#1","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"039361a1-2a53-4e15-a409-efca7b5a0426","DeviceName":"通關機#2","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"f41ef1db-17aa-44c6-9361-6f1e9beec469","DeviceName":"電梯#13","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"fa071f5b-21db-459d-b6eb-e88269c061a1","DeviceName":"電梯#15","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"ae92e658-cfa6-4da9-a03a-fb941e84c013","DeviceName":"電梯#16","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"f4578883-f1a6-4d8e-9701-c54575cc2607","DeviceName":"電梯#17","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"d0e5b2cd-033e-4fd9-addc-86b947037f46","DeviceName":"電梯#18","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"},{"AccessModeList":[{"AccessModeType":0,"Description":"Invalid"},{"AccessModeType":17,"Description":"L1 (Card / PIN)"},{"AccessModeType":18,"Description":"L2 (Card)"},{"AccessModeType":19,"Description":"L3 (PIN)"},{"AccessModeType":20,"Description":"L4 (Card + PIN)"},{"AccessModeType":-1,"Description":"Not Enrolled"}],"DeviceId":"2eb91769-b5dc-4c7c-8d1f-4019f2df3793","DeviceName":"電梯#19","OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地","DeviceType":"組織裝置"}]}';
     }
 
     public function GetSampleSchedule()
@@ -344,23 +344,52 @@ class AccessSampleService extends AccessService
             [
                 [
                     'id' => '01',
-                    'name' => '無障礙電梯(左)',
-                    'device_ids' => ['4917b746-9835-47f1-8909-b17462d118cb'], // 無障礙電梯(左)
+                    'name' => '電梯13(全開)',
+                    'device_ids' => ['f41ef1db-17aa-44c6-9361-6f1e9beec469'], #電梯13
                     'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F',
-                        5 => '1F', 6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F', 16 => '12F',
-                        17 => 'RF',
+                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F', 5 => '1F',
+                        6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
+                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F',
+                        16 => '12F', 17 => '13F', 18 => '14F', 19 => '15F', 20 => '16F',
+                        21 => '17F', 22 => '18F', 23 => '19F', 24 => '20F', 25 => '21F',
+                        26 => '22F', 27 => '23F', 28 => '24F', 29 => '25F', 30 => '26F',
+                        31 => '27F', 32 => '28F'
                     ],
                 ],
                 [
                     'id' => '02',
-                    'name' => '緊急電梯(右)',
-                    'device_ids' => ['4027176b-ecb9-4fda-aa02-d7ca8437c269'], // 緊急電梯(右)
+                    'name' => '電梯15(南山22-26)',
+                    'device_ids' => ['fa071f5b-21db-459d-b6eb-e88269c061a1'], #電梯15
                     'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F',
-                        5 => '1F', 6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F', 16 => '12F',
+                        9 => '22F', 10 => '23F', 11 => '24F', 12 => '25F', 93 => '26F'
+                    ],
+                ],
+                [
+                    'id' => '03',
+                    'name' => '電梯16(訪客)',
+                    'device_ids' => ['ae92e658-cfa6-4da9-a03a-fb941e84c013'], #電梯16
+                    'floors' => [],
+                ],
+                [
+                    'id' => '04',
+                    'name' => '電梯17(單數)',
+                    'device_ids' => ['f4578883-f1a6-4d8e-9701-c54575cc2607'], #電梯17
+                    'floors' => [
+                        1 => 'B4F', 3 => 'B2F', 5 => '1F', 7 => '3F', 9 => '5F',
+                        11 => '7F', 13 => '9F', 15 => '11F', 17 => '13F', 19 => '15F',
+                        21 => '17F', 23 => '19F', 25 => '21F', 27 => '23F', 29 => '25F',
+                        31 => '27F'
+                    ],
+                ],
+                [
+                    'id' => '05',
+                    'name' => '電梯18(雙數)',
+                    'device_ids' => ['d0e5b2cd-033e-4fd9-addc-86b947037f46'], #電梯18
+                    'floors' => [
+                        2 => 'B3F', 4 => 'B1F', 6 => '2F', 8 => '4F', 10 => '6F',
+                        12 => '8F', 14 => '10F', 16 => '12F', 18 => '14F', 20 => '16F',
+                        22 => '18F', 24 => '20F', 26 => '22F', 28 => '24F', 30 => '26F',
+                        32 => '28F'
                     ],
                 ],
             ];
