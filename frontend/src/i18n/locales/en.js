@@ -128,6 +128,7 @@ export default {
   },
   printing: {
     title: 'Printing your visitor pass...',
+    progress: 'Printing visitor pass {current} of {total}...',
     hint: 'Please wait. The next step will appear automatically.',
     badge: 'VISITOR',
     failTitle: 'Printing failed',

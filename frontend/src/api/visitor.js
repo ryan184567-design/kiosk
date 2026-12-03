@@ -148,11 +148,37 @@ async function assignLockerImpl(slot) {
   return { id: slot.id, label: slot.label || String(slot.id) }
 }
 
+/** 來訪人數：無效值視為 1 人 */
+const toGuestCount = (n) => {
+  const v = Number.parseInt(n, 10)
+  return Number.isFinite(v) && v > 0 ? v : 1
+}
+
+/**
+ * 從 guest/done 回應取出門禁卡號清單，支援：
+ *   access_card_no: "123"            → 單一卡號
+ *   access_card_no: ["123", "456"]   → 每位訪客各一張
+ *   visitor: [{ access_card_no }]    → 每位訪客各一張
+ * @returns {string[]}
+ */
+function cardNumbersOf(d) {
+  const raw = Array.isArray(d.access_card_no)
+    ? d.access_card_no
+    : Array.isArray(d.visitor) && d.visitor.some((v) => v?.access_card_no)
+      ? d.visitor.map((v) => v?.access_card_no)
+      : [d.access_card_no]
+  return raw.filter((c) => c !== null && c !== undefined && c !== '').map(String)
+}
+
 /**
  * 完成報到並取得門禁卡號（guest/done）：寫入證件櫃、同意書與證件姓名（guest_name），回傳門禁卡號（QR Code 內容）
- * @returns {{ cardNo: string|null, qrContent: string, badgeNo: string, guestCount: number }}
- *   cardNo：後端回傳的門禁卡號（access_card_no），未回傳時為 null
- *   qrContent：訪客證 QR Code 內容，為門禁卡號；未回傳時暫以預約單號代替
+ * 來訪幾人就印幾張訪客證（證件只收一人，證件存放格位只印在第 1 張）：
+ *   - 後端回傳多個卡號 → 每張各印自己的卡號
+ *   - 後端只回傳一個卡號 → 依 guest_count 印相同 QR Code 的張數
+ * @returns {{ cardNo: string|null, qrContent: string, badgeNo: string, guestCount: number,
+ *             badges: Array<{ cardNo: string|null, qrContent: string }> }}
+ *   cardNo / qrContent：第 1 張的值（櫃台畫面顯示用）
+ *   badges：要列印的每一張訪客證；卡號未回傳時 QR Code 暫以預約單號代替
  * @throws {Error} 證件櫃已被占用、預約狀態不符時 err.code 為 NOT_FOUND
  */
 async function issueBadgeImpl(visit) {
@@ -164,18 +190,35 @@ async function issueBadgeImpl(visit) {
   const d = await factoryRequest('POST', '/guest/done', {
     body: { id: visit.reservation?.id, slot: visit.locker?.id, consent_form: visit.agreed ? 1 : 0, guest_name: visit.identity.idCard?.name },
   })
-  const cardNo = d.access_card_no ? String(d.access_card_no) : null
-  if (!cardNo) {
+  const guestCount = toGuestCount(d.guest_count ?? visit.reservation?.guestCount)
+  const cards = cardNumbersOf(d)
+  if (!cards.length) {
     // 後端尚未寫入門禁卡號：QR Code 先以預約單號暫代，避免無法列印
     logWarning('API', `後端未回傳門禁卡號（access_card_no），QR Code 暫以預約單號 ${d.reservation_id} 列印`)
+  } else if (cards.length > 1 && cards.length !== guestCount) {
+    logWarning('API', `門禁卡號數量（${cards.length}）與來訪人數（${guestCount}）不同，依卡號數量列印`)
   }
-  return { cardNo, qrContent: cardNo || d.reservation_id, badgeNo: d.reservation_id, guestCount: d.guest_count }
+  const badges =
+    cards.length > 1
+      ? cards.map((c) => ({ cardNo: c, qrContent: c }))
+      : Array.from({ length: guestCount }, () => ({
+          cardNo: cards[0] || null,
+          qrContent: cards[0] || String(d.reservation_id),
+        }))
+  return {
+    cardNo: badges[0].cardNo,
+    qrContent: badges[0].qrContent,
+    badgeNo: d.reservation_id,
+    guestCount,
+    badges,
+  }
 }
 
 /**
  * 列印訪客證：由本機服務送到 POS 印表機（server/printer）
- * @param {{ qrContent: string, badgeNo: string, locker?: string, printedAt: string }} data
+ * @param {{ qrContent: string, badgeNo: string, locker?: string, printedAt: string, copy?: number, total?: number }} data
  *   locker：證件存放格位（例 A01），空值則不列印該行
+ *   copy / total：第幾張 / 共幾張（total > 1 時印在訪客證上）
  */
 async function printBadgeImpl(data) {
   const res = await fetch('/api/print/badge', {

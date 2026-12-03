@@ -53,14 +53,18 @@ function formatTime(date) {
 
 /**
  * 組出訪客證列印內容
- * @param {{ qrContent: string, badgeNo: string, locker?: string, printedAt?: string }} data
+ * @param {{ qrContent: string, badgeNo: string, locker?: string, printedAt?: string, copy?: number, total?: number }} data
  *   locker：證件存放格位，有值時以大字列印「證件存放：A01」
+ *   copy / total：第幾張 / 共幾張，total > 1 時列印「張數：1 / 3」
  * @returns {{ buffer: Buffer, preview: string }}
  */
 export function buildBadge(data, config = getConfig()) {
   const cols = config.paperWidth <= 58 ? 32 : 48
   const sep = '-'.repeat(cols)
   const time = formatTime(data.printedAt)
+  const total = Number.parseInt(data.total, 10) || 1
+  const copy = Number.parseInt(data.copy, 10) || 1
+  const copyText = total > 1 ? `張數：${copy} / ${total}` : ''
   const locker = String(data.locker ?? '').trim().slice(0, 20)
   // 3 倍字寬時 80mm 每行約 16 字、58mm 約 10 字；較長的格位名稱改用 2 倍
   const lockerSize = locker.length <= (config.paperWidth <= 58 ? 8 : 12) ? 3 : 2
@@ -86,7 +90,8 @@ export function buildBadge(data, config = getConfig()) {
     .line(`訪客證號：${data.badgeNo}`)
     .bold(false)
     .line(`列印時間：${time}`)
-    .line(sep)
+  if (copyText) p.line(copyText)
+  p.line(sep)
 
   // 證件存放格位：放大置中，方便訪客離開時對照取回證件
   if (locker) {
@@ -110,6 +115,7 @@ export function buildBadge(data, config = getConfig()) {
     sep,
     `訪客證號：${data.badgeNo}`,
     `列印時間：${time}`,
+    ...(copyText ? [copyText] : []),
     sep,
     ...(locker ? ['證件存放櫃位', `【${locker}】`, '離開時請憑此證取回證件', sep] : []),
   ].join('\n')
@@ -251,7 +257,8 @@ async function doPrintBadge(data) {
   }
 
   const lockerText = data.locker ? ` / 櫃位=${data.locker}` : ''
-  logger.info('Printer', `列印訪客證（${config.type}）${data.badgeNo} / QR=${data.qrContent}${lockerText}`, {
+  const copyLog = Number(data.total) > 1 ? ` / 第 ${data.copy}/${data.total} 張` : ''
+  logger.info('Printer', `列印訪客證（${config.type}）${data.badgeNo} / QR=${data.qrContent}${lockerText}${copyLog}`, {
     printer: config.name || config.device || config.host || config.type,
     bytes: buffer.length,
   })

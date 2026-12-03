@@ -2,9 +2,10 @@
 // ⑦ 發行並列印訪客證 → 完成後通知被拜訪員工
 //   1. issueBadge：向後端完成報到（guest/done），取回門禁卡號（QR Code 內容）與預約單號（訪客證號）
 //   2. printBadge：由本機服務送到 POS 印表機（QR Code、訪客證號、證件存放格位、列印時間）
+//      來訪幾人印幾張；證件只收一人，證件存放格位只印在第 1 張
 //   3. notifyHost：通知被拜訪員工
-// 重試時不重複發卡、已列印成功也不重複列印
-import { onMounted, ref } from 'vue'
+// 重試時不重複發卡；已印出的張數不重印，從失敗的那一張接續
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import KioskLayout from '@/components/KioskLayout.vue'
 import StatusPanel from '@/components/StatusPanel.vue'
@@ -19,8 +20,14 @@ const failed = ref(false)
 // 後端這些情況的 error_code 都一樣，只能從訊息分辨。
 const slotRejected = ref(false)
 const errorMessage = ref('') // 後端回傳的錯誤訊息
-let issued = null // 已發行的訪客證 { cardNo, qrContent, badgeNo }
-let printedAt = null // 列印成功的時間
+let issued = null // 已發行的訪客證 { cardNo, qrContent, badgeNo, badges: [{ cardNo, qrContent }] }
+let printedAt = null // 全部列印完成的時間
+const printedCount = ref(0) // 已印出的張數
+const total = ref(0) // 要印的總張數
+// 多張時顯示列印進度（例：正在列印第 2 / 3 張）
+const progress = computed(() =>
+  total.value > 1 ? { current: Math.min(printedCount.value + 1, total.value), total: total.value } : null,
+)
 
 const run = async () => {
   failed.value = false
@@ -35,18 +42,28 @@ const run = async () => {
         if (err?.code === 'NOT_FOUND' && errorMessage.value.includes('證件櫃')) slotRejected.value = true
         throw err
       }
-      debug('Flow', `⑦ 取得訪客證：卡號 ${issued.cardNo}、證號 ${issued.badgeNo}`)
+      total.value = issued.badges.length
+      debug(
+        'Flow',
+        `⑦ 取得訪客證：證號 ${issued.badgeNo}、共 ${total.value} 張、卡號 ${issued.badges.map((b) => b.cardNo).join(', ')}`,
+      )
     }
     if (!printedAt) {
-      const time = new Date().toISOString()
-      await printBadge({
-        qrContent: issued.qrContent, // 門禁卡號（後端未回傳時暫以預約單號代替）
-        badgeNo: issued.badgeNo,
-        locker: visit.locker?.label || '', // 證件存放格位（無存放證件時不列印）
-        printedAt: time,
-      })
-      printedAt = time
-      debug('Flow', `⑦ 訪客證列印完成（QR：${issued.qrContent}）`)
+      while (printedCount.value < total.value) {
+        const i = printedCount.value
+        const badge = issued.badges[i]
+        await printBadge({
+          qrContent: badge.qrContent, // 門禁卡號（後端未回傳時暫以預約單號代替）
+          badgeNo: issued.badgeNo,
+          locker: i === 0 ? visit.locker?.label || '' : '', // 證件存放格位只印在第 1 張（無存放證件時不列印）
+          printedAt: new Date().toISOString(),
+          copy: i + 1,
+          total: total.value,
+        })
+        printedCount.value = i + 1
+        debug('Flow', `⑦ 訪客證列印完成 ${i + 1} / ${total.value}（QR：${badge.qrContent}）`)
+      }
+      printedAt = new Date().toISOString()
     }
     await notifyHost(visit)
     visit.badge = { ...issued, printedAt }
@@ -63,7 +80,11 @@ onMounted(run)
 
 <template>
   <KioskLayout>
-    <StatusPanel v-if="!failed" :title="$t('printing.title')" :hint="$t('printing.hint')">
+    <StatusPanel
+      v-if="!failed"
+      :title="progress ? $t('printing.progress', progress) : $t('printing.title')"
+      :hint="$t('printing.hint')"
+    >
       <template #icon>
         <div class="printer">
           <div class="printer__body"><span class="printer__led" /></div>

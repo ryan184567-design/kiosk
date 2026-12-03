@@ -42,12 +42,12 @@ app.get('/health', (req, res) => {
 
 // 列印訪客證到 POS 印表機（設定見 server/printer/index.js）
 app.post('/api/print/badge', express.json(), async (req, res) => {
-  const { qrContent, badgeNo, locker, printedAt } = req.body || {}
+  const { qrContent, badgeNo, locker, printedAt, copy, total } = req.body || {}
   try {
-    const r = await printBadge({ qrContent, badgeNo, locker, printedAt })
+    const r = await printBadge({ qrContent, badgeNo, locker, printedAt, copy, total })
     res.json({ ok: true, type: r.type })
   } catch (err) {
-    logger.error('Printer', `列印失敗：${err.message}`, { qrContent, badgeNo, locker })
+    logger.error('Printer', `列印失敗：${err.message}`, { qrContent, badgeNo, locker, copy, total })
     kioskReporter.onPrintFailed()
     res.status(err.status || 500).json({ ok: false, message: err.message })
   }

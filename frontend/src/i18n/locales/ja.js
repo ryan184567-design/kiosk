@@ -127,6 +127,7 @@ export default {
   },
   printing: {
     title: '来訪者証を印刷しています...',
+    progress: '来訪者証を印刷しています（{current} / {total} 枚目）...',
     hint: '印刷完了後、自動的に次の画面に進みます',
     badge: '来訪者証',
     failTitle: '印刷に失敗しました',
