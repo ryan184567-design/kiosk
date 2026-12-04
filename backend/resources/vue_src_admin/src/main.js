@@ -16,6 +16,7 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
 // 全域基礎樣式（統一 hover／過渡為 ease 300ms），要放在 element-plus 樣式之後，
 // 才能覆蓋它的過渡變數。
 import './styles/base.css';
+import { installDialogScrollReset } from './dialogScrollReset';
 import App from './App.vue';
 import { createAppRouter } from './router';
 import { fetchPortalConfig, fetchSiteCode } from './stores/auth';
@@ -44,5 +45,6 @@ function resolveBase(siteCode) {
 Promise.all([fetchSiteCode(), fetchPortalConfig()]).then(([siteCode]) => {
   const router = createAppRouter(resolveBase(siteCode));
 
+  installDialogScrollReset();
   createApp(App).use(router).use(ElementPlus, { locale: zhTw }).mount('#app');
 });

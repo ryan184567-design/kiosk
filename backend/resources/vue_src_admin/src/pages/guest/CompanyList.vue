@@ -80,7 +80,7 @@
 
     <!-- 新增／編輯帳號 -->
     <el-dialog v-model="dialog.visible" :title="dialog.id ? '編輯帳號' : '新增帳號'" width="480px" :close-on-click-modal="false" append-to-body>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="88px">
+      <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-width="88px">
         <el-form-item label="帳號" prop="username">
           <el-input v-model="form.username" :disabled="Boolean(dialog.id)" maxlength="50" autocomplete="off" placeholder="英數、底線、減號、點" />
         </el-form-item>
@@ -110,7 +110,7 @@
 
     <!-- 重設密碼 -->
     <el-dialog v-model="pwd.visible" :title="`重設密碼：${pwd.name}`" width="420px" :close-on-click-modal="false" append-to-body>
-      <el-form ref="pwdFormRef" :model="pwd" :rules="pwdRules" label-width="88px" @submit.prevent>
+      <el-form ref="pwdFormRef" scroll-to-error :model="pwd" :rules="pwdRules" label-width="88px" @submit.prevent>
         <el-form-item label="新密碼" prop="password">
           <el-input v-model="pwd.password" type="password" show-password maxlength="100" autocomplete="new-password" placeholder="至少 8 個字元" />
         </el-form-item>

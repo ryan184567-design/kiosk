@@ -51,7 +51,7 @@
       </div>
     </section>
     <el-dialog v-model="dialogVisible" :title="editing ? '編輯門牌' : '新增門牌'" width="460px" :close-on-click-modal="false">
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
+      <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="公司名稱" prop="company_name">
           <el-input v-model="form.company_name" maxlength="255" />
         </el-form-item>

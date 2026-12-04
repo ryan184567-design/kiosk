@@ -71,7 +71,7 @@
       @current-change="load"
     />
 
-    <el-dialog v-model="detailVisible" title="API 呼叫詳情" width="900px" top="4vh">
+    <el-dialog v-model="detailVisible" title="API 呼叫詳情" width="900px">
       <div v-loading="detailLoading">
         <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" />
         <template v-if="detail">

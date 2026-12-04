@@ -32,7 +32,7 @@
       </el-table-column>
     </el-table>
     <el-dialog v-model="dialogVisible" :title="editing ? '編輯 API' : '新增 API'" width="520px" :close-on-click-modal="false">
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
+      <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="API 名稱" prop="name">
           <el-input v-model="form.name" maxlength="200" />
           <p class="ds__hint">連接門禁主機的那一筆，名稱要是「{{ SYSTEM_NAME }}」（大小寫相同）。</p>

@@ -49,7 +49,7 @@
       </div>
     </section>
     <el-dialog v-model="dialogVisible" :title="editing ? '編輯證件櫃' : '新增證件櫃'" width="440px" :close-on-click-modal="false">
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
+      <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="櫃號" prop="name">
           <el-input v-model="form.name" :maxlength="NAME_MAX" show-word-limit :disabled="nameLocked" placeholder="例如 A01" />
           <p v-if="nameLocked" class="slt__hint">使用中不能改櫃號：訪客離場時是用櫃號找回這個櫃子。</p>

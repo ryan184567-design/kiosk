@@ -62,8 +62,9 @@
           <LineIcon name="menu" />
         </button>
         <div class="layout__header-right">
-          <!-- 搜尋：後端目前沒有對應 API，只有外觀，操作不會有任何動作。 -->
-          <el-input class="layout__search" placeholder="搜尋訪客姓名、公司、預約單號…">
+          <!-- 快速查預約：按 Enter 跳到「預約管理」用這段文字查詢。能搜的欄位就是預約列表 API 的 keyword
+               (預約單號、受訪人、來訪者姓名)；選單裡沒有「預約管理」的人不顯示。 -->
+          <el-input v-if="hasApplies" v-model="searchText" class="layout__search" placeholder="搜尋預約單號、受訪人、來訪者姓名…" aria-label="搜尋預約" clearable @keydown.enter="submitSearch">
             <template #prefix><LineIcon name="search" /></template>
           </el-input>
           <!-- 通知鈴鐺：紅色數字是「待審核預約」的筆數，點了展開最新幾筆待審核（見 PendingApprovalsBell.vue）。 -->
@@ -130,6 +131,18 @@ const APPROVALS_PATH = '/guest/approvals';
 const hasApprovals = computed(() => sidebarMenu.value.some((item) => item.path === APPROVALS_PATH || item.children?.some((child) => child.path === APPROVALS_PATH)));
 function hasApprovalsChild(item){
   return Boolean(item.children?.some((child) => child.path === APPROVALS_PATH));
+}
+// 頂欄的快速查預約。查詢條件放在網址參數帶過去，預約管理讀完就拿掉(見 ReservationList.vue)。
+const APPLIES_PATH = '/guest/applies';
+const hasApplies = computed(() => sidebarMenu.value.some((item) => item.path === APPLIES_PATH || item.children?.some((child) => child.path === APPLIES_PATH)));
+const searchText = ref('');
+function submitSearch(event){
+  // 中文輸入法按 Enter 是在選字，不是要送出。
+  if(event.isComposing || event.keyCode === 229) return;
+  const keyword = searchText.value.trim();
+  if(!keyword) return;
+  searchText.value = '';
+  router.push({ path: APPLIES_PATH, query: { keyword } });
 }
 const pendingBadge = computed(() => (pendingApprovals.value > 99 ? '99+' : String(pendingApprovals.value)));
 // 側邊欄收合狀態記在 localStorage，重新整理後維持；讀寫失敗(私密視窗等)就當作展開。
