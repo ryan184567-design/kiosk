@@ -121,7 +121,6 @@ import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import StatCard from '../guest/components/StatCard.vue';
 import { formatClock, formatDate, todayString } from '../guest/format';
 const PAGE_SIZE = 10;
-const CARD_MAX = 4294967295; // 卡號是 32 位元，超過後端轉換會失敗
 const STATUS_USED = 1;
 const cards = ref([]);
 const loading = ref(false);
@@ -207,7 +206,6 @@ const addRules = {
     {
       validator: (_r, v, done) => {
         if(!/^\d{1,10}$/.test(v || '')) return done();
-        if(Number(v) > CARD_MAX) return done(new Error(`卡號不能大於 ${CARD_MAX}`));
         // 後端遇到重複卡號會回 500，在這裡先擋。
         return done(cards.value.some((c) => sameCard(c.card_number, v)) ? new Error('這張卡已經新增過了') : undefined);
       },
