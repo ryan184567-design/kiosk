@@ -216,6 +216,19 @@ return [
         'scope_invalid' => 'scope 格式不正確：:scope',
     ],
 
+    'advertisement' => [
+        'not_found' => '找不到此廣告。',
+        'mime_not_allowed' => '不支援的檔案格式，只能上傳 jpg、png、gif、webp 圖片或 mp4、webm 影片。',
+        'file_too_large' => ':type檔案不可超過 :max MB。',
+        'store_failed' => '素材儲存失敗，請稍後再試。',
+        'end_before_start' => '有效期間的結束時間不可早於開始時間。',
+        'daily_range_invalid' => '每日播放時段的起訖必須成對填寫，且不可相同。',
+        'type' => [
+            'image' => '圖片',
+            'video' => '影片',
+        ],
+    ],
+
     'guest_slot' => [
         'not_found' => '找不到此證件櫃。',
         'in_use' => '此證件櫃正在使用中。',

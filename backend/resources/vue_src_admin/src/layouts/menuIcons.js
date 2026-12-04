@@ -34,6 +34,7 @@ const ICON_BY_KEY = {
   applies: 'fa-solid fa-calendar-check',
   reports: 'fa-solid fa-chart-column',
   companies: 'fa-solid fa-building-user',
+  advertisements: 'fa-solid fa-rectangle-ad',
   // 系統設定
   menus: 'fa-solid fa-bars',
   dictionaries: 'fa-solid fa-book',

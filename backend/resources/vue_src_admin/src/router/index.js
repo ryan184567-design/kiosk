@@ -37,6 +37,8 @@ const routes = [
       { path: 'guest/slots', name: 'guest-slots', meta: { title: '證件櫃' }, component: () => import('../pages/guest/SlotList.vue') },
       { path: 'guest/upload', name: 'guest-upload', meta: { title: '上傳設定' }, component: () => import('../pages/guest/UploadSettings.vue') },
       { path: 'guest/companies', name: 'guest-companies', meta: { title: '公司帳號管理' }, component: () => import('../pages/guest/CompanyList.vue') },
+      // 廣告管理模塊（路徑對應後端 app/Api/Advertisement/module.json 的選單 path；選單掛在訪客管理分類底下）。
+      { path: 'guest/advertisements', name: 'guest-advertisements', meta: { title: '廣告管理' }, component: () => import('../pages/guest/AdvertisementList.vue') },
       // 基本資料設定模塊：路徑對應後端 app/Api/DataSetting/module.json 的選單 path。
       { path: 'data-setting/building', name: 'data-setting-building', meta: { title: '棟別設定' }, component: () => import('../pages/data-setting/BuildingList.vue') },
       { path: 'data-setting/floor', name: 'data-setting-floor', meta: { title: '樓別設定' }, component: () => import('../pages/data-setting/FloorList.vue') },

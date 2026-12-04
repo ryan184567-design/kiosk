@@ -1,0 +1,21 @@
+{
+    "code": "advertisement",
+    "name": "廣告管理",
+    "description": "訪客機閒置時播放的廣告素材（圖片、影片）與播放順序、播放時間管理，並提供訪客機同步",
+    "is_core": false,
+    "sort": 98,
+    "depends": ["guest"],
+    "menus": [
+        {
+            "portal": "admin",
+            "key": "advertisements",
+            "title": "廣告管理",
+            "subtitle": "訪客機閒置時播放的廣告素材與播放設定",
+            "icon": "Menu",
+            "path": "/guest/advertisements",
+            "permission_code": "api.advertisement.index",
+            "group": "group-guest",
+            "sort": 7
+        }
+    ]
+}
