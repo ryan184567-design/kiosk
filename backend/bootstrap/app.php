@@ -15,6 +15,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -100,6 +101,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // 別」等中文說法），不是 Laravel 內建、這個專案沒有發布的預設英文
         // 語言檔。真正需要跨欄位或業務規則層級訊息的情境，還是走既有慣例：
         // RuntimeException + lang/zh_TW/api.php 自訂訊息。
+        // 整個請求超過 PHP post_max_size 時，Laravel 在進到 Controller 之前就丟出例外，預設只有空白的 413，
+        // 使用者看不出原因；改成明確說明（例如上傳過大的檔案）。
+        $exceptions->render(function (PostTooLargeException $e, Request $request) {
+            if ($request->is('api/*')) {
+                $limit = ini_get('post_max_size');
+
+                return ApiResponder::fail(ErrorCode::VALIDATION_FAILED, __('api.error_catalog.post_too_large', ['limit' => $limit]), 413);
+            }
+        });
+
         $exceptions->render(function (ValidationException $e, Request $request) {
             if ($request->is('api/*')) {
                 return ApiResponder::fail(ErrorCode::VALIDATION_FAILED, $e->validator->errors()->first(), 422);

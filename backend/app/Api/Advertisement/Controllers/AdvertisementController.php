@@ -13,6 +13,7 @@ use App\Api\Advertisement\Models\Advertisement;
 use App\Api\Advertisement\Services\AdvertisementService;
 use App\Support\Api\Concerns\MapsServiceExceptions;
 use App\Support\Api\Concerns\PaginationHelper;
+use App\Support\Api\ErrorCode;
 use App\Support\Http\Controllers\BaseApiController;
 use Closure;
 use Illuminate\Http\Request;
@@ -36,6 +37,42 @@ class AdvertisementController extends BaseApiController
 
     /** 素材檔案的驗證規則：實際類型與大小以 Service 依伺服器偵測的 MIME 為準，這裡只先擋非檔案與超過影片上限者 */
     private const FILE_RULE = 'required|file|max:'.Advertisement::MAX_VIDEO_KB;
+
+    /**
+     * 上傳在進到驗證之前就被 PHP 擋下時（超過 upload_max_filesize / post_max_size），
+     * Laravel 只會說「上傳失敗」或「file 必填」，看不出原因，這裡先檢查並明確說明。
+     */
+    private function uploadError(Request $request)
+    {
+        $serverLimit = $this->formatBytes(min(
+            (int) ini_parse_quantity((string) ini_get('upload_max_filesize')) ?: PHP_INT_MAX,
+            (int) ini_parse_quantity((string) ini_get('post_max_size')) ?: PHP_INT_MAX,
+        ));
+        $postMax = (int) ini_parse_quantity((string) ini_get('post_max_size'));
+        $file = $request->file('file');
+
+        $tooLarge = ($file && in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true))
+            || (! $file && $postMax > 0 && (int) $request->server('CONTENT_LENGTH') > $postMax);
+
+        if ($tooLarge) {
+            return $this->fail(ErrorCode::VALIDATION_FAILED, __('api.advertisement.upload_too_large', [
+                'server' => $serverLimit,
+                'image' => Advertisement::MAX_IMAGE_KB / 1024,
+                'video' => Advertisement::MAX_VIDEO_KB / 1024,
+            ]), 422);
+        }
+
+        if ($file && $file->getError() !== UPLOAD_ERR_OK) {
+            return $this->fail(ErrorCode::VALIDATION_FAILED, __('api.advertisement.upload_failed', ['reason' => $file->getErrorMessage()]), 422);
+        }
+
+        return null;
+    }
+
+    private function formatBytes(int $bytes): string
+    {
+        return $bytes >= PHP_INT_MAX ? '不限' : ($bytes >= 1048576 ? round($bytes / 1048576, 1).' MB' : round($bytes / 1024).' KB');
+    }
 
     /** 播放設定欄位（新增與修改共用） */
     private function settingRules(): array
@@ -173,6 +210,10 @@ class AdvertisementController extends BaseApiController
      */
     public function store(Request $request, AdvertisementService $service)
     {
+        if ($error = $this->uploadError($request)) {
+            return $error;
+        }
+
         $data = $this->validateInput($request, ['file' => self::FILE_RULE] + $this->settingRules() + ['title' => 'required|string|max:100']);
 
         return $this->guard(function () use ($request, $service, $data) {
@@ -235,6 +276,10 @@ class AdvertisementController extends BaseApiController
      */
     public function replaceFile(Request $request, int $id, AdvertisementService $service)
     {
+        if ($error = $this->uploadError($request)) {
+            return $error;
+        }
+
         $this->validateInput($request, ['file' => self::FILE_RULE]);
 
         return $this->guard(function () use ($service, $id, $request) {

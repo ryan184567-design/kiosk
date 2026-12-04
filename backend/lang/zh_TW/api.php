@@ -12,6 +12,7 @@ return [
     // 見 ErrorCatalog：錯誤碼對應的預設訊息，Api／Hq 共用同一組錯誤碼。
     'error_catalog' => [
         'validation_failed' => '驗證失敗',
+        'post_too_large' => '上傳的內容太大，超過伺服器單次請求上限（:limit）。請壓縮檔案後再上傳；若需要上傳更大的檔案，請聯絡系統管理員調整伺服器的 upload_max_filesize 與 post_max_size。',
         'credentials_missing' => '缺少憑證',
         'permission_denied' => '沒有權限',
         'app_disabled' => 'APP 已停用',
@@ -221,6 +222,8 @@ return [
         'mime_not_allowed' => '不支援的檔案格式，只能上傳 jpg、png、gif、webp 圖片或 mp4、webm 影片。',
         'file_too_large' => ':type檔案不可超過 :max MB。',
         'store_failed' => '素材儲存失敗，請稍後再試。',
+        'upload_too_large' => '檔案太大，無法上傳：伺服器目前一次最多接收 :server（圖片上限 :image MB、影片上限 :video MB）。請壓縮檔案後再上傳；若需要上傳更大的檔案，請聯絡系統管理員調整伺服器的 upload_max_filesize 與 post_max_size。',
+        'upload_failed' => '檔案上傳失敗：:reason',
         'end_before_start' => '有效期間的結束時間不可早於開始時間。',
         'daily_range_invalid' => '每日播放時段的起訖必須成對填寫，且不可相同。',
         'type' => [
