@@ -81,9 +81,17 @@ class AccessCardService
                 return $card;
             }
 
+            $access_number = $card_number;   // 預設卡片編碼就是卡號本身
+            $access_card_type = config('access.access_card_type');
+            if($access_card_type == 1){
+                $access_number = $this->convert_four_h10d_card($card_number);
+            }else if($access_card_type == 2){
+                $access_number = $this->convert_eight_h10d_card($card_number);
+            }
+
             $card = AccessCard::query()->create([
                 'card_number' => $card_number,
-                'access_number' => $this->convert_four_h10d_card($card_number),   // 卡片編碼
+                'access_number' => $access_number,
                 'status' => AccessCard::STATUS_FREE,
             ]);
 

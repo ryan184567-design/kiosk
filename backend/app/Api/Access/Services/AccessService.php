@@ -71,8 +71,8 @@ class AccessService
     // 組織裝置(例如住戶的電梯)只對同組織人員生效，要讓訪客使用某組織的裝置時，改這個 ID 即可
     protected function get_guest_organize_id()
     {
-        $organizeId = env('BUILDINGPLUS_ORGANIZE_ID');
-        return !empty($organizeId) ? $organizeId : $this->GetOrganize("訪客");
+        $organizeId = env('BUILDINGPLUS_ORGANIZE_ID', '100e1b53-cfa4-4b8e-a978-095ff7695b70');
+        return !empty($organizeId) ? $organizeId : $this->GetOrganize("義享天地");
     }
 
     // 獲取 Building+ API 地址
@@ -292,8 +292,13 @@ class AccessService
     //人員新增設定 AddPerson
     public function AddPerson(int $card_number, int $door_floor, int $insert_card_id, string $PersonId)
     {
-        // 卡號轉成4H10D格式
-        $four_h10d = $this->convert_four_h10d_card($card_number);
+        $access_number = $card_number;   // 預設卡片編碼就是卡號本身
+        $access_card_type = config('access.access_card_type');
+        if($access_card_type == 1){
+            $access_number = $this->convert_four_h10d_card($card_number);
+        }else if($access_card_type == 2){
+            $access_number = $this->convert_eight_h10d_card($card_number);
+        }
 
         $OrganizeId = $this->get_guest_organize_id();
         // 获取 API 地址
@@ -304,7 +309,7 @@ class AccessService
         $credentials = $this->get_building_plus_credentials();
 
         //----------------------------------------------------------------------------//
-        $reserve_date = date('Y-m-d');
+        $reserve_date = date('Y/m/d');
         // 构建要发送的 JSON 数据
         $jsonData = [
             "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
@@ -313,7 +318,7 @@ class AccessService
             "RealTimeEventPicture" => "",//訪客暫時先不帶考勤照片
             "RecognitionPicture" => "",//訪客暫時先不帶人臉辨識照片
             "PINCode" => "",//數字密碼都先帶不帶
-            "CardIds" => [$four_h10d],//(有限制一定要10碼數字)門禁卡卡號轉4H10D格式碼卡號
+            "CardIds" => [$access_number],//(有限制一定要10碼數字)門禁卡卡號轉4H10D格式碼卡號
             "LicensePlates" => [],//車牌先不帶
             "GroupName" => "",//群組名稱先不帶
             "Email" => "",
