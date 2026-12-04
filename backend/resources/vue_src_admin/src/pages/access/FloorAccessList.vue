@@ -39,7 +39,7 @@
       </el-table-column>
     </el-table>
     <el-dialog v-model="dialogVisible" :title="editingId ? '編輯樓層設定' : '新增樓層設定'" width="760px" :close-on-click-modal="false">
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
+      <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="樓層" prop="floor">
           <el-input-number v-model="form.floor" :min="-10" :max="100" :precision="0" />
           <p class="ds__hint">要和門牌設定的樓層一致，地下樓層填負數。</p>

@@ -73,7 +73,7 @@
       </div>
     </section>
     <el-dialog v-model="addVisible" title="新增訪客卡" width="440px" :close-on-click-modal="false" @opened="cardInput?.focus()">
-      <el-form ref="addRef" :model="addForm" :rules="addRules" label-position="top" @submit.prevent="handleAdd">
+      <el-form ref="addRef" scroll-to-error :model="addForm" :rules="addRules" label-position="top" @submit.prevent="handleAdd">
         <el-form-item label="感應卡號" prop="card_number">
           <el-input ref="cardInput" v-model.trim="addForm.card_number" maxlength="10" inputmode="numeric" placeholder="1～10 位數字" @keyup.enter="handleAdd" />
           <p class="ds__hint">可以直接用讀卡機感應帶入。</p>
@@ -85,7 +85,7 @@
       </template>
     </el-dialog>
     <el-dialog v-model="editVisible" title="修改使用狀態" width="440px" :close-on-click-modal="false">
-      <el-form ref="editRef" :model="editForm" :rules="editRules" label-position="top" @submit.prevent="handleEdit">
+      <el-form ref="editRef" scroll-to-error :model="editForm" :rules="editRules" label-position="top" @submit.prevent="handleEdit">
         <el-form-item label="卡號">{{ editing?.card_number }}</el-form-item>
         <el-form-item label="狀態" prop="status">
           <el-radio-group v-model="editForm.status">

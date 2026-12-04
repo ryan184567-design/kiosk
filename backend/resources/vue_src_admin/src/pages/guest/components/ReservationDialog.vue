@@ -3,7 +3,6 @@
     :model-value="modelValue"
     class="rsv-dialog"
     width="1080px"
-    top="4vh"
     :show-close="false"
     :close-on-click-modal="false"
     @update:model-value="emit('update:modelValue', $event)"
@@ -26,7 +25,7 @@
         <LineIcon name="calendar-check" />
         預約基本資訊
       </h3>
-      <el-form ref="baseFormRef" :model="form" :rules="baseRules" label-width="96px" class="rsv-grid">
+      <el-form ref="baseFormRef" scroll-to-error :model="form" :rules="baseRules" label-width="96px" class="rsv-grid">
         <el-form-item label="預約單號">
           <el-input :model-value="isEdit ? reservation.reservation_id : '系統自動產生'" disabled />
         </el-form-item>
@@ -93,7 +92,7 @@
           <LineIcon name="plus" class="rsv-icon" />{{ editingIndex === null ? '新增來訪者' : '更新來訪者' }}
         </el-button>
       </div>
-      <el-form ref="visitorFormRef" :model="draft" :rules="visitorRules" label-width="96px" class="rsv-grid rsv-grid--column">
+      <el-form ref="visitorFormRef" scroll-to-error :model="draft" :rules="visitorRules" label-width="96px" class="rsv-grid rsv-grid--column">
         <el-form-item label="來訪者姓名" prop="name">
           <el-input v-model="draft.name" maxlength="100" />
         </el-form-item>
@@ -496,10 +495,10 @@ async function handleSubmit(){
   padding: 0;
   margin: 0;
 }
+/* 高度與捲動由 styles/base.css 的全站規則處理，這裡只管內距和底色。 */
 .rsv-dialog .el-dialog__body {
-  max-height: 72vh;
   padding: 16px;
-  overflow-y: auto;
+  margin: 0;
   background: var(--rsv-bg);
 }
 .rsv-dialog .el-dialog__footer {

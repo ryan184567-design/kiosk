@@ -98,7 +98,8 @@ Author: Callum
 Date: 2026-11-19
 Description: 預約管理頁：頁籤(預約列表、待審核、今日預約、行事曆檢視)、篩選、列表、新增／檢視／編輯預約。皆串接真 API(/api/guest/applies)。
 ***************************************** */
-import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import ReservationCalendar from './components/ReservationCalendar.vue';
 import ReservationDialog from './components/ReservationDialog.vue';
@@ -296,8 +297,33 @@ async function refreshAfterChange(){
   page.value = 1;
   loadRows();
 }
+// ── 從頂欄的搜尋框進來(見 layouts/AdminLayout.vue)──
+// 網址帶 ?keyword=…：切回「預約列表」、清掉其他篩選後用這段文字查詢，才不會被先前的狀態或日期條件擋掉結果。
+// 讀完就把網址參數拿掉：重新整理不會再套用一次，已經在這頁時再搜同一段文字也會重新觸發。
+const route = useRoute();
+const router = useRouter();
+// 離開這頁時 route 會先變成下一頁的，那時候的網址參數不是給這頁的，不能處理(更不能把它清掉)。
+const ownPath = route.path;
+function takeSearchRequest(){
+  if(route.path !== ownPath) return null;
+  const { keyword } = route.query;
+  if(typeof keyword !== 'string' || !keyword) return null;
+  router.replace({ path: route.path, query: {} });
+  return keyword;
+}
+function applySearchRequest(keyword){
+  view.value = 'list';
+  Object.assign(filters, { keyword, status: '', range: null });
+  handleSearch();
+}
+watch(() => route.query, () => {
+  const keyword = takeSearchRequest();
+  if(keyword !== null) applySearchRequest(keyword);
+});
 onMounted(() => {
-  loadRows();
+  const keyword = takeSearchRequest();
+  if(keyword === null) loadRows();
+  else applySearchRequest(keyword);
   loadPendingCount();
 });
 </script>

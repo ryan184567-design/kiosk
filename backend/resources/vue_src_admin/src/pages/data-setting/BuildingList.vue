@@ -25,7 +25,7 @@
       </el-table-column>
     </el-table>
     <el-dialog v-model="dialogVisible" title="新增棟別" width="440px" :close-on-click-modal="false">
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
+      <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="棟別名稱" prop="name">
           <el-input v-model="form.name" maxlength="100" placeholder="例如 A 棟" />
         </el-form-item>

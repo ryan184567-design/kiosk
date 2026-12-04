@@ -35,6 +35,11 @@ async function postForm(path, fields){
     return { ok: false, data: null, message: '無法連線到伺服器，請稍後再試' };
   }
   const body = await res.json().catch(() => null);
+  // 超過上傳大小限制時，後端(2026-12-04 `9bb158b` 起)會在 error_message 說明目前上限，直接用它；
+  // 被網頁伺服器(例如 nginx)先擋下的 413、或回應內容根本不是 JSON 時沒有說明，才用這裡的訊息。
+  if (!body?.error_message && (res.status === 413 || (!body && res.ok))) {
+    return { ok: false, data: null, message: '檔案超過伺服器目前允許的上傳大小，請系統管理員調高限制（PHP 的 upload_max_filesize、post_max_size）' };
+  }
   return body?.status
     ? { ok: true, data: body.data, message: '' }
     : { ok: false, data: null, message: failureMessage(res, body, '上傳') };

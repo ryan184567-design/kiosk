@@ -78,3 +78,29 @@ button,
 .el-table .descending .caret-wrapper .sort-caret.descending{
   border-color: var(--el-color-primary);
 }
+
+/* 懸浮視窗(el-dialog)全站統一：最高佔畫面 90%，上下各留 5%；標題和下方按鈕固定，內容超出時只捲中間這一塊，
+   後面的畫面不跟著捲。各視窗不用再自己設 top 或內容高度。全螢幕視窗不受影響。 */
+.el-overlay-dialog .el-dialog:not(.is-fullscreen){
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  margin-top: 5vh;
+  margin-bottom: 0;
+}
+.el-overlay-dialog .el-dialog__header,.el-overlay-dialog .el-dialog__footer{
+  flex: none;
+}
+.el-overlay-dialog .el-dialog__body{
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* 左右多留一點：輸入框的外框不會被裁掉，捲軸也不會貼著欄位。有自訂內距的視窗(例如預約視窗)可以覆蓋。 */
+.el-dialog__body{
+  padding-right: 10px;
+  padding-left: 2px;
+  margin-right: -8px;
+  margin-left: -2px;
+}
