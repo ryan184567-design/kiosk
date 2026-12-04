@@ -55,11 +55,11 @@ class AccessCardService
 
     /**
      * 新增卡片
-     * @param int $card_number
+     * @param string $card_number
      * @throws RuntimeException
      * @return AccessCard
      */
-    public function add(int $card_number)
+    public function add(string $card_number)
     {
         return (new AccessCard)->getConnection()->transaction(function () use ($card_number) {
             // 含軟刪除一起找：已刪除的卡片要還原，不能重新新增（卡號的唯一索引仍佔著）

@@ -527,15 +527,17 @@ class GuestApplyService
                             ->subject('【訪客系統】新訪客預約通知');
                     });
 
-                    // 沒有拋例外，代表寄信呼叫成功，接著做後續狀態更改
-                    $item->update([
-                        'reservation_status' => GuestApply::STATUS_NOTIFIED,
-                    ]);
+
                 } catch (\Throwable $e) {
                     Log::error('sendEmail failed: ' . $email, ['exception' => $e]);
                     $allSuccess = false;
                 }
             }
+
+            // 沒有拋例外，代表寄信呼叫成功，接著做後續狀態更改
+            $item->update([
+                'reservation_status' => GuestApply::STATUS_NOTIFIED,
+            ]);
         }
 
         return $allSuccess;

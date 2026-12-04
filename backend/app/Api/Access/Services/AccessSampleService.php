@@ -323,7 +323,7 @@ class AccessSampleService extends AccessService
 
 
     public function GetSampleOrganize(){
-        return '{"Code":200,"Msg":"成功","Data":[{"OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地"}';
+        return '{"Code":200,"Msg":"成功","Data":[{"OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地"}]}';
     }
     public function GetSampleDevice()
     {
