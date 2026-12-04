@@ -9,6 +9,9 @@
 //   server → staff    session:update   目前訪客狀態（連線時立即補發）
 //   server → all      config:changed   系統設定的前端設定（VITE_*）已變更，訪客螢幕回到首頁時重新載入
 //                                      （由 server/settingsRoutes.js 送出）
+//   server → all      server:hello     { bootId } 連線時送出；bootId 每次啟動服務都不同，
+//                                      畫面重新連線後發現 bootId 改變（服務重新啟動、可能已更新版本）時重新載入
+//   server → visitor  visitor:reload   櫃台要求立即重新整理訪客畫面（由 server/settingsRoutes.js 送出）
 //
 //   證件掃描（server/idscanner）：
 //   visitor → server  idcard:arm       進入身份驗證頁：插入證件即自動掃描
@@ -24,6 +27,9 @@ import { getScanner } from './idscanner/index.js'
 const ROLES = ['visitor', 'staff']
 
 const log = (message) => logger.info('Socket', message)
+
+// 每次啟動服務都不同：畫面據此判斷服務是否重新啟動過（例如更新 dist 後重啟）
+const BOOT_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 export function attachRealtime(httpServer) {
   const io = new Server(httpServer, {
@@ -51,6 +57,7 @@ export function attachRealtime(httpServer) {
     log(`${role} 連線 ${socket.id}（${socket.handshake.address}）`)
     broadcastPresence()
 
+    socket.emit('server:hello', { bootId: BOOT_ID })
     if (role === 'staff') socket.emit('session:update', session)
     const scannerStatus = getScanner()?.getStatus()
     if (scannerStatus) socket.emit('scanner:status', scannerStatus)

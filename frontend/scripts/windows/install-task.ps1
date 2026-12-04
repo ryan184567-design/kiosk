@@ -20,12 +20,25 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 $projectDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $startBat = Join-Path $PSScriptRoot 'start.bat'
 
-$nodeCmd = Get-Command node -ErrorAction SilentlyContinue
-if (-not $nodeCmd) {
-    Write-Error '找不到 node，請先安裝 Node.js'
-    exit 1
+# 服務以 SYSTEM 帳號執行：優先使用系統層級安裝的 Node（C:\Program Files\nodejs），
+# 裝在使用者目錄的 Node（nvm 等）SYSTEM 帳號的 PATH 找不到，開機後服務會起不來
+$systemNode = Join-Path $env:ProgramFiles 'nodejs\node.exe'
+if (Test-Path $systemNode) {
+    $nodeExe = $systemNode
+} else {
+    $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
+    if (-not $nodeCmd) {
+        Write-Error "找不到 node，請先安裝 Node.js LTS（預設路徑 $env:ProgramFiles\nodejs）"
+        exit 1
+    }
+    $nodeExe = $nodeCmd.Source
+    if ($nodeExe -like "$env:SystemDrive\Users\*") {
+        Write-Error ("目前的 node 安裝在使用者目錄：$nodeExe`n" +
+            "（可能是 nvm）開機服務以 SYSTEM 帳號執行，無法使用。`n" +
+            "請安裝 Node.js LTS 到預設路徑 $env:ProgramFiles\nodejs（可與 nvm 並存），再重新執行此腳本。")
+        exit 1
+    }
 }
-$nodeExe = $nodeCmd.Source
 
 if (-not (Test-Path (Join-Path $projectDir 'dist\server.mjs'))) {
     Write-Error '找不到 dist\，請先在專案目錄執行：npm install; npm run build'

@@ -2,11 +2,12 @@
 // 櫃台螢幕：系統設定（直接修改伺服器的 .env；欄位定義由伺服器提供，見 server/envSettings.js）
 import { computed, reactive, ref, watch } from 'vue'
 import { Modal, message } from 'ant-design-vue'
-import { LockOutlined, PoweroffOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { DesktopOutlined, LockOutlined, PoweroffOutlined, PrinterOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import {
   getSettings,
   isServiceUp,
   listPrinterDevices,
+  reloadVisitor,
   restartService,
   saveSettings,
   testPrint,
@@ -246,6 +247,36 @@ function restart() {
   })
 }
 
+// 重新啟動服務按鈕不可用的原因（顯示在滑鼠提示）
+const restartBlockedReason = computed(() => {
+  if (!canEdit.value) return meta.pinRequired ? '請先輸入 PIN 解鎖' : '只能在本機操作（或設定 PIN）'
+  if (!meta.canRestart) return '服務不是由開機自動啟動（start.bat / systemd）執行，無法自動重啟，請手動重新啟動'
+  if (dirty.value) return '有尚未儲存的修改，請先儲存或復原'
+  return ''
+})
+
+const reloading = ref(false)
+function reloadVisitorScreen() {
+  Modal.confirm({
+    title: '重新整理訪客畫面？',
+    content: '訪客畫面會立即重新載入並回到首頁，進行中的訪客報到將被中斷。',
+    okText: '重新整理',
+    cancelText: '取消',
+    centered: true,
+    onOk: async () => {
+      reloading.value = true
+      try {
+        await reloadVisitor(pin.value)
+        message.success('已重新整理訪客畫面')
+      } catch (err) {
+        handleAuthError(err) || message.error(err.message)
+      } finally {
+        reloading.value = false
+      }
+    },
+  })
+}
+
 function close() {
   if (!dirty.value) return (open.value = false)
   Modal.confirm({
@@ -389,16 +420,18 @@ watch(open, (v) => {
 
     <template #footer>
       <div class="footer">
-        <a-button
-          v-if="meta.restartPending.length"
-          danger
-          :disabled="!canEdit || !meta.canRestart || dirty"
-          :loading="restarting"
-          @click="restart"
-        >
-          <PoweroffOutlined /> 重新啟動服務
-        </a-button>
-        <span v-else />
+        <div class="footer__left">
+          <a-tooltip :title="restartBlockedReason || '服務中斷約 10 秒；更新 dist 後也用此按鈕套用新版'">
+            <a-button danger :disabled="!!restartBlockedReason" :loading="restarting" @click="restart">
+              <PoweroffOutlined /> 重新啟動服務
+            </a-button>
+          </a-tooltip>
+          <a-tooltip :title="canEdit ? '訪客畫面立即重新載入並回到首頁' : restartBlockedReason">
+            <a-button :disabled="!canEdit" :loading="reloading" @click="reloadVisitorScreen">
+              <DesktopOutlined /> 重新整理訪客畫面
+            </a-button>
+          </a-tooltip>
+        </div>
         <div class="footer__right">
           <a-button :disabled="!dirty" @click="discard">復原修改</a-button>
           <a-button type="primary" :disabled="!canEdit || !dirty" :loading="saving" @click="save()">
@@ -467,8 +500,10 @@ watch(open, (v) => {
   justify-content: space-between;
   gap: 8px;
 }
+.footer__left,
 .footer__right {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 </style>

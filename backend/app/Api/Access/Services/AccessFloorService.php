@@ -4,10 +4,7 @@ namespace App\Api\Access\Services;
 
 use Illuminate\Support\Carbon;
 use App\Api\Access\Models\AccessFloor;
-// 測試用
-use App\Api\Access\Services\AccessSampleService as AccessService;
-// 正式用
-// use App\Api\Access\Services\AccessService;
+use App\Api\Access\Services\AccessService;
 
 use RuntimeException;
 
@@ -210,7 +207,7 @@ class AccessFloorService
     // 電梯樓層對照整理成 [DeviceId => [樓層代碼 => 樓層名稱]]
     public function GetElevatorFloorsByDeviceId()
     {
-        $elevators = $this->ElevatorSetting();
+        $elevators = $this->accessService->ElevatorSetting();
         $result = [];
         foreach ((array) $elevators as $elevator) {
             $floors = isset($elevator['floors']) ? (array) $elevator['floors'] : [];
@@ -219,36 +216,6 @@ class AccessFloorService
             }
         }
         return $result;
-    }
-
-    // 電梯樓層對照(來源：電梯廠商 EANF 設定的樓層名稱)
-    // device_ids：這部電梯在柏聯 GetDevice() 的 DeviceId(可填多台讀頭)，表單/列表依 DeviceId 對到這部電梯
-    // floors：柏聯 FloorList 的樓層代碼 => 樓層名稱，表單依此產生可到樓層勾選框
-    public function ElevatorSetting(){
-        return
-            [
-                [
-                    'id' => '01',
-                    'name' => '無障礙電梯(左)',
-                    'device_ids' => ['4917b746-9835-47f1-8909-b17462d118cb'], // 無障礙電梯(左)
-                    'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F',
-                        5 => '1F', 6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F', 16 => '12F',
-                        17 => 'RF',
-                    ],
-                ],
-                [
-                    'id' => '02',
-                    'name' => '緊急電梯(右)',
-                    'device_ids' => ['4027176b-ecb9-4fda-aa02-d7ca8437c269'], // 緊急電梯(右)
-                    'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F',
-                        5 => '1F', 6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F', 16 => '12F',
-                    ],
-                ],
-            ];
     }
 
 }

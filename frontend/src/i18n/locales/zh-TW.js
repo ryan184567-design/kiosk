@@ -127,6 +127,7 @@ export default {
   },
   printing: {
     title: '正在列印訪客證...',
+    progress: '正在列印訪客證（第 {current} / {total} 張）...',
     hint: '請稍候，列印完成後將自動顯示下一步',
     badge: '訪客證',
     failTitle: '列印失敗',

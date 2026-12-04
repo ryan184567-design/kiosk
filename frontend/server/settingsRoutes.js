@@ -8,6 +8,7 @@
 //   PUT  /api/settings              儲存 { values: { KEY: 值 } }（只需傳有修改的欄位）
 //   GET  /api/settings/devices      偵測印表機與 COM 埠
 //   POST /api/settings/printer/test 以目前設定測試列印
+//   POST /api/settings/reload-visitor 立即重新整理訪客畫面
 //   POST /api/settings/restart      重新啟動服務（需由 start.bat / systemd 啟動，結束後會自動重啟）
 import { execFile } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -105,6 +106,16 @@ export function createSettingsRouter({ getIo }) {
       logger.error('Printer', `測試列印失敗：${err.message}`)
       res.status(err.status || 500).json({ ok: false, message: err.message })
     }
+  })
+
+  // 立即重新整理訪客畫面（例如畫面異常、更新版本後）
+  router.post('/reload-visitor', requireAuth, (req, res) => {
+    const io = getIo()
+    const online = (io?.sockets.adapter.rooms.get('visitor')?.size || 0) > 0
+    if (!online) return res.status(409).json({ ok: false, message: '訪客螢幕目前未連線' })
+    logger.info('Settings', '由系統設定介面重新整理訪客畫面', { from: req.socket.remoteAddress })
+    io.to('visitor').emit('visitor:reload')
+    res.json({ ok: true })
   })
 
   router.post('/restart', requireAuth, async (req, res) => {

@@ -5,6 +5,8 @@
     placement="bottom-end"
     width="auto"
     popper-class="bell-pop"
+    transition="bell-unfold"
+    :hide-after="0"
     @before-enter="handleOpen"
     @after-leave="open = false"
   >
@@ -149,6 +151,20 @@ function openAll(){
   padding: 0;
   overflow: hidden;
   border-radius: 10px;
+}
+/* 開合動畫：由上往下展開、往上收回（Element Plus 預設只是淡入淡出）。用 clip-path 慢慢露出面板，內容不會被壓扁；
+   左右與下方留 -24px，陰影才不會被裁掉。 */
+.bell-pop.bell-unfold-enter-active,
+.bell-pop.bell-unfold-leave-active{
+  transition: clip-path var(--app-transition-duration) var(--app-transition-timing);
+}
+.bell-pop.bell-unfold-enter-from,
+.bell-pop.bell-unfold-leave-to{
+  clip-path: inset(0 -24px 100% -24px);
+}
+.bell-pop.bell-unfold-enter-to,
+.bell-pop.bell-unfold-leave-from{
+  clip-path: inset(0 -24px -24px -24px);
 }
 .bell{
   display: flex;

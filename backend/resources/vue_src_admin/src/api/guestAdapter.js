@@ -70,6 +70,23 @@ export function buildListQuery(params = {}, status = '') {
     per_page: params.per_page ?? -1,
   }).toString();
 }
+// 來訪事由：後端的預約列表沒有這個篩選參數，由前端比對每筆的 visit_reason(字典數值)。
+export function hasVisitReason(reason){
+  return reason !== undefined && reason !== null && reason !== '';
+}
+// 沒指定事由時原樣回傳。
+export function filterByVisitReason(items, reason){
+  if(!hasVisitReason(reason))return items;
+  return items.filter((item) => item.visit_reason !== null && Number(item.visit_reason) === Number(reason));
+}
+// 在前端算符合條件的筆數(審核頁統計卡片用)：status(數字或陣列，不帶＝不限)、date_from／date_to(來訪日期，含頭尾)，
+// 規則同預約列表 API 的同名參數。
+export function countMatching(items, { status, date_from, date_to } = {}){
+  const statuses = normalizeStatuses(status);
+  return items.filter((item) => (!statuses.length || statuses.includes(Number(item.reservation_status)))
+    && (!date_from || item.visit_date >= date_from)
+    && (!date_to || item.visit_date <= date_to)).length;
+}
 // 多個狀態分次查詢(各自不分頁)後合併：依預約日期＋開始時間排序，再自己分頁。
 // 後端一次只能查一個狀態，審核頁的「待審核」(0、1)與訪客記錄(40、50)要靠這個。
 // sort_by：'visit'(預設，預約日期＋開始時間)、'created_at'(申請時間，審核頁用)或 'reservation_id'(預約單號，預約列表用)；

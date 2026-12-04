@@ -68,7 +68,7 @@
             <el-select v-model="row.AccessScheduleId" class="flr__schedule" filterable allow-create default-first-option placeholder="選擇通行時間" aria-label="通行時間">
               <el-option v-for="s in schedules" :key="s.ScheduleId" :label="scheduleLabel(s)" :value="s.ScheduleId" :title="s.WeekSummary" />
             </el-select>
-            <el-button link type="danger" title="移除這台卡機" aria-label="移除這台卡機" @click="form.controls.splice(i, 1)">
+            <el-button link type="danger" title="移除這臺卡機" aria-label="移除這臺卡機" @click="form.controls.splice(i, 1)">
               <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </el-button>
           </div>
@@ -234,7 +234,7 @@ async function handleSave(){
       .map(([DeviceId, floors]) => ({ DeviceId, Floors: [...floors].sort((a, b) => a - b) }));
     const floorList = [...lifts, ...keptLifts];
     if(!floorList.length && !form.controls.length){
-      ElMessage.warning('請至少勾選一個電梯樓層，或新增一台梯控卡機');
+      ElMessage.warning('請至少勾選一個電梯樓層，或新增一臺梯控卡機');
       return;
     }
     const controls = form.controls.map((c) => ({ ...c, DeviceId: String(c.DeviceId).trim(), AccessScheduleId: String(c.AccessScheduleId).trim() }));

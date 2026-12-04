@@ -1,0 +1,21 @@
+{
+    "code": "ad_manage",
+    "name": "廣告管理",
+    "description": "廣告投放素材",
+    "is_core": false,
+    "sort": 99,
+    "depends": [],
+    "menus": [
+        {
+            "portal": "admin",
+            "key": "ad_manage",
+            "title": "廣告素材管理",
+            "subtitle": null,
+            "icon": "Menu",
+            "path": "/ad_manage/index",
+            "permission_code": "api.ad_manage.index",
+            "group": "group-ad",
+            "sort": 0
+        }
+    ]
+}

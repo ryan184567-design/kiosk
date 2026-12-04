@@ -71,8 +71,8 @@ class AccessService
     // 組織裝置(例如住戶的電梯)只對同組織人員生效，要讓訪客使用某組織的裝置時，改這個 ID 即可
     protected function get_guest_organize_id()
     {
-        $organizeId = env('BUILDINGPLUS_ORGANIZE_ID');
-        return !empty($organizeId) ? $organizeId : $this->GetOrganize("訪客");
+        $organizeId = env('BUILDINGPLUS_ORGANIZE_ID', '100e1b53-cfa4-4b8e-a978-095ff7695b70');
+        return !empty($organizeId) ? $organizeId : $this->GetOrganize("義享天地");
     }
 
     // 獲取 Building+ API 地址
@@ -292,8 +292,13 @@ class AccessService
     //人員新增設定 AddPerson
     public function AddPerson(int $card_number, int $door_floor, int $insert_card_id, string $PersonId)
     {
-        // 卡號轉成4H10D格式
-        $four_h10d = $this->convert_four_h10d_card($card_number);
+        $access_number = $card_number;   // 預設卡片編碼就是卡號本身
+        $access_card_type = config('access.access_card_type');
+        if($access_card_type == 1){
+            $access_number = $this->convert_four_h10d_card($card_number);
+        }else if($access_card_type == 2){
+            $access_number = $this->convert_eight_h10d_card($card_number);
+        }
 
         $OrganizeId = $this->get_guest_organize_id();
         // 获取 API 地址
@@ -304,7 +309,7 @@ class AccessService
         $credentials = $this->get_building_plus_credentials();
 
         //----------------------------------------------------------------------------//
-        $reserve_date = date('Y-m-d');
+        $reserve_date = date('Y/m/d');
         // 构建要发送的 JSON 数据
         $jsonData = [
             "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
@@ -313,7 +318,7 @@ class AccessService
             "RealTimeEventPicture" => "",//訪客暫時先不帶考勤照片
             "RecognitionPicture" => "",//訪客暫時先不帶人臉辨識照片
             "PINCode" => "",//數字密碼都先帶不帶
-            "CardIds" => [$four_h10d],//(有限制一定要10碼數字)門禁卡卡號轉4H10D格式碼卡號
+            "CardIds" => [$access_number],//(有限制一定要10碼數字)門禁卡卡號轉4H10D格式碼卡號
             "LicensePlates" => [],//車牌先不帶
             "GroupName" => "",//群組名稱先不帶
             "Email" => "",
@@ -433,5 +438,64 @@ class AccessService
         }
 
         return true;
+    }
+
+    // 電梯樓層對照(來源：電梯廠商 EANF 設定的樓層名稱)
+    // device_ids：這部電梯在柏聯 GetDevice() 的 DeviceId(可填多台讀頭)，表單/列表依 DeviceId 對到這部電梯
+    // floors：柏聯 FloorList 的樓層代碼 => 樓層名稱，表單依此產生可到樓層勾選框
+    public function ElevatorSetting(){
+        return
+            [
+                [
+                    'id' => '01',
+                    'name' => '電梯13(全開)',
+                    'device_ids' => ['f41ef1db-17aa-44c6-9361-6f1e9beec469'], #電梯13
+                    'floors' => [
+                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F', 5 => '1F',
+                        6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
+                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F',
+                        16 => '12F', 17 => '13F', 18 => '14F', 19 => '15F', 20 => '16F',
+                        21 => '17F', 22 => '18F', 23 => '19F', 24 => '20F', 25 => '21F',
+                        26 => '22F', 27 => '23F', 28 => '24F', 29 => '25F', 30 => '26F',
+                        31 => '27F', 32 => '28F'
+                    ],
+                ],
+                [
+                    'id' => '02',
+                    'name' => '電梯15(南山22-26)',
+                    'device_ids' => ['fa071f5b-21db-459d-b6eb-e88269c061a1'], #電梯15
+                    'floors' => [
+                        9 => '22F', 10 => '23F', 11 => '24F', 12 => '25F', 93 => '26F'
+                    ],
+                ],
+                [
+                    'id' => '03',
+                    'name' => '電梯16(訪客)',
+                    'device_ids' => ['ae92e658-cfa6-4da9-a03a-fb941e84c013'], #電梯16
+                    'floors' => [],
+                ],
+                [
+                    'id' => '04',
+                    'name' => '電梯17(單數)',
+                    'device_ids' => ['f4578883-f1a6-4d8e-9701-c54575cc2607'], #電梯17
+                    'floors' => [
+                        1 => 'B4F', 3 => 'B2F', 5 => '1F', 7 => '3F', 9 => '5F',
+                        11 => '7F', 13 => '9F', 15 => '11F', 17 => '13F', 19 => '15F',
+                        21 => '17F', 23 => '19F', 25 => '21F', 27 => '23F', 29 => '25F',
+                        31 => '27F'
+                    ],
+                ],
+                [
+                    'id' => '05',
+                    'name' => '電梯18(雙數)',
+                    'device_ids' => ['d0e5b2cd-033e-4fd9-addc-86b947037f46'], #電梯18
+                    'floors' => [
+                        2 => 'B3F', 4 => 'B2F', 6 => '2F', 8 => '4F', 10 => '6F',
+                        12 => '8F', 14 => '10F', 16 => '12F', 18 => '14F', 20 => '16F',
+                        22 => '18F', 24 => '20F', 26 => '22F', 28 => '24F', 30 => '26F',
+                        32 => '28F'
+                    ],
+                ],
+            ];
     }
 }

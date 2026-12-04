@@ -12,7 +12,7 @@
       <el-button type="primary" @click="openCreate"><i class="fa-solid fa-user-plus emp-btn-icon" aria-hidden="true"></i>新增員工</el-button>
     </div>
     <p class="emp-hint">
-      審核者可以審核本公司的訪客預約；一般員工只能登記與管理預約。公司管理員帳號由大樓管理後台建立。
+      審核者可以審核本公司的訪客預約；一般員工只能登記與管理預約。公司管理員帳號由大樓管理後臺建立。
     </p>
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="emp-alert" />
     <el-table v-loading="loading" :data="items" empty-text="沒有符合條件的員工">
@@ -34,7 +34,7 @@
             <el-button link type="primary" @click="openPassword(row)">重設密碼</el-button>
             <el-button link type="danger" @click="handleRemove(row)">移除</el-button>
           </template>
-          <span v-else class="emp-muted">由後台管理</span>
+          <span v-else class="emp-muted">由後臺管理</span>
         </template>
       </el-table-column>
     </el-table>

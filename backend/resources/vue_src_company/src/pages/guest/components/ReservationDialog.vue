@@ -147,7 +147,7 @@
           <el-checkbox v-model="form.is_email_notify">Email 通知受訪人</el-checkbox>
           <div class="rsv-notify__remind">
             <el-checkbox v-model="form.is_auto_remind">到訪前自動提醒</el-checkbox>
-            <el-tooltip content="核准後系統會自動寄速通碼給名單中第一位來訪者，不受勾選影響；Email 通知只在新增預約時寄給受訪公司管理者；到訪前提醒目前只儲存設定，不會發送" placement="top">
+            <el-tooltip content="核准後系統會自動寄速通碼給名單中第一位來訪者，不受勾選影響；Email 通知只在新增預約時寄給受訪公司管理者；到訪前提醒會在速通碼寄出後，依設定時間寄給名單中第一位來訪者" placement="top">
               <LineIcon name="info" class="rsv-notify__hint" />
             </el-tooltip>
             <el-select v-model="form.remind_time" :disabled="!form.is_auto_remind" class="rsv-notify__select">

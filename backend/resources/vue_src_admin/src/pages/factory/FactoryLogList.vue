@@ -124,7 +124,7 @@ Description: App 記錄搜尋（依 app_id、業務模塊、具體方法、結�
 import { computed, onMounted, reactive, ref } from 'vue';
 import { fetchLogDetail, fetchLogs } from '../../api/factory';
 
-const typeLabels = { token: '簽發 token', scope_denied: '權限被拒', call: 'API 呼叫', admin: '後台操作' };
+const typeLabels = { token: '簽發 token', scope_denied: '權限被拒', call: 'API 呼叫', admin: '後臺操作' };
 
 const logs = ref([]);
 const loading = ref(false);

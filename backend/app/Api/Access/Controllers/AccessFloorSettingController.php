@@ -6,10 +6,7 @@ use App\Support\Http\Controllers\BaseApiController;
 use Illuminate\Http\Request;
 
 use App\Api\Access\Services\AccessFloorService;
-// 測試用
-use App\Api\Access\Services\AccessSampleService as AccessService;
-// 正式用
-// use App\Api\Access\Services\AccessService;
+use App\Api\Access\Services\AccessService;
 use App\Api\Access\Models\AccessFloor;
 
 class AccessFloorSettingController extends BaseApiController

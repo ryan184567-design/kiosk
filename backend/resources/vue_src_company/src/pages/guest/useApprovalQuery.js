@@ -14,9 +14,9 @@ import { todayString, weekRange } from './format';
 //    永遠同步。點卡片＝切到那個狀態；再點一次已選取的卡片＝取消，回到「全部」。
 // 2. 日期組：「今日訪客、本週訪客」套用「來訪日期」。點卡片＝填入今天／本週；
 //    再點一次已選取的卡片＝取消來訪日期。**不會動到狀態組。**
-// 3. 篩選列上的輸入(關鍵字、來訪日期、申請日期)在按「查詢」之前只是草稿。
-//    (來訪事由篩選與排序：後端的預約列表沒有，2026-11-23 改接真 API 時拿掉了。
-//     申請日期：預約列表沒有，只有審核 API 有，2026-11-25 起靠審核 API 篩，見 api/guest.js。)
+// 3. 篩選列上的輸入(關鍵字、來訪日期、申請日期、來訪事由)在按「查詢」之前只是草稿。
+//    (申請日期：預約列表沒有，只有審核 API 有，2026-11-25 起靠審核 API 篩。
+//     來訪事由：後端兩支 API 都沒有，2026-12-03 起由前端篩。做法都在 api/guest.js。)
 //    點卡片、點頁籤、按查詢都算「重新查詢」，會一併套用篩選列上目前看到的條件，
 //    所以查完之後，列表一定等於畫面上看到的所有條件。
 // 4. 換頁、改每頁筆數、切換「申請時間」排序只是看同一批結果，不會套用還沒按查詢的草稿；排序會回到第 1 頁。
@@ -36,7 +36,7 @@ export const QUICK_RANGES = {
   week: () => weekRange(),
 };
 function emptyFilters(){
-  return { keyword: '', visit_range: null, created_range: null };
+  return { keyword: '', visit_range: null, created_range: null, visit_reason: '' };
 }
 // 複製一份篩選條件（日期是陣列，要另外複製，避免草稿與已套用的條件共用同一個陣列）。
 function copyFilters(source){
@@ -44,6 +44,7 @@ function copyFilters(source){
     keyword: source.keyword,
     visit_range: source.visit_range ? [...source.visit_range] : null,
     created_range: source.created_range ? [...source.created_range] : null,
+    visit_reason: source.visit_reason,
   };
 }
 // 來訪日期剛好是今天／本週時，回傳 'today'／'week'，否則 null。
@@ -114,6 +115,8 @@ export function useApprovalQuery({ reloadAll, reloadList }){
       // 申請日期（預約單建立的日期）。
       created_from: applied.created_range?.[0],
       created_to: applied.created_range?.[1],
+      // 來訪事由（字典數值；沒選或清除後是空值）。
+      visit_reason: applied.visit_reason ?? '',
     };
   }
   function listParams(){
