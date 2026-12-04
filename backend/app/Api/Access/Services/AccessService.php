@@ -229,10 +229,21 @@ class AccessService
     protected function split_devices_by_type(array $accessControlList, array $floorList)
     {
         $deviceOrganizeIds = [];
+        $accessModeByDevice = [];
 
         foreach ((array) $this->GetDevice() as $device) {
             if (isset($device->DeviceId)) {
                 $deviceOrganizeIds[$device->DeviceId] = isset($device->OrganizeId) ? (string) $device->OrganizeId : '';
+            }
+        }
+
+        // 建立 DeviceId => EleGroupId 對照表
+        $eleGroupIdByDevice = [];
+        foreach ($this->ElevatorSetting() as $elevator) {
+            if (!empty($elevator['device_ids']) && !empty($elevator['EleGroupId'][0])) {
+                foreach ($elevator['device_ids'] as $devId) {
+                    $eleGroupIdByDevice[$devId] = (string) $elevator['EleGroupId'][0];
+                }
             }
         }
 
@@ -241,32 +252,56 @@ class AccessService
         };
 
         $result = [
-            'organize' => ['AccessControlList' => [], 'FloorList' => []],
-            'share' => ['AccessControlList' => [], 'FloorList' => []],
+            'organize' => ['AccessControlList' => [], 'FloorList' => [], 'EleGroupList' => []],
+            'share' => ['AccessControlList' => [], 'FloorList' => [], 'EleGroupList' => []],
         ];
+
         foreach ((array) $accessControlList as $row) {
             if (!isset($row['DeviceId'])) {
                 continue;
             }
 
-            $result[$isShare($row['DeviceId']) ? 'share' : 'organize']['AccessControlList'][] = $row;
+            $deviceId = $row['DeviceId'];
+            if (isset($row['AccessMode'])) {
+                $accessModeByDevice[$deviceId] = $row['AccessMode'];
+            }
+
+            $result[$isShare($deviceId) ? 'share' : 'organize']['AccessControlList'][] = $row;
         }
+
         foreach ((array) $floorList as $floorItem) {
             if (!isset($floorItem['DeviceId'])) {
                 continue;
             }
 
-            $result[$isShare($floorItem['DeviceId']) ? 'share' : 'organize']['FloorList'][] = $floorItem;
+            $deviceId = $floorItem['DeviceId'];
+            $targetKey = $isShare($deviceId) ? 'share' : 'organize';
+
+            $result[$targetKey]['FloorList'][] = $floorItem;
+
+            if (isset($eleGroupIdByDevice[$deviceId])) {
+                $result[$targetKey]['EleGroupList'][] = [
+                    'DeviceId'   => $deviceId,
+                    'AccessMode' => $accessModeByDevice[$deviceId] ?? 2,
+                    'EleGroupId' => $eleGroupIdByDevice[$deviceId],
+                ];
+            }
         }
 
-        // 沒有任何裝置時維持原本的空物件格式
+        // 沒有任何資料時維持原本的空物件格式
         foreach ($result as $key => $section) {
-            if (empty($section['AccessControlList']) && empty($section['FloorList'])) {
+            if (
+                empty($section['AccessControlList']) &&
+                empty($section['FloorList']) &&
+                empty($section['EleGroupList'])
+            ) {
                 $result[$key] = (object) [];
             }
         }
+
         return $result;
     }
+
 
     // 取得指定樓層的訪客卡片門禁權限設定(本地資料庫)，查無設定回傳 null
     public function GetFloorAccess(int $floor)
@@ -440,6 +475,18 @@ class AccessService
         return true;
     }
 
+    protected function get_ele_group_id_by_device(string $deviceId): ?string
+    {
+        foreach ($this->ElevatorSetting() as $elevator) {
+            if (!empty($elevator['device_ids']) && in_array($deviceId, $elevator['device_ids'], true)) {
+                if (!empty($elevator['EleGroupId']) && is_array($elevator['EleGroupId'])) {
+                    return (string) $elevator['EleGroupId'][0];
+                }
+            }
+        }
+
+        return null;
+    }
     // 電梯樓層對照(來源：電梯廠商 EANF 設定的樓層名稱)
     // device_ids：這部電梯在柏聯 GetDevice() 的 DeviceId(可填多台讀頭)，表單/列表依 DeviceId 對到這部電梯
     // floors：柏聯 FloorList 的樓層代碼 => 樓層名稱，表單依此產生可到樓層勾選框
