@@ -80,9 +80,9 @@ class AdvertisementController extends BaseApiController
         return [
             'title' => 'string|max:100',
             'duration' => 'nullable|integer|min:1|max:3600',
-            // 'is_enabled' => 'boolean',
-            // 'start_at' => 'nullable|date_format:Y-m-d H:i:s',
-            // 'end_at' => 'nullable|date_format:Y-m-d H:i:s',
+            'is_enabled' => 'boolean',
+            'start_at' => 'nullable|date_format:Y-m-d H:i:s',
+            'end_at' => 'nullable|date_format:Y-m-d H:i:s',
             'daily_start' => 'nullable|date_format:H:i',
             'daily_end' => 'nullable|date_format:H:i',
             'weekdays' => 'nullable|array|max:7',
