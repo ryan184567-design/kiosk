@@ -61,6 +61,10 @@ export default defineConfig({
       '/api': {
         target: `http://localhost:${process.env.PORT || 3000}`,
       },
+      // 廣告素材（本機服務從後端下載到 data/ads）
+      '/ads-media': {
+        target: `http://localhost:${process.env.PORT || 3000}`,
+      },
     },
   },
   preview: {

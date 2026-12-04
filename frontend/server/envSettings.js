@@ -259,6 +259,39 @@ export const SCHEMA = [
     ],
   },
   {
+    id: 'ads',
+    title: '廣告',
+    fields: [
+      {
+        key: 'ADS_ENABLED',
+        label: '同步廣告',
+        type: 'switch',
+        default: 'true',
+        apply: 'live',
+        help: '從後端下載廣告素材到本機（data/ads），斷網時仍可播放；App 需授權 advertisement.sync、advertisement.file',
+      },
+      {
+        key: 'ADS_SYNC_MINUTES',
+        label: '同步間隔（分鐘）',
+        type: 'number',
+        min: 1,
+        max: 1440,
+        default: 5,
+        apply: 'restart',
+      },
+      {
+        key: 'VITE_AD_IDLE_SECONDS',
+        label: '首頁閒置多久播放廣告（秒）',
+        type: 'number',
+        min: 0,
+        max: 3600,
+        default: 30,
+        apply: 'reload',
+        help: '訪客螢幕停在首頁無操作多久後全螢幕播放廣告，點一下畫面即回到首頁；0 = 不播放',
+      },
+    ],
+  },
+  {
     id: 'factory',
     title: '後端 API',
     fields: [
@@ -614,6 +647,7 @@ export function getClientConfig() {
   const env = process.env
   return {
     idleSeconds: Number(env.VITE_IDLE_SECONDS) || 120,
+    adIdleSeconds: Number.isFinite(Number(env.VITE_AD_IDLE_SECONDS ?? 30)) ? Number(env.VITE_AD_IDLE_SECONDS ?? 30) : 30,
     passCodeLength: Number(env.VITE_PASS_CODE_LENGTH) || 10,
     debug: String(env.VITE_DEBUG).trim().toLowerCase() === 'true',
     logLevel: String(env.VITE_LOG_LEVEL || 'info').trim().toLowerCase(),

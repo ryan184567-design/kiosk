@@ -12,6 +12,8 @@ import {
   SettingOutlined,
   StopOutlined,
   WifiOutlined,
+  ApiOutlined,
+  CloudSyncOutlined,
 } from '@ant-design/icons-vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import SettingsDrawer from '@/components/SettingsDrawer.vue'
@@ -33,6 +35,27 @@ const scannerTag = computed(() => {
   if (!s.connected) return { color: 'red', text: '未連線' }
   const reason = { OCCUPIED: '被其他程式佔用', NO_DEVICE: '未偵測到掃描器', NO_SOURCE: '無法判斷掃描來源' }[s.errorCode]
   return { color: 'red', text: reason || '未就緒' }
+})
+
+// 後端連線狀態與離線暫存（伺服器 network:status，見 server/network.js、server/offlineQueue.js）
+const backendTag = computed(() => {
+  const n = realtime.network
+  if (!realtime.connected || !n) return { color: 'default', text: '—', title: '' }
+  if (!n.configured) return { color: 'orange', text: '未設定', title: '尚未設定後端網址（系統設定 → 後端 API）' }
+  if (!n.online) return { color: 'red', text: '中斷（訪客暫停服務）', title: n.lastError || '' }
+  return { color: 'green', text: '正常', title: '' }
+})
+const queueTag = computed(() => {
+  const q = realtime.network?.queue
+  if (!q || (!q.pending && !q.failed)) return null
+  const parts = []
+  if (q.pending) parts.push(`待同步 ${q.pending} 筆`)
+  if (q.failed) parts.push(`同步失敗 ${q.failed} 筆`)
+  return {
+    color: q.failed ? 'red' : 'orange',
+    text: parts.join('、'),
+    title: q.failed ? '被後端拒絕的資料存於 data/offline-failed.json，請人工處理' : q.lastError || '',
+  }
 })
 
 // ── 訪客狀態（由訪客螢幕同步） ──
@@ -126,6 +149,12 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
         </a-tag>
         <a-tag :color="realtime.presence.visitor ? 'green' : 'orange'">
           <DesktopOutlined /> 訪客螢幕：{{ realtime.presence.visitor ? '在線' : '離線' }}
+        </a-tag>
+        <a-tag :color="backendTag.color" :title="backendTag.title">
+          <ApiOutlined /> 後端：{{ backendTag.text }}
+        </a-tag>
+        <a-tag v-if="queueTag" :color="queueTag.color" :title="queueTag.title">
+          <CloudSyncOutlined /> 離線暫存：{{ queueTag.text }}
         </a-tag>
         <a-tag :color="scannerTag.color" :title="realtime.scanner?.error || realtime.scanner?.device || ''">
           <IdcardOutlined /> 掃描器：{{ scannerTag.text }}

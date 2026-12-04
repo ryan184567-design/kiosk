@@ -8,6 +8,8 @@ import { visit } from '@/stores/visit'
 
 const floor = visit.walkIn.floor
 const company = visit.walkIn.company
+// 連不到後端時資料先暫存於本機，連線恢復後才會送出通知
+const queued = visit.registration?.status === 'queued'
 const { remaining, finish } = useCountdownHome(15)
 </script>
 
@@ -18,7 +20,7 @@ const { remaining, finish } = useCountdownHome(15)
       status="sent"
       compact
       :title="$t('walkIn.doneTitle')"
-      :hint="$t('walkIn.doneHint')"
+      :hint="queued ? $t('walkIn.queuedHint') : $t('walkIn.doneHint')"
     >
       <div v-if="company" class="target">
         <span>{{ $t('walkIn.visitTo') }}</span>

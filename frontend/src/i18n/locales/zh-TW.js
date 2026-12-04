@@ -78,6 +78,7 @@ export default {
     doneTitle: '已通知受訪公司',
     doneHint:
       '您的訪客資料已送出，\n系統已發送通知 Email 給受訪公司，\n請於大廳稍候，待受訪公司同意後，\n將另行通知您。',
+    queuedHint: '網路暫時中斷，您的資料已暫存於訪客機，\n網路恢復後將自動送出並通知受訪公司。\n請於大廳稍候，或洽櫃台人員協助。',
     countdown: '{n} 秒後自動返回首頁',
   },
   identity: {
@@ -154,6 +155,7 @@ export default {
     processing: '離場處理中...',
     successTitle: '離場完成',
     successHint: '感謝您的蒞臨，祝您有美好的一天！',
+    queuedHint: '網路暫時中斷，離場資料已暫存，網路恢復後將自動同步。感謝您的蒞臨！',
     visitor: '訪客',
     time: '離場時間',
     lockerReminder: '請記得至 {slot} 號格位取回您的證件',
@@ -173,6 +175,17 @@ export default {
       },
       failed: { title: '離場失敗', hint: '系統暫時無法處理，請稍後再試或洽櫃台人員協助' },
     },
+  },
+  offline: {
+    title: '網路連線中斷',
+    hint: '目前暫停服務，網路恢復後將自動繼續。\n如需協助，請洽櫃台人員。',
+    local: '無法連線到訪客機服務',
+    pending: '有 {n} 筆資料暫存於本機，連線恢復後自動同步',
+    retry: '重新檢查',
+    checking: '檢查中...',
+  },
+  ads: {
+    touchToStart: '請觸碰螢幕開始使用',
   },
   notFound: {
     title: '找不到此頁面',

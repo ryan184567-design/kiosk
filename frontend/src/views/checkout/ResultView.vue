@@ -67,7 +67,7 @@ onMounted(async () => {
       v-else-if="state === 'success'"
       status="success"
       :title="$t('checkOut.successTitle')"
-      :hint="$t('checkOut.successHint')"
+      :hint="result?.queued ? $t('checkOut.queuedHint') : $t('checkOut.successHint')"
     >
       <div class="info">
         <div v-if="result?.visitorName" class="info__row">

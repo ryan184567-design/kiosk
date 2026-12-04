@@ -50,3 +50,6 @@ $RECYCLE.BIN/
 # ── Claude Code 個人設定 ──
 .claude/settings.local.json
 
+
+# ── 本機資料（離線暫存、廣告素材，見 server/paths.js DATA_DIR） ──
+data/

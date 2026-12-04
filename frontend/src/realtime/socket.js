@@ -9,6 +9,7 @@ export const realtime = reactive({
   connected: false, // 是否已連上伺服器
   presence: { visitor: false, staff: false }, // 兩端螢幕是否在線
   scanner: null, // 證件掃描器狀態 { type, connected, ready, device, armed, scanning, error }
+  network: null, // 後端連線狀態 { configured, online, since, lastError, queue: { pending, failed } }（見 server/network.js）
   bootId: null, // 本機服務這次啟動的識別碼
   serverRestarted: false, // 開啟頁面後本機服務曾重新啟動（可能已更新版本），訪客螢幕據此在回到首頁時重新載入
 })
@@ -38,6 +39,10 @@ export function connectRealtime(role) {
   socket.on('scanner:status', (s) => {
     realtime.scanner = s
   })
+  socket.on('network:status', (n) => {
+    if (realtime.network?.online !== n?.online) debug('Socket', `後端連線：${n?.online ? '正常' : '中斷'}`, n)
+    realtime.network = n
+  })
   // 重新連線後 bootId 改變 = 本機服務重新啟動過（例如更新 dist 後重啟）
   //   櫃台螢幕：立即重新載入取得新版畫面
   //   訪客螢幕：標記後由 visitorSync 在回到首頁時重新載入，避免中斷報到
@@ -50,7 +55,7 @@ export function connectRealtime(role) {
     realtime.bootId = bootId || realtime.bootId
   })
   socket.onAny((event, ...args) => {
-    if (event !== 'presence' && event !== 'scanner:status') debug('Socket', `← ${event}`, ...args)
+    if (!['presence', 'scanner:status', 'network:status'].includes(event)) debug('Socket', `← ${event}`, ...args)
   })
   return socket
 }

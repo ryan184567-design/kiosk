@@ -6,6 +6,11 @@ import jaJP from 'ant-design-vue/es/locale/ja_JP'
 import { currentLocale } from '@/i18n'
 import { useIdleReset } from '@/composables/useIdleReset'
 import { appConfig } from '@/config'
+import OfflineOverlay from '@/components/OfflineOverlay.vue'
+import AdScreensaver from '@/components/AdScreensaver.vue'
+
+// 同一個前端提供兩種畫面：/staff 為櫃台螢幕（不顯示離線提示與廣告），其餘為訪客螢幕
+const isVisitor = !location.pathname.startsWith('/staff')
 
 const ANTD_LOCALES = { 'zh-TW': zhTW, en: enUS, ja: jaJP }
 const antdLocale = computed(() => ANTD_LOCALES[currentLocale.value] || zhTW)
@@ -31,5 +36,11 @@ useIdleReset(appConfig.idleSeconds)
         <component :is="Component" />
       </transition>
     </router-view>
+    <template v-if="isVisitor">
+      <!-- 網路中斷時暫停所有作業（src/composables/useConnectivity.js） -->
+      <OfflineOverlay />
+      <!-- 首頁閒置時播放廣告（.env VITE_AD_IDLE_SECONDS） -->
+      <AdScreensaver :idle-seconds="appConfig.adIdleSeconds" />
+    </template>
   </a-config-provider>
 </template>

@@ -14,6 +14,7 @@
 import crypto from 'node:crypto'
 import { Router } from 'express'
 import { logger } from './logger.js'
+import { isOnline, reportFailure, reportSuccess } from './network.js'
 
 const TOKEN_PATH = '/api/factory/token'
 // token 提前多久視為過期（秒），避免送出途中剛好過期
@@ -68,11 +69,13 @@ async function fetchJson(url, { method = 'GET', headers = {}, body, timeoutMs })
     })
   } catch (err) {
     const timedOut = err?.name === 'TimeoutError'
+    reportFailure(timedOut ? '連線逾時' : err?.cause?.code || err.message)
     throw new FactoryError(timedOut ? '連線後端逾時' : `無法連線到後端：${err?.cause?.code || err.message}`, {
       status: timedOut ? 504 : 502,
       cause: err,
     })
   }
+  reportSuccess()
   const text = await res.text()
   let data = null
   try {
@@ -114,10 +117,13 @@ async function requestToken(config, retried = false) {
   throw new FactoryError(`後端認證失敗：${message}`, { status: res.status === 429 ? 429 : 401, errorCode: res.data?.error_code ?? -3 })
 }
 
-/** 取得有效的 token（快取到快過期為止） */
-async function getToken(config, { force = false } = {}) {
+/**
+ * 取得有效的 token（快取到快過期為止）
+ * @param {{ force?: boolean, minTtlMs?: number }} opts  minTtlMs：剩餘效期不足時先換新的（下載大檔前使用）
+ */
+async function getToken(config, { force = false, minTtlMs = 0 } = {}) {
   const key = configKey(config)
-  if (!force && cached && cached.configKey === key && cached.expiresAt > Date.now()) return cached.token
+  if (!force && cached && cached.configKey === key && cached.expiresAt > Date.now() + minTtlMs) return cached.token
   if (!pending) {
     pending = requestToken(config)
       .then((t) => {
@@ -139,7 +145,7 @@ async function getToken(config, { force = false } = {}) {
  * @param {string} path  /api/factory 之後的路徑，例 /guest/slot
  * @returns {Promise<{ status: number, data: any }>}
  */
-export async function callFactory(method, path, { query, body } = {}) {
+function requireConfig() {
   const config = getConfig()
   if (!config.base || !config.appId || !config.secret || !config.kioskId) {
     throw new FactoryError('尚未設定後端 API（FACTORY_API_BASE / FACTORY_APP_ID / FACTORY_APP_SECRET / FACTORY_KIOSK_ID）', {
@@ -147,6 +153,11 @@ export async function callFactory(method, path, { query, body } = {}) {
       errorCode: -2,
     })
   }
+  return config
+}
+
+export async function callFactory(method, path, { query, body } = {}) {
+  const config = requireConfig()
 
   // 訪客機編號 kiosk_id：GET／DELETE 放 query string，POST／PUT 放請求內容（後端只看對應的位置，不放標頭）；
   // 一律以本機設定為準，覆蓋瀏覽器傳來的同名參數
@@ -179,8 +190,56 @@ export async function callFactory(method, path, { query, body } = {}) {
   return { status: res.status, data: res.data }
 }
 
-/** 代理路由：掛在 /api/factory，只轉送白名單內的 API，原樣回傳後端狀態碼與 JSON */
-export function createFactoryRouter() {
+/**
+ * 以 App 身份下載後端檔案（GET，回傳原始 Response，不解析 JSON），收到 401 時重新換取 token 並重試一次
+ * 用於廣告素材下載（server/ads.js）：自動帶 kiosk_id（query string）
+ * @param {string} path  /api/factory 之後的路徑，例 /advertisement/files/3
+ * @param {{ query?: object, headers?: object, signal?: AbortSignal, minTokenTtlMs?: number }} opts
+ * @returns {Promise<Response>}
+ */
+export async function factoryFetch(path, { query, headers = {}, signal, minTokenTtlMs = 0 } = {}) {
+  const config = requireConfig()
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries({ ...(query || {}), kiosk_id: config.kioskId })) {
+    if (v !== undefined && v !== null && v !== '') qs.append(k, String(v))
+  }
+  const url = `${config.base}/api/factory${path}?${qs}`
+
+  const send = async (force) => {
+    const token = await getToken(config, { force, minTtlMs: minTokenTtlMs })
+    try {
+      const res = await fetch(url, { headers: { ...headers, Authorization: `Bearer ${token}` }, signal })
+      reportSuccess()
+      return res
+    } catch (err) {
+      const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError'
+      reportFailure(timedOut ? '連線逾時' : err?.cause?.code || err.message)
+      throw new FactoryError(timedOut ? '下載逾時' : `無法連線到後端：${err?.cause?.code || err.message}`, {
+        status: timedOut ? 504 : 502,
+        cause: err,
+      })
+    }
+  }
+
+  let res = await send(false)
+  if (res.status === 401) {
+    await res.body?.cancel().catch(() => {})
+    cached = null
+    res = await send(true)
+  }
+  return res
+}
+
+/** 錯誤是否為「連不到後端」（連線失敗、逾時），而非後端回應錯誤 */
+export const isNetworkError = (err) => err instanceof FactoryError && (err.status === 502 || err.status === 504)
+
+/**
+ * 代理路由：掛在 /api/factory，只轉送白名單內的 API，原樣回傳後端狀態碼與 JSON
+ * @param {{ offlineQueue?: ReturnType<typeof import('./offlineQueue.js').createOfflineQueue> }} opts
+ *   offlineQueue：離線暫存佇列。可暫存的 API（見 offlineQueue.js QUEUEABLE）在連不到後端時改存本機，
+ *   回應 202 { status: true, data: { queued: true, queue_id } }，連線恢復後自動補送
+ */
+export function createFactoryRouter({ offlineQueue } = {}) {
   const router = Router()
 
   router.use(async (req, res) => {
@@ -188,6 +247,14 @@ export function createFactoryRouter() {
       return res.status(404).json({ status: false, error_code: 404, error_message: `API 不存在：${req.method} ${req.originalUrl}` })
     }
     const started = Date.now()
+    const queueable = offlineQueue?.canQueue(req.method, req.path)
+    const queueIt = (reason) => {
+      const job = offlineQueue.enqueue(req.method, req.path, req.body || {}, reason)
+      logger.warning('Factory', `${req.method} ${req.path} 已暫存於本機，待連線恢復後同步（${reason}）`, { queue_id: job.id })
+      res.status(202).json({ status: true, error_code: 0, data: { queued: true, queue_id: job.id } })
+    }
+    // 已知離線：可暫存的請求直接存本機，不必等連線逾時
+    if (queueable && !isOnline()) return queueIt('離線中')
     try {
       const r = await callFactory(req.method, req.path, {
         query: req.query,
@@ -199,6 +266,7 @@ export function createFactoryRouter() {
       })
       res.status(r.status).json(r.data)
     } catch (err) {
+      if (queueable && isNetworkError(err)) return queueIt(err.message)
       const status = err instanceof FactoryError ? err.status : 500
       logger.error('Factory', `${req.method} ${req.path} 失敗：${err.message}（${Date.now() - started} ms）`)
       res.status(status).json({ status: false, error_code: err.errorCode ?? -1, error_message: err.message })

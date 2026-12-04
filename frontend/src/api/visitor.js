@@ -319,7 +319,7 @@ async function getVisitReasonsImpl() {
  *   company.id 為門牌 ID；visitor.purpose 為拜訪事由 ID
  */
 async function registerWalkInImpl({ company, visitor }) {
-  await factoryRequest('POST', '/guest/create', {
+  const d = await factoryRequest('POST', '/guest/create', {
     body: {
       doorplate_id: company.id,
       visit_reason: Number(visitor.purpose),
@@ -334,7 +334,9 @@ async function registerWalkInImpl({ company, visitor }) {
     },
   })
   // 後端不回傳資料（單號、速通碼由系統產生並通知）
-  return { id: null, status: 'pending' }
+  // 連不到後端時本機服務會先暫存（d.queued），連線恢復後自動補送（見 server/offlineQueue.js）
+  if (d?.queued) logWarning('API', `無預約登記已暫存於本機，待連線恢復後送出（${d.queue_id}）`)
+  return { id: null, status: d?.queued ? 'queued' : 'pending' }
 }
 
 // ── 離場 ───────────────────────────────────────────
@@ -343,7 +345,8 @@ async function registerWalkInImpl({ company, visitor }) {
  * 訪客離場（guest/leave）：以門禁卡號比對已報到的預約單，清除門禁卡號、速通碼與證件櫃
  * 後端不回傳資料，訪客姓名與證件櫃無法顯示
  * @param {{ code: string }} data  掃描到的門禁卡號
- * @returns {{ visitorName: null, company: null, checkOutAt: string, locker: null }}
+ * @returns {{ visitorName: null, company: null, checkOutAt: string, locker: null, queued: boolean }}
+ *   queued：連不到後端，已暫存於本機待連線後同步
  * @throws {Error} 查無已報到的預約單時 err.code 為 NOT_FOUND
  */
 async function checkOutImpl({ code }) {
@@ -354,8 +357,10 @@ async function checkOutImpl({ code }) {
     err.code = 'NOT_FOUND'
     throw err
   }
-  await factoryRequest('POST', '/guest/leave', { body: { card_no: cardNo } })
-  return { visitorName: null, company: null, checkOutAt: new Date().toISOString(), locker: null }
+  const d = await factoryRequest('POST', '/guest/leave', { body: { card_no: cardNo } })
+  // 連不到後端時本機服務會先暫存（d.queued），連線恢復後自動補送（見 server/offlineQueue.js）
+  if (d?.queued) logWarning('API', `離場已暫存於本機，待連線恢復後送出（${d.queue_id}）`)
+  return { visitorName: null, company: null, checkOutAt: new Date().toISOString(), locker: null, queued: !!d?.queued }
 }
 
 // ── 對外提供（含 debug 記錄） ─────────────────────────

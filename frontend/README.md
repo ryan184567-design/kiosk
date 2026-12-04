@@ -186,6 +186,28 @@ npm run idcard:test          # 等待插入證件（自動掃描）
 npm run idcard:test -- --now # 立即掃描已放入的證件
 ```
 
+### 廣告播放（首頁待機畫面）
+
+訪客螢幕停在首頁、無操作 `VITE_AD_IDLE_SECONDS` 秒（預設 30，0 = 不播放）後，全螢幕輪播後台設定的圖片／影片，點一下畫面即回到首頁。
+
+- 素材由本機服務從後端下載到 `data/ads/`（`server/ads.js`），播放時只讀本機檔案，**斷網時照常播放**
+- 開機後同步一次，之後每 `ADS_SYNC_MINUTES` 分鐘（預設 5）同步；後端連線恢復時也立即同步
+- 只下載新增或 `sha256` 不同的素材；先存 `.part`、驗證大小與 `sha256` 後才採用；支援 Range 續傳；全部成功才切換播放清單，失敗保留舊清單
+- 播放時依每則的 `schedule`（有效期間、星期、每日時段，支援跨午夜）在本機判斷（`src/utils/adSchedule.js`），依 `order` 輪播；圖片顯示 `duration` 秒，影片 `duration` 空白時播完整長度
+- 本機與後端時間相差超過 1 分鐘時，以後端 `server_time` 校正後的時間判斷時段
+- 後台 App 需授權 scope：`advertisement.sync`、`advertisement.file`；同步規則見後端 `docs/ADVERTISEMENT_SYNC.MD`
+
+### 網路中斷（離線）
+
+本機服務持續偵測後端連線（`server/network.js`：呼叫後端的結果＋定時探測 `FACTORY_API_BASE/up`，連線正常時每 30 秒、離線時每 5 秒）。
+
+- **訪客螢幕**：後端連不上、或瀏覽器與本機服務斷線超過 3 秒時，顯示「網路連線中斷」畫面並**暫停所有作業**（`src/components/OfflineOverlay.vue`）；連線恢復後自動消失，訪客可繼續原本的步驟
+- **櫃台螢幕**：狀態列顯示「後端：正常／中斷」與離線暫存筆數
+- **離線暫存**（`server/offlineQueue.js`）：送出途中剛好斷線的「無預約登記」（`guest/create`）與「離場」（`guest/leave`）會先存到 `data/offline-queue.json`，畫面顯示「已暫存，網路恢復後自動送出」；連線恢復後依序補送
+  - 補送時後端回 4xx（資料錯誤）的請求移到 `data/offline-failed.json`，需人工處理
+  - 報到（`guest/done`）需要後端回傳門禁卡號才能列印訪客證，無法離線完成，不暫存
+- `data/` 放在專案根目錄，更新 `dist/` 時不會被刪除
+
 ### 模擬 API
 
 目前所有後端呼叫皆為模擬資料，集中於 `src/api/visitor.js`，串接後端時替換其中函式即可：

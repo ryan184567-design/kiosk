@@ -30,3 +30,15 @@ export const PUBLIC_DIR = path.join(ROOT_DIR, 'dist', 'public')
 export const RAW_PRINT_PS1 = BUNDLED
   ? path.join(HERE, 'raw-print.ps1')
   : path.join(ROOT_DIR, 'scripts', 'windows', 'raw-print.ps1')
+
+/** 本機資料目錄（離線暫存、廣告素材；更新 dist/ 時不會被刪除） */
+export const DATA_DIR = path.join(ROOT_DIR, 'data')
+
+/** 離線時暫存、待連線後同步到後端的請求 */
+export const OFFLINE_QUEUE_FILE = path.join(DATA_DIR, 'offline-queue.json')
+
+/** 同步到後端時被拒絕（資料錯誤，無法重送）的請求，留存供人工處理 */
+export const OFFLINE_FAILED_FILE = path.join(DATA_DIR, 'offline-failed.json')
+
+/** 廣告素材與播放清單 */
+export const ADS_DIR = path.join(DATA_DIR, 'ads')

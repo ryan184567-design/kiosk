@@ -78,6 +78,7 @@ export default {
     doneTitle: 'Company Notified',
     doneHint:
       'Your visitor information has been submitted.\nA notification email has been sent to the company.\nPlease wait in the lobby. You will be notified\nonce the company approves your visit.',
+    queuedHint: 'The network is temporarily unavailable. Your information has been saved on this kiosk\nand will be sent to the company automatically once the connection is restored.\nPlease wait in the lobby or ask the front desk for help.',
     countdown: 'Returning to home in {n}s',
   },
   identity: {
@@ -155,6 +156,7 @@ export default {
     processing: 'Processing check-out...',
     successTitle: 'Check-out complete',
     successHint: 'Thank you for visiting. Have a nice day!',
+    queuedHint: 'The network is temporarily unavailable. Your check-out has been saved and will sync automatically. Thank you for visiting!',
     visitor: 'Visitor',
     time: 'Check-out time',
     lockerReminder: 'Please collect your ID from locker {slot}',
@@ -177,6 +179,17 @@ export default {
         hint: 'The system is temporarily unavailable. Please try again later or contact the front desk',
       },
     },
+  },
+  offline: {
+    title: 'Network Disconnected',
+    hint: 'Service is temporarily paused and will resume automatically when the network is restored.\nPlease ask the front desk if you need help.',
+    local: 'Unable to connect to the kiosk service',
+    pending: '{n} record(s) saved locally, will sync when the connection is restored',
+    retry: 'Check Again',
+    checking: 'Checking...',
+  },
+  ads: {
+    touchToStart: 'Touch the screen to start',
   },
   notFound: {
     title: 'Page not found',

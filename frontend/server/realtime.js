@@ -20,6 +20,11 @@
 //                     idcard:result    { card: { name, idNumber（遮罩） } }
 //                     idcard:error     { code, message }
 //   server → all      scanner:status   掃描器狀態 { type, connected, ready, device, armed, scanning, error }（連線時立即補發）
+//
+//   離線與廣告（由 server/index.js 送出）：
+//   server → all      network:status   後端連線狀態 { configured, online, since, lastError, queue: { pending, failed, … } }
+//                                      （連線時立即補發；離線時訪客螢幕顯示暫停服務畫面）
+//   server → all      ads:updated      { version } 廣告播放清單已更新，訪客螢幕重新取得 /api/ads/playlist
 import { Server } from 'socket.io'
 import { logger } from './logger.js'
 import { getScanner } from './idscanner/index.js'
@@ -31,7 +36,11 @@ const log = (message) => logger.info('Socket', message)
 // 每次啟動服務都不同：畫面據此判斷服務是否重新啟動過（例如更新 dist 後重啟）
 const BOOT_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
-export function attachRealtime(httpServer) {
+/**
+ * @param {import('node:http').Server} httpServer
+ * @param {{ getNetworkStatus?: () => object }} opts
+ */
+export function attachRealtime(httpServer, { getNetworkStatus } = {}) {
   const io = new Server(httpServer, {
     // 同一台機器 / 同網域使用，不需跨網域設定
     serveClient: false,
@@ -61,6 +70,7 @@ export function attachRealtime(httpServer) {
     if (role === 'staff') socket.emit('session:update', session)
     const scannerStatus = getScanner()?.getStatus()
     if (scannerStatus) socket.emit('scanner:status', scannerStatus)
+    if (getNetworkStatus) socket.emit('network:status', getNetworkStatus())
 
     // ── 證件掃描：訪客在身份驗證頁時才自動掃描 ──
     socket.on('idcard:arm', () => {

@@ -10,10 +10,13 @@ import { printBadge } from './printer/index.js'
 import { createSettingsRouter } from './settingsRoutes.js'
 import { getScanner, startScanner } from './idscanner/index.js'
 import { getClientConfig } from './envSettings.js'
-import { createFactoryRouter } from './factoryApi.js'
+import { callFactory, createFactoryRouter, isNetworkError } from './factoryApi.js'
 import { createKioskReporter } from './kioskReporter.js'
 import { logger, writeLog } from './logger.js'
 import { ENV_FILE, PUBLIC_DIR } from './paths.js'
+import { getNetworkStatus, isOnline, onNetworkChange, probe, startNetworkMonitor, stopNetworkMonitor } from './network.js'
+import { createOfflineQueue } from './offlineQueue.js'
+import { ADS_FILES_DIR, createAdsSync } from './ads.js'
 
 // 以專案根目錄的 .env 為準（不受啟動時所在目錄影響；打包後同樣讀 dist/ 上一層的 .env）
 dotenv.config({ path: ENV_FILE, quiet: true })
@@ -104,8 +107,29 @@ app.post('/api/log', express.json({ limit: '512kb' }), (req, res) => {
   res.status(204).end()
 })
 
+// 離線暫存佇列：連不到後端時，無預約登記、離場先存本機，連線恢復後補送（見 server/offlineQueue.js）
+const offlineQueue = createOfflineQueue({ send: callFactory, isNetworkError, isOnline })
+
+// 後端連線狀態＋離線暫存數量（畫面據此顯示離線提示，見 src/components/OfflineOverlay.vue）
+const networkPayload = () => ({ ...getNetworkStatus(), queue: offlineQueue.getStatus() })
+app.get('/api/network/status', (req, res) => res.json({ ok: true, ...networkPayload() }))
+app.post('/api/network/check', async (req, res) => {
+  await probe()
+  if (isOnline()) offlineQueue.flush()
+  res.json({ ok: true, ...networkPayload() })
+})
+
+// 廣告：本機播放清單與素材（素材由本機服務從後端下載到 data/ads，見 server/ads.js）
+const adsSync = createAdsSync({ onUpdated: (p) => io?.emit('ads:updated', { version: p.version }) })
+app.get('/api/ads/playlist', (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  res.json({ ok: true, ...adsSync.getPlaylist() })
+})
+// 素材檔名含 sha256，內容不會變，可長期快取；支援 Range（影片拖曳 / 續播）
+app.use('/ads-media', express.static(ADS_FILES_DIR, { immutable: true, maxAge: '30d', fallthrough: false, index: false }))
+
 // 後端訪客機 API 代理（本機保管 App 密鑰並換取 token，見 server/factoryApi.js）
-app.use('/api/factory', express.json(), createFactoryRouter())
+app.use('/api/factory', express.json(), createFactoryRouter({ offlineQueue }))
 
 // 不存在的 API 回傳 JSON 404（不要落到 SPA fallback 回傳 index.html）
 app.use('/api', (req, res) => res.status(404).json({ ok: false, message: `API 不存在：${req.method} ${req.originalUrl}` }))
@@ -159,7 +183,20 @@ const server = app.listen(PORT, HOST, () => {
   writeLog({ level: 'info', channel: 'App', message: `服務啟動 ${HOST}:${PORT}`, context: { hasDist } })
 })
 
-io = attachRealtime(server)
+io = attachRealtime(server, { getNetworkStatus: networkPayload })
+
+// 後端連線狀態、離線暫存數量變更時廣播給所有畫面；連線恢復時立即補送暫存資料、同步廣告
+onNetworkChange((status) => {
+  io.emit('network:status', networkPayload())
+  if (status.online) {
+    offlineQueue.flush()
+    adsSync.sync()
+  }
+})
+offlineQueue.onChange(() => io.emit('network:status', networkPayload()))
+startNetworkMonitor()
+offlineQueue.start()
+adsSync.start()
 
 // 證件掃描器：狀態廣播給所有畫面，掃描過程與結果送到訪客螢幕（個資只含遮罩後證號）
 startScanner({
@@ -192,6 +229,9 @@ const shutdown = (signal) => {
   console.log(`[visitor-front] received ${signal}, shutting down`)
   writeLog({ level: 'info', channel: 'App', message: `服務停止（${signal}）` })
   kioskReporter.stop()
+  stopNetworkMonitor()
+  offlineQueue.stop()
+  adsSync.stop()
   server.close(() => process.exit(0))
   setTimeout(() => process.exit(0), 5000).unref()
 }
