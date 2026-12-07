@@ -228,6 +228,8 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 - 輸入框會設為 `inputmode="none"`，避免 Windows 觸控鍵盤同時跳出
 - 有預約的速通碼使用頁面內建的數字鍵盤（`NumericKeypad.vue`），不使用螢幕鍵盤
 - 注音字庫 `src/keyboard/zhuyinDict.js` 由 `node scripts/build-zhuyin-dict.mjs` 產生（資料來源：[小麥注音 McBopomofo](https://github.com/openvanilla/McBopomofo)，MIT License；約 13,000 字，打包後約 70 kB gzip），已納入版控，平常不需重跑
+- 特殊字（字庫沒有的異體字、人名用字）或要提前的字，寫在 `src/keyboard/zhuyinCustom.js`（手動維護，排在候選字最前面）
+- 程式位置與修改方式（調整配列、新增鍵盤類型、外觀尺寸、更新字庫等）見 [doc/virtual-keyboard.md](doc/virtual-keyboard.md)
 
 ### 模擬 API
 
@@ -262,6 +264,7 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 │  ├─ stores/visit.js   本次訪客報到狀態
 │  ├─ styles/           全域樣式
 │  └─ views/            各步驟畫面
+├─ doc/                 技術文件（各功能的程式位置與修改方向）
 ├─ public/              靜態資源
 ├─ server/index.js      正式環境服務（Express：提供 dist/public + SPA fallback + /health）
 ├─ server/paths.js      .env、logs、網頁檔等路徑（原始碼執行與打包後執行共用）

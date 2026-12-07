@@ -2,6 +2,7 @@
 // 不打聲調也會列出候選字（不分聲調、依常用度排序），打了聲調再縮小範圍
 import { computed, reactive } from 'vue'
 import { byReading, bySyllable } from './zhuyinDict'
+import custom from './zhuyinCustom'
 
 const INITIALS = 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ'
 const MEDIALS = 'ㄧㄨㄩ'
@@ -18,6 +19,19 @@ const slotOf = (sym) => {
   return null
 }
 
+// 自訂候選字（zhuyinCustom.js）：依讀音、以及不分聲調的音節各整理一份，查詢時排在字庫結果前面
+const customByReading = {}
+const customBySyllable = {}
+for (const [reading, chars] of Object.entries(custom)) {
+  const list = [...chars.replace(/\s/g, '')]
+  const syllable = reading.replace(/[ˊˇˋ˙]/gu, '')
+  customByReading[reading] = [...(customByReading[reading] || []), ...list]
+  customBySyllable[syllable] = [...(customBySyllable[syllable] || []), ...list]
+}
+
+/** 合併自訂字與字庫：自訂字在前，去除重複 */
+const merge = (extra = [], dict = '') => [...new Set([...extra, ...dict])]
+
 export const isZhuyin = (sym) => slotOf(sym) !== null
 export const isTone = (sym) => slotOf(sym) === 'tone'
 
@@ -31,10 +45,11 @@ export function createComposer() {
 
   const candidates = computed(() => {
     if (!syllable.value) return []
-    const list = s.tone
-      ? byReading[syllable.value + (s.tone === TONE_1 ? '' : s.tone)]
-      : bySyllable[syllable.value]
-    return list ? [...list] : []
+    if (s.tone) {
+      const reading = syllable.value + (s.tone === TONE_1 ? '' : s.tone)
+      return merge(customByReading[reading], byReading[reading])
+    }
+    return merge(customBySyllable[syllable.value], bySyllable[syllable.value])
   })
 
   /** 已打聲調（一個字的讀音已完整） */
