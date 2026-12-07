@@ -12,11 +12,16 @@
       <el-button type="primary" @click="openCreate"><i class="fa-solid fa-user-plus emp-btn-icon" aria-hidden="true"></i>新增員工</el-button>
     </div>
     <p class="emp-hint">
-      審核者可以審核本公司的訪客預約；一般員工只能登記與管理預約。公司管理員帳號由大樓管理後臺建立。
+      審核者可以審核本公司的訪客預約；一般員工只能登記與管理預約。公司管理員帳號由大樓管理後臺建立。點員工那一列可以編輯資料或重設密碼。
     </p>
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="emp-alert" />
-    <el-table v-loading="loading" :data="items" empty-text="沒有符合條件的員工">
-      <el-table-column prop="username" label="帳號" min-width="140" />
+    <el-table v-loading="loading" :data="items" empty-text="沒有符合條件的員工" :row-class-name="rowClass" @row-click="handleRowClick">
+      <el-table-column label="帳號" min-width="140">
+        <template #default="{ row }">
+          <button v-if="isEditable(row)" type="button" class="emp-rowname" :aria-label="`編輯員工 ${row.name}（${row.username}）`" @click.stop="openEdit(row)">{{ row.username }}</button>
+          <template v-else>{{ row.username }}</template>
+        </template>
+      </el-table-column>
       <el-table-column prop="name" label="姓名" min-width="120" />
       <el-table-column prop="email" label="Email" min-width="180">
         <template #default="{ row }">{{ row.email || '—' }}</template>
@@ -27,13 +32,9 @@
         </template>
       </el-table-column>
       <el-table-column prop="created_at" label="建立時間" width="170" />
-      <el-table-column label="操作" width="230" fixed="right">
+      <el-table-column label="操作" width="110" column-key="actions" fixed="right">
         <template #default="{ row }">
-          <template v-if="row.member_type !== MEMBER_TYPE.ADMIN">
-            <el-button link type="primary" @click="openEdit(row)">編輯</el-button>
-            <el-button link type="primary" @click="openPassword(row)">重設密碼</el-button>
-            <el-button link type="danger" @click="handleRemove(row)">移除</el-button>
-          </template>
+          <el-button v-if="isEditable(row)" link type="danger" @click="handleRemove(row)">移除</el-button>
           <span v-else class="emp-muted">由後臺管理</span>
         </template>
       </el-table-column>
@@ -70,25 +71,14 @@
           </el-radio-group>
         </el-form-item>
         <p v-if="dialog.id && form.member_type !== dialog.originalType" class="emp-hint">身分變更後，對方需要重新登入才會生效。</p>
+        <el-form-item v-if="dialog.id" label="重設密碼" prop="newPassword">
+          <el-input v-model="form.newPassword" type="password" show-password maxlength="100" autocomplete="new-password" placeholder="不修改請留空；要重設請輸入至少 8 個字元" />
+        </el-form-item>
       </el-form>
       <el-alert v-if="dialog.error" :title="dialog.error" type="error" :closable="false" show-icon />
       <template #footer>
         <el-button @click="dialog.visible = false">取消</el-button>
         <el-button type="primary" :loading="dialog.saving" @click="submit">儲存</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 重設密碼 -->
-    <el-dialog v-model="pwd.visible" :title="`重設密碼：${pwd.name}`" width="420px" :close-on-click-modal="false">
-      <el-form ref="pwdFormRef" :model="pwd" :rules="pwdRules" label-width="88px" @submit.prevent>
-        <el-form-item label="新密碼" prop="password">
-          <el-input v-model="pwd.password" type="password" show-password maxlength="100" autocomplete="new-password" placeholder="至少 8 個字元" />
-        </el-form-item>
-      </el-form>
-      <el-alert v-if="pwd.error" :title="pwd.error" type="error" :closable="false" show-icon />
-      <template #footer>
-        <el-button @click="pwd.visible = false">取消</el-button>
-        <el-button type="primary" :loading="pwd.saving" @click="submitPassword">重設</el-button>
       </template>
     </el-dialog>
   </section>
@@ -99,7 +89,7 @@
 File: EmployeeList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-27
-Description: 公司端口「員工管理」：公司管理員新增、編輯、移除本公司員工，並設定誰是審核者。
+Description: 公司端口「員工管理」：公司管理員新增、編輯、移除本公司員工，並設定誰是審核者。點員工那一列開啟編輯視窗，可同時重設密碼。
 ***************************************** */
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -147,7 +137,7 @@ function changePage(p){
 // ── 新增／編輯 ──
 const formRef = ref(null);
 const dialog = reactive({ visible: false, id: null, originalType: null, saving: false, error: '' });
-const form = reactive({ username: '', password: '', name: '', email: '', member_type: MEMBER_TYPE.EMPLOYEE });
+const form = reactive({ username: '', password: '', newPassword: '', name: '', email: '', member_type: MEMBER_TYPE.EMPLOYEE });
 const rules = {
   username: [
     { required: true, message: '請輸入帳號', trigger: 'blur' },
@@ -160,14 +150,25 @@ const rules = {
   name: [{ required: true, message: '請輸入姓名', trigger: 'blur' }],
   email: [{ type: 'email', message: 'Email 格式不正確', trigger: 'blur' }],
   member_type: [{ required: true, message: '請選擇身分', trigger: 'change' }],
+  // 編輯時選填：留空代表不重設密碼。
+  newPassword: [{ min: 8, message: '密碼至少 8 個字元', trigger: 'blur' }],
 };
 function openCreate(){
-  Object.assign(form, { username: '', password: '', name: '', email: '', member_type: MEMBER_TYPE.EMPLOYEE });
+  Object.assign(form, { username: '', password: '', newPassword: '', name: '', email: '', member_type: MEMBER_TYPE.EMPLOYEE });
   Object.assign(dialog, { visible: true, id: null, originalType: null, saving: false, error: '' });
   formRef.value?.clearValidate();
 }
+// 公司管理員由大樓後臺管理，這裡不能編輯。
+const isEditable = (row) => row.member_type !== MEMBER_TYPE.ADMIN;
+const rowClass = ({ row }) => (isEditable(row) ? 'emp-row--clickable' : '');
+// 點員工那一列開啟編輯；移除按鈕與拖曳選字不算。
+function handleRowClick(row, column){
+  if(column?.columnKey === 'actions' || !isEditable(row)) return;
+  if(window.getSelection()?.toString()) return;
+  openEdit(row);
+}
 function openEdit(row){
-  Object.assign(form, { username: row.username, password: '', name: row.name, email: row.email || '', member_type: row.member_type });
+  Object.assign(form, { username: row.username, password: '', newPassword: '', name: row.name, email: row.email || '', member_type: row.member_type });
   Object.assign(dialog, { visible: true, id: row.id, originalType: row.member_type, saving: false, error: '' });
   formRef.value?.clearValidate();
 }
@@ -180,42 +181,27 @@ async function submit(){
   const result = dialog.id
     ? await updateEmployee(dialog.id, { name: form.name.trim(), email, member_type: form.member_type })
     : await createEmployee({ username: form.username.trim(), password: form.password, name: form.name.trim(), email, member_type: form.member_type });
-  dialog.saving = false;
   if(!result.ok){
+    dialog.saving = false;
     dialog.error = result.message;
     return;
   }
-  ElMessage.success(dialog.id ? '員工資料已更新' : '員工已新增，可以用這組帳號登入公司端口');
+  // 編輯時有填新密碼才重設；資料已存好，密碼失敗時視窗保持開啟，讓使用者看到原因再重試。
+  const resetPassword = Boolean(dialog.id && form.newPassword);
+  if(resetPassword){
+    const reset = await resetEmployeePassword(dialog.id, form.newPassword);
+    if(!reset.ok){
+      dialog.saving = false;
+      dialog.error = `員工資料已儲存，但密碼重設失敗：${reset.message}`;
+      load();
+      return;
+    }
+  }
+  dialog.saving = false;
+  if(!dialog.id) ElMessage.success('員工已新增，可以用這組帳號登入公司端口');
+  else ElMessage.success(resetPassword ? '員工資料已更新，密碼已重設' : '員工資料已更新');
   dialog.visible = false;
   load();
-}
-
-// ── 重設密碼 ──
-const pwdFormRef = ref(null);
-const pwd = reactive({ visible: false, id: null, name: '', password: '', saving: false, error: '' });
-const pwdRules = {
-  password: [
-    { required: true, message: '請輸入新密碼', trigger: 'blur' },
-    { min: 8, message: '密碼至少 8 個字元', trigger: 'blur' },
-  ],
-};
-function openPassword(row){
-  Object.assign(pwd, { visible: true, id: row.id, name: row.name, password: '', saving: false, error: '' });
-  pwdFormRef.value?.clearValidate();
-}
-async function submitPassword(){
-  pwd.error = '';
-  const valid = await pwdFormRef.value.validate().catch(() => false);
-  if(!valid) return;
-  pwd.saving = true;
-  const result = await resetEmployeePassword(pwd.id, pwd.password);
-  pwd.saving = false;
-  if(!result.ok){
-    pwd.error = result.message;
-    return;
-  }
-  ElMessage.success('密碼已重設');
-  pwd.visible = false;
 }
 
 // ── 移除 ──
@@ -269,6 +255,28 @@ onMounted(load);
 }
 .emp-alert{
   margin-bottom: 12px;
+}
+/* 點整列編輯；帳號是按鈕，鍵盤也能操作。 */
+.emp-card :deep(.emp-row--clickable){
+  cursor: pointer;
+}
+.emp-rowname{
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition: color var(--app-transition-duration) var(--app-transition-timing);
+}
+.emp-card :deep(.el-table__row:hover) .emp-rowname,
+.emp-rowname:focus-visible{
+  color: var(--el-color-primary);
 }
 .emp-muted{
   color: #9ca3af;

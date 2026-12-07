@@ -39,6 +39,32 @@
 .ds__table--clickable :deep(.el-table__row > td.el-table__cell) {
   transition: background-color var(--app-transition-duration) var(--app-transition-timing);
 }
+.ds__table--clickable :deep(.el-table__row .ds__control) {
+  cursor: default;
+}
+/* 列表第一欄的名稱：按鈕外觀跟一般文字一樣，讓鍵盤也能操作。 */
+.ds__rowname {
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition: color var(--app-transition-duration) var(--app-transition-timing);
+}
+.ds__table--clickable :deep(.el-table__row:hover) .ds__rowname,
+.ds__rowname:focus-visible {
+  color: var(--el-color-primary);
+}
+/* 點列後正在讀取詳細資料的那一列 */
+.ds__table--clickable :deep(.ds__row--opening) {
+  opacity: .55;
+}
 .ds__notice {
   margin-bottom: 14px;
 }

@@ -24,9 +24,10 @@
       <div v-loading="loading" class="slt__body">
         <el-empty v-if="!loading && !loadError && !visibleSlots.length" :description="slots.length ? '沒有符合條件的證件櫃' : '還沒有證件櫃，請按「新增證件櫃」建立'" />
         <ul v-else class="slt__grid">
-          <li v-for="slot in visibleSlots" :key="slot.id" class="slt__card" :class="{ 'slt__card--used': isUsed(slot) }">
+          <li v-for="slot in visibleSlots" :key="slot.id" class="slt__card" :class="{ 'slt__card--used': isUsed(slot) }" @click="handleCardClick(slot, $event)">
             <div class="slt__head">
-              <span class="slt__name">{{ slot.name }}</span>
+              <!-- 整張卡片都能點開編輯；櫃號做成按鈕，只用鍵盤的人也能打開。 -->
+              <button type="button" class="slt__name" :title="slot.name" :aria-label="`編輯證件櫃 ${slot.name}`" @click.stop="openDialog(slot)">{{ slot.name }}</button>
               <el-tag :type="isUsed(slot) ? 'danger' : 'success'">{{ isUsed(slot) ? '使用中' : '未使用' }}</el-tag>
             </div>
             <dl class="slt__info">
@@ -34,9 +35,6 @@
               <div><dt>備註</dt><dd class="slt__remark" :title="slot.remark || ''">{{ slot.remark || '—' }}</dd></div>
             </dl>
             <div class="slt__foot">
-              <el-button link type="primary" @click="openDialog(slot)">
-                <i class="fa-solid fa-pen slt__icon" aria-hidden="true"></i>編輯
-              </el-button>
               <el-button v-if="isUsed(slot)" link type="warning" :loading="busyId === slot.id" @click="handleRelease(slot)">
                 <i class="fa-solid fa-lock-open slt__icon" aria-hidden="true"></i>釋放
               </el-button>
@@ -70,7 +68,7 @@
 File: SlotList.vue
 Author: Callum
 Date: 2026-11-26
-Description: 證件櫃管理頁（統計卡片、關鍵字與使用狀態篩選、櫃位卡片、新增／編輯／釋放／刪除）。沒有設計稿，依現有 API 規劃。
+Description: 證件櫃管理頁（統計卡片、關鍵字與使用狀態篩選、櫃位卡片、新增／編輯（點卡片）／釋放／刪除）。沒有設計稿，依現有 API 規劃。
 ***************************************** */
 // 使用狀態會被訪客機隨時改掉（報到占用、離場釋放），畫面上的資料可能是舊的，所以修改、釋放、刪除前都先重新抓一次再判斷。
 // 後端沒有做、由這裡把關的事：
@@ -145,6 +143,13 @@ const rules = {
     },
   ],
 };
+// 點卡片任一處開啟編輯；下方的「釋放」「刪除」按鈕區點到空白也不開，免得按偏了跳出視窗。
+// 在卡片上拖曳選取文字(例如要複製預約單號)時也不開。
+function handleCardClick(slot, event){
+  if(event.target.closest('.slt__foot')) return;
+  if(window.getSelection()?.toString()) return;
+  openDialog(slot);
+}
 async function openDialog(slot){
   editing.value = slot;
   form.name = slot?.name ?? '';
@@ -336,6 +341,9 @@ onMounted(load);
   border-radius: 8px;
   transition: box-shadow var(--app-transition-duration) var(--app-transition-timing);
 }
+.slt__card{
+  cursor: pointer;
+}
 .slt__card:hover{
   box-shadow: 0 4px 12px rgba(15, 35, 72, 0.1);
 }
@@ -351,12 +359,22 @@ onMounted(load);
 }
 .slt__name{
   min-width: 0;
+  padding: 0;
   overflow: hidden;
+  font: inherit;
   font-size: 22px;
   font-weight: 700;
   color: #111827;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition: color var(--app-transition-duration) var(--app-transition-timing);
+}
+.slt__card:hover .slt__name,.slt__name:focus-visible{
+  color: var(--el-color-primary);
 }
 .slt__info{
   flex: 1;
@@ -389,6 +407,7 @@ onMounted(load);
 }
 .slt__foot{
   display: flex;
+  cursor: default;
   gap: 6px;
   justify-content: flex-end;
   padding-top: 8px;

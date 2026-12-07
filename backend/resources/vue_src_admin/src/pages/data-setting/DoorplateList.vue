@@ -24,9 +24,10 @@
       </div>
       <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>公司名稱是訪客預約的「受訪公司」選項；訪客機只列出「啟用中」的公司。</p>
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
-      <el-table v-loading="loading" :data="pageRows" :empty-text="items.length ? '沒有符合條件的門牌' : '還沒有門牌資料'">
+      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable" :empty-text="items.length ? '沒有符合條件的門牌' : '還沒有門牌資料'" @row-click="handleRowClick">
         <el-table-column label="公司名稱" min-width="220">
-          <template #default="{ row }">{{ row.company_name || '—' }}</template>
+          <!-- 整列都能點開編輯；公司名稱做成按鈕，只用鍵盤的人也能打開。 -->
+          <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯門牌 ${row.company_name || row.doorplate}`" @click.stop="openDialog(row)">{{ row.company_name || '—' }}</button></template>
         </el-table-column>
         <el-table-column label="樓層" min-width="90" align="center">
           <template #default="{ row }">{{ floorLabel(row.floor) }}</template>
@@ -38,9 +39,8 @@
         <el-table-column label="使用狀態" min-width="100" align="center">
           <template #default="{ row }"><el-tag :type="isOn(row) ? 'success' : 'info'">{{ isOn(row) ? '啟用中' : '停用' }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="操作" width="150" align="center">
+        <el-table-column label="操作" column-key="actions" width="90" align="center" class-name="ds__control">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openDialog(row)">編輯</el-button>
             <el-button link type="danger" :loading="busyId === row.id" @click="handleDelete(row)">刪除</el-button>
           </template>
         </el-table-column>
@@ -82,7 +82,7 @@
 File: DoorplateList.vue
 Author: Callum
 Date: 2026-11-26
-Description: 基本資料設定「門牌設定」：門牌（受訪公司）列表、篩選、新增、編輯、刪除。沒有設計稿，依現有 API 規劃。
+Description: 基本資料設定「門牌設定」：門牌（受訪公司）列表、篩選、新增、編輯、刪除（點列表任一列編輯）。沒有設計稿，依現有 API 規劃。
 ***************************************** */
 // 後端不分頁，篩選與分頁都在前端做。
 // 門牌（門牌號碼＋樓層＋室戶）不能重複：後端遇到重複是丟未處理的例外（畫面只會看到 500），所以送出前先在這裡擋。
@@ -158,6 +158,13 @@ async function openDialog(row){
   dialogVisible.value = true;
   await nextTick();
   formRef.value?.clearValidate();
+}
+// 點列表任一列開啟編輯；「操作」欄是刪除，點到旁邊的空白不開，免得按偏了跳出視窗。
+// 在表格上拖曳選取文字(例如要複製公司名稱)時也不開。
+function handleRowClick(row, column){
+  if(column?.columnKey === 'actions') return;
+  if(window.getSelection()?.toString()) return;
+  openDialog(row);
 }
 async function handleSave(){
   if(saving.value) return;

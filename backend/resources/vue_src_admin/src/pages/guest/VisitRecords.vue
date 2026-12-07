@@ -75,7 +75,7 @@
           </div>
         </div>
         <LoadErrorAlert v-if="loadError" class="vrc__notice" :message="loadError" @retry="reloadAll" />
-        <el-table v-loading="loading" :data="rows" row-key="id" highlight-current-row :current-row-key="currentId" empty-text="沒有符合條件的訪客記錄" :default-sort="{ prop: 'visit_at', order: 'descending' }" @current-change="handleCurrentChange" @sort-change="handleSortChange">
+        <el-table v-loading="loading" :data="rows" class="vrc__table" row-key="id" highlight-current-row :current-row-key="currentId" empty-text="沒有符合條件的訪客記錄" :default-sort="{ prop: 'visit_at', order: 'descending' }" @current-change="handleCurrentChange" @sort-change="handleSortChange">
           <el-table-column type="index" label="序號" width="64" :index="indexMethod" />
           <!-- 預設新到舊(後端本來的順序)；只在新到舊／舊到新之間切換，排序由 api/guest.js 的 fetchVisitRecords 處理。 -->
           <el-table-column label="來訪時間" prop="visit_at" width="160" sortable="custom" :sort-orders="['descending', 'ascending']">
@@ -107,11 +107,8 @@
               <el-tag :type="statusOf(row).type">{{ statusOf(row).label }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="96" align="center">
+          <el-table-column label="操作" width="72" align="center">
             <template #default="{ row }">
-              <el-button link type="primary" aria-label="查看詳細資料" @click="currentId = row.id">
-                <LineIcon name="eye" />
-              </el-button>
               <el-button link type="primary" aria-label="列印訪客單" title="列印訪客單" :loading="printingId === row.id" @click.stop="handlePrint(row)">
                 <LineIcon name="file-text" />
               </el-button>
@@ -392,6 +389,10 @@ onMounted(reloadAll);
 }
 .vrc__more i{
   margin-left: 4px;
+}
+/* 點整列查看詳細資料 */
+.vrc__table :deep(.el-table__row){
+  cursor: pointer;
 }
 .vrc__layout{
   display: grid;

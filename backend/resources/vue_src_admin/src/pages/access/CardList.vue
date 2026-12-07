@@ -23,8 +23,11 @@
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
       <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>持有人只顯示目前在場的訪客；離場後就不再顯示。</p>
       <LoadErrorAlert v-if="holderError" class="ds__notice" :message="holderError" @retry="loadHolders" />
-      <el-table v-loading="loading" :data="pageRows" :empty-text="cards.length ? '沒有符合條件的訪客卡' : '還沒有訪客卡，請按「新增訪客卡」建立'">
-        <el-table-column label="卡號" prop="card_number" min-width="120" />
+      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable" :empty-text="cards.length ? '沒有符合條件的訪客卡' : '還沒有訪客卡，請按「新增訪客卡」建立'" @row-click="handleRowClick">
+        <el-table-column label="卡號" min-width="120">
+          <!-- 整列都能點開「修改使用狀態」；卡號做成按鈕，只用鍵盤的人也能打開。 -->
+          <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`修改卡號 ${row.card_number} 的使用狀態`" @click.stop="openEdit(row)">{{ row.card_number }}</button></template>
+        </el-table-column>
         <el-table-column label="訪客卡 ID" min-width="100">
           <template #default="{ row }">{{ row.person_id || '—' }}</template>
         </el-table-column>
@@ -56,11 +59,8 @@
             <span v-else class="crd__sub">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160" align="center">
+        <el-table-column label="操作" column-key="actions" width="100" align="center" class-name="ds__control">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">
-              <i class="fa-solid fa-pen ds__icon" aria-hidden="true"></i>狀態
-            </el-button>
             <el-button link type="danger" :disabled="isUsed(row)" :title="isUsed(row) ? '使用中的卡片不能刪除' : ''" :loading="busyId === row.id" @click="handleDelete(row)">
               <i class="fa-regular fa-trash-can ds__icon" aria-hidden="true"></i>刪除
             </el-button>
@@ -110,7 +110,7 @@
 File: CardList.vue
 Author: Callum
 Date: 2026-11-27
-Description: 門禁設定「訪客卡號設定」：訪客卡的統計、篩選、新增、修改使用狀態、刪除。沒有設計稿，依現有 API 規劃。
+Description: 門禁設定「訪客卡號設定」：訪客卡的統計、篩選、新增、修改使用狀態（點列表任一列）、刪除。沒有設計稿，依現有 API 規劃。
              2026-11-30 加上持有人。2026-12-01 改用卡片 API 的 reservation_id 對照在場訪客紀錄(不用再逐筆查詳情)。
 ***************************************** */
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
@@ -249,6 +249,13 @@ const editForm = reactive({ status: 0, reserve_date: '' });
 const editRules = {
   reserve_date: [{ required: true, message: '請選擇啟用日期', trigger: 'change' }],
 };
+// 點列表任一列開啟編輯；「操作」欄是刪除，點到旁邊的空白不開，免得按偏了跳出視窗。
+// 在表格上拖曳選取文字(例如要複製內容)時也不開。
+function handleRowClick(row, column){
+  if(column?.columnKey === 'actions') return;
+  if(window.getSelection()?.toString()) return;
+  openEdit(row);
+}
 async function openEdit(row){
   editing.value = row;
   editForm.status = Number(row.status);

@@ -15,9 +15,10 @@
       <router-link :to="{ name: 'access-api' }">前往「門禁API設定」新增名稱為 BuildingPlus 的網址</router-link>
     </el-alert>
     <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
-    <el-table v-loading="loading" :data="items" :empty-text="ready ? '還沒有樓層設定' : '無法顯示資料'">
+    <el-table v-loading="loading" :data="items" class="ds__table--clickable" :row-class-name="rowClass" :empty-text="ready ? '還沒有樓層設定' : '無法顯示資料'" @row-click="handleRowClick">
       <el-table-column label="樓層" width="90" align="center">
-        <template #default="{ row }">{{ floorName(row.floor) }}</template>
+        <!-- 整列都能點開編輯；樓層做成按鈕，只用鍵盤的人也能打開。 -->
+        <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯 ${floorName(row.floor)} 的樓層設定`" @click.stop="openDialog(row)">{{ floorName(row.floor) }}</button></template>
       </el-table-column>
       <el-table-column label="說明" prop="remark" min-width="160" />
       <el-table-column label="電梯可到樓層" min-width="260">
@@ -27,11 +28,8 @@
         </template>
       </el-table-column>
       <el-table-column label="梯控卡機數" prop="access_control_count" width="120" align="center" />
-      <el-table-column label="操作" width="160" align="center">
+      <el-table-column label="操作" column-key="actions" width="100" align="center" class-name="ds__control">
         <template #default="{ row }">
-          <el-button link type="primary" :loading="openingId === row.id" @click="openDialog(row)">
-            <i v-if="openingId !== row.id" class="fa-solid fa-pen ds__icon" aria-hidden="true"></i>編輯
-          </el-button>
           <el-button link type="danger" :loading="busyId === row.id" @click="handleDelete(row)">
             <i class="fa-regular fa-trash-can ds__icon" aria-hidden="true"></i>刪除
           </el-button>
@@ -92,7 +90,7 @@
 File: FloorAccessList.vue
 Author: Callum
 Date: 2026-11-27
-Description: 門禁設定「訪客樓層權限設定」：各樓層訪客卡可到樓層與可通行卡機的列表、新增、編輯、刪除。沒有設計稿，依現有 API 規劃。
+Description: 門禁設定「訪客樓層權限設定」：各樓層訪客卡可到樓層與可通行卡機的列表、新增、編輯（點列表任一列）、刪除。沒有設計稿，依現有 API 規劃。
 ***************************************** */
 // 後端限制：
 // - 沒有門禁主機網址就不能報到（正式版門禁服務的列表 API 也會 500），所以先查 API 設定。
@@ -197,7 +195,17 @@ function resetForm(data){
     return control;
   });
 }
+// 點列表任一列開啟編輯；「操作」欄是刪除，點到旁邊的空白不開，免得按偏了跳出視窗。
+// 在表格上拖曳選取文字(例如要複製內容)時也不開。
+function handleRowClick(row, column){
+  if(column?.columnKey === 'actions') return;
+  if(window.getSelection()?.toString()) return;
+  openDialog(row);
+}
+// 正在讀取某一筆的詳細資料時，那一列變淡，也不重複開。
+const rowClass = ({ row }) => (openingId.value === row.id ? 'ds__row--opening' : '');
 async function openDialog(row){
+  if(openingId.value) return;
   let data = null;
   if(row){
     openingId.value = row.id;
