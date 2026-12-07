@@ -232,10 +232,16 @@ const next = () => {
         size="large"
       >
         <a-form-item :label="$t('identity.name')" name="name">
-          <a-input v-model:value="manualForm.name" :maxlength="30" />
+          <a-input v-model:value="manualForm.name" :maxlength="30" autocomplete="off" />
         </a-form-item>
         <a-form-item :label="$t('identity.idNumber')" name="idNumber">
-          <a-input v-model:value="manualForm.idNumber" :maxlength="20" />
+          <!-- 螢幕鍵盤：大寫英數（src/keyboard/target.js） -->
+          <a-input
+            v-model:value="manualForm.idNumber"
+            data-keyboard="alnum"
+            autocomplete="off"
+            :maxlength="20"
+          />
         </a-form-item>
       </a-form>
     </a-modal>

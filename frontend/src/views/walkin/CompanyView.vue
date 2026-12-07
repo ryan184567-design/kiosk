@@ -50,6 +50,7 @@ const select = (company) => {
         v-model:value="keyword"
         size="large"
         allow-clear
+        autocomplete="off"
         class="company__search"
         :placeholder="$t('walkIn.searchPlaceholder')"
       >

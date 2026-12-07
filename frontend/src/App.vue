@@ -8,6 +8,7 @@ import { useIdleReset } from '@/composables/useIdleReset'
 import { appConfig } from '@/config'
 import OfflineOverlay from '@/components/OfflineOverlay.vue'
 import AdScreensaver from '@/components/AdScreensaver.vue'
+import VirtualKeyboard from '@/components/VirtualKeyboard.vue'
 
 // 同一個前端提供兩種畫面：/staff 為櫃台螢幕（不顯示離線提示與廣告），其餘為訪客螢幕
 const isVisitor = !location.pathname.startsWith('/staff')
@@ -37,6 +38,8 @@ useIdleReset(appConfig.idleSeconds)
       </transition>
     </router-view>
     <template v-if="isVisitor">
+      <!-- 觸控螢幕不接實體鍵盤：輸入框取得焦點時顯示螢幕鍵盤 -->
+      <VirtualKeyboard />
       <!-- 網路中斷時暫停所有作業（src/composables/useConnectivity.js） -->
       <OfflineOverlay />
       <!-- 首頁閒置時播放廣告（.env VITE_AD_IDLE_SECONDS） -->

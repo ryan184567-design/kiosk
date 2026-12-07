@@ -191,6 +191,18 @@ export default {
   ads: {
     touchToStart: 'Touch the screen to start',
   },
+  keyboard: {
+    zh: '注音',
+    en: 'ABC',
+    sym: '#+=',
+    space: 'Space',
+    next: 'Next',
+    done: 'Done',
+    clear: 'Clear',
+    hide: 'Hide',
+    noCandidates: 'No matching characters',
+    hint: 'Type Zhuyin, then tap a character',
+  },
   notFound: {
     title: 'Page not found',
   },

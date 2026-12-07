@@ -43,6 +43,15 @@ button {
   font-family: inherit;
 }
 
+/* 螢幕鍵盤開啟時（src/components/VirtualKeyboard.vue）：頁面版面（KioskLayout）底部留出鍵盤高度，
+   內容改在鍵盤上方的區域排版，太高時可捲動讓輸入框露出；對話框改在鍵盤上方的區域置中 */
+body.kb-open .kiosk {
+  padding-bottom: var(--kb-height, 0px);
+}
+body.kb-open .ant-modal-wrap {
+  bottom: var(--kb-height, 0px);
+}
+
 /* 共用卡片 */
 .panel {
   background: var(--card);

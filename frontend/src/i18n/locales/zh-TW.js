@@ -187,6 +187,18 @@ export default {
   ads: {
     touchToStart: '請觸碰螢幕開始使用',
   },
+  keyboard: {
+    zh: '注音',
+    en: 'ABC',
+    sym: '符號',
+    space: '空白',
+    next: '下一項',
+    done: '完成',
+    clear: '清除',
+    hide: '收起',
+    noCandidates: '查無此讀音',
+    hint: '請輸入注音，點選候選字',
+  },
   notFound: {
     title: '找不到此頁面',
   },

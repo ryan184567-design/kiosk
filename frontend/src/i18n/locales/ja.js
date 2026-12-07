@@ -190,6 +190,18 @@ export default {
   ads: {
     touchToStart: '画面をタッチして開始',
   },
+  keyboard: {
+    zh: '注音',
+    en: 'ABC',
+    sym: '記号',
+    space: '空白',
+    next: '次へ',
+    done: '完了',
+    clear: 'クリア',
+    hide: '閉じる',
+    noCandidates: '該当する文字がありません',
+    hint: '注音を入力し、候補の文字をタップしてください',
+  },
   notFound: {
     title: 'ページが見つかりません',
   },

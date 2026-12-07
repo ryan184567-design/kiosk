@@ -208,6 +208,27 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
   - 報到（`guest/done`）需要後端回傳門禁卡號才能列印訪客證，無法離線完成，不暫存
 - `data/` 放在專案根目錄，更新 `dist/` 時不會被刪除
 
+### 螢幕鍵盤（觸控輸入）
+
+現場為觸控螢幕、平常不接實體鍵盤，訪客螢幕上任何輸入框取得焦點時，畫面下方會自動升起螢幕鍵盤（`src/components/VirtualKeyboard.vue`）；點畫面其他地方、按「收起」或「完成」、換頁時收起。櫃台螢幕（`/staff`）不顯示。
+
+- **文字**（預設）：注音（大千配列，可切換 ABC / 符號）。打注音即列出候選字，不打聲調也可以直接選字（依常用度排序），打了聲調再縮小範圍；打完聲調直接打下一個字、或按空白鍵，會自動選第一個候選字
+- 輸入框以 `data-keyboard` 指定鍵盤類型（見 `src/keyboard/target.js`）：
+
+  | 值 | 鍵盤 | 使用處 |
+  | --- | --- | --- |
+  | （不指定） / `text` | 注音 / ABC / 符號 | 姓名、訪客公司、公司搜尋 |
+  | `numeric` | 數字鍵盤 | 手機號碼 |
+  | `email` | 英數 + `@` `_` `.com` | 電子郵件 |
+  | `alnum` | 英數（預設大寫） | 證件號碼 |
+  | `off` | 不開螢幕鍵盤 | — |
+
+- 「下一項」跳到同一表單的下一個輸入框；最後一欄顯示「完成」並收起鍵盤
+- 鍵盤開啟時頁面內容改在鍵盤上方排版，輸入框被擋住時自動捲到可見位置；對話框（例如證件手動輸入）移到鍵盤上方置中
+- 輸入框會設為 `inputmode="none"`，避免 Windows 觸控鍵盤同時跳出
+- 有預約的速通碼使用頁面內建的數字鍵盤（`NumericKeypad.vue`），不使用螢幕鍵盤
+- 注音字庫 `src/keyboard/zhuyinDict.js` 由 `node scripts/build-zhuyin-dict.mjs` 產生（資料來源：[小麥注音 McBopomofo](https://github.com/openvanilla/McBopomofo)，MIT License；約 13,000 字，打包後約 70 kB gzip），已納入版控，平常不需重跑
+
 ### 模擬 API
 
 目前所有後端呼叫皆為模擬資料，集中於 `src/api/visitor.js`，串接後端時替換其中函式即可：
@@ -233,8 +254,9 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 │  ├─ main.js
 │  ├─ App.vue           主題、語系、頁面切換動畫、閒置重置
 │  ├─ api/              後端 API（目前為模擬資料）
-│  ├─ components/       共用元件（版型、狀態面板、數字鍵盤、Logo）
+│  ├─ components/       共用元件（版型、狀態面板、數字鍵盤、螢幕鍵盤、Logo）
 │  ├─ composables/      時鐘、閒置重置
+│  ├─ keyboard/         螢幕鍵盤：配列、注音組字、注音字庫、輸入框橋接
 │  ├─ i18n/             多語系（zh-TW / en / ja）
 │  ├─ router/           vue-router（history 模式 + 步驟守衛）
 │  ├─ stores/visit.js   本次訪客報到狀態
@@ -250,6 +272,7 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 │  └─ public/           網頁檔
 ├─ scripts/
 │  ├─ build-server.mjs  將 server/ 打包成 dist/server.mjs（npm run build 自動執行）
+│  ├─ build-zhuyin-dict.mjs  產生螢幕鍵盤的注音字庫（需連網，平常不需執行）
 │  ├─ linux/            systemd 開機自啟安裝 / 移除腳本
 │  └─ windows/          工作排程器開機自啟安裝 / 移除腳本
 ├─ logs/                Windows 服務日誌（logs/service.log）

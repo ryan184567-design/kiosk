@@ -104,12 +104,14 @@ const submit = async () => {
         class="form__body"
       >
         <a-form-item :label="$t('walkIn.name')" name="name">
-          <a-input v-model:value="form.name" :maxlength="30" />
+          <a-input v-model:value="form.name" :maxlength="30" autocomplete="off" />
         </a-form-item>
+        <!-- data-keyboard：螢幕鍵盤類型（src/keyboard/target.js） -->
         <a-form-item :label="$t('walkIn.phone')" name="phone">
           <a-input
             v-model:value="form.phone"
-            inputmode="numeric"
+            data-keyboard="numeric"
+            autocomplete="off"
             :maxlength="10"
             placeholder="0912345678"
           />
@@ -117,7 +119,8 @@ const submit = async () => {
         <a-form-item :label="$t('walkIn.email')" name="email">
           <a-input
             v-model:value="form.email"
-            inputmode="email"
+            data-keyboard="email"
+            autocomplete="off"
             :maxlength="100"
             placeholder="name@example.com"
           />
@@ -125,6 +128,7 @@ const submit = async () => {
         <a-form-item :label="$t('walkIn.company')" name="company">
           <a-input
             v-model:value="form.company"
+            autocomplete="off"
             :maxlength="50"
             :placeholder="$t('walkIn.companyPlaceholder')"
           />
