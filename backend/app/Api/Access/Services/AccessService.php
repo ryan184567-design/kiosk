@@ -418,6 +418,91 @@ class AccessService
         return true;
     }
 
+    //人員新增權限 AddAccess
+    public function AddAccess(int $card_number, int $door_floor, int $insert_card_id, string $PersonId)
+    {
+        $access_number = $card_number;   // 預設卡片編碼就是卡號本身
+        $access_card_type = config('access.access_card_type');
+        if($access_card_type == 1){
+            $access_number = $this->convert_four_h10d_card($card_number);
+        }else if($access_card_type == 2){
+            $access_number = $this->convert_eight_h10d_card($card_number);
+        }
+
+        $OrganizeId = $this->get_guest_organize_id();
+        // 获取 API 地址
+        $apiUrl = $this->get_building_plus_url("SetPersonOnlyAccess");
+        //先獲取訪客唯一值組織ID
+        $credentials = $this->get_building_plus_credentials();
+
+        $PersonName = str_replace("Guest", "訪客", $PersonId);
+
+        //----------------------------------------------------------------------------//
+        $reserve_date = date('Y/m/d');
+        // 构建要发送的 JSON 数据
+        $jsonData = [
+            "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
+            "PersonId" => $PersonId,//人員ID(先暫時用寫入訪可卡號的唯一ID)
+            "ValidEnable" => true,//啟用有效時間
+            "ValidBeginTime" => $reserve_date." 00:00",//有效開始時間 例:(2021/03/01 00:00)
+            "ValidEndTime" => $reserve_date." 23:59",//有效結束時間 例:(2031/03/01 23:59)
+            "AccessType" => 0,//設定通行門禁方式
+                                // 0為手動設定，則DeviceSetting將為必填
+                                // 1為套用預設門禁
+                                // 2則不進行修改
+            "DefaultAccessName" => "預設".$door_floor."F訪客",
+            "OrganizeDevices" =>  (object)[], // 空物件，組織裝置、梯控(綁定組織的卡機、電梯QRCode讀頭)
+            "ShareDevices" => (object)[], // 空物件，共用裝置、梯控(例如一樓大廳通關機、電梯QRCode讀頭)
+        ];
+
+        // 若本地有針對此樓層設定訪客卡片門禁權限，改用手動指定裝置權限(AccessType=0)，不再套用柏聯後台的預設門禁群組
+        $floorAccess = $this->GetFloorAccess($door_floor);
+        if ($floorAccess) {
+            $devices = $this->split_devices_by_type($floorAccess->access_control_list, $floorAccess->floor_list);
+            $jsonData["AccessType"] = 0;
+            $jsonData["DefaultAccessName"] = "";
+            $jsonData["OrganizeDevices"] = $devices['organize'];
+            $jsonData["ShareDevices"] = $devices['share'];
+        }
+
+        try {
+            $client = new Client();
+            $response = $client->post($apiUrl, [
+                'headers' => [
+                    'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
+                ],
+                'json' => $jsonData,
+            ]);
+
+            // 处理响应结果
+            $result = $response->getBody()->getContents();
+        } catch (\Exception $e) {
+            throw new RuntimeException(__('api.access.url_connection_failed'), 404);
+        }
+
+        $data = json_decode($result, true);
+
+        if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
+            throw new RuntimeException(__('api.access.add_card_api_failed'), 404);
+        }
+
+        // 送出後若連線逾時、例外或回應異常，群英端仍可能已建立人員，本地要留著 person_id 才刪得到
+        $updated = AccessCard::query()
+            ->where('id', $insert_card_id)//找到指定的加卡資料ID
+            ->update([
+                'person_id' => $PersonId,
+                'status' => AccessCard::STATUS_USED,
+                'reserve_date' => $reserve_date,//訪客在前台網站預約的日期、或訪客機抓取當天的日期
+                'updated_at' => Carbon::now()
+            ]);
+
+        if (!$updated) {
+            throw new RuntimeException(__('api.access.add_card_failed'), 404);
+        }
+
+        return true;
+    }
+
     // 刪除柏聯的線上訪客卡資料
     // $timeout：等待回應秒數，柏聯刪除人員需同步到卡機，裝置多或離線時回應較慢
     public function DeletePersonInOrganize(string $card_no)
@@ -475,6 +560,68 @@ class AccessService
         return true;
     }
 
+        //人員刪除權限 DeleteAccess
+    public function DeleteAccess(string $card_no)
+    {
+        $card = AccessCard::query()->where('card_number', $card_no)->first();
+
+        $OrganizeId = $this->get_guest_organize_id();
+        // 获取 API 地址
+        $apiUrl = $this->get_building_plus_url("SetPersonOnlyAccess");
+        //先獲取訪客唯一值組織ID
+
+        $credentials = $this->get_building_plus_credentials();
+
+        //----------------------------------------------------------------------------//
+        // 构建要发送的 JSON 数据
+        $jsonData = [
+            "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
+            "PersonId" => $card->person_id,//人員ID
+            "AccessType" => 1,//設定通行門禁方式
+                                // 0為手動設定，則DeviceSetting將為必填
+                                // 1為套用預設門禁
+                                // 2則不進行修改
+            "DefaultAccessName" => "訪客",//資料庫絕對條件查詢預設門禁名稱(預設1F訪客).....(預設11F訪客)
+            "OrganizeDevices" =>  (object)[], // 空物件，組織裝置、梯控(綁定組織的卡機、電梯QRCode讀頭)
+            "ShareDevices" => (object)[], // 空物件，共用裝置、梯控(例如一樓大廳通關機、電梯QRCode讀頭)
+        ];
+
+        try {
+            $client = new Client();
+            $response = $client->post($apiUrl, [
+                'headers' => [
+                    'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
+                ],
+                'json' => $jsonData,
+            ]);
+
+            // 处理响应结果
+            $result = $response->getBody()->getContents();
+        } catch (\Exception $e) {
+            throw new RuntimeException(__('api.access.url_connection_failed'), 404);
+        }
+
+        $data = json_decode($result, true);
+
+        if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
+            throw new RuntimeException(__('api.access.del_card_api_failed'), 404);
+        }
+
+        $updated = $card->update([
+                'reserve_date' => null,
+                'status' => 0,
+                'updated_at' => Carbon::now(),
+                'guest_applies_id' => 0,
+                'reservation_id' => null
+            ]);
+
+        if (!$updated) {
+            throw new RuntimeException(__('api.access.del_card_failed'), 404);
+        }
+
+        return true;
+    }
+
     protected function get_ele_group_id_by_device(string $deviceId): ?string
     {
         foreach ($this->ElevatorSetting() as $elevator) {
@@ -499,13 +646,9 @@ class AccessService
                     'device_ids' => ['f41ef1db-17aa-44c6-9361-6f1e9beec469'], #電梯13
                     'EleGroupId' => ['898eeb38-f3f1-46ba-abda-dee0699cde41'], #全開
                     'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F', 5 => '1F',
-                        6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F',
-                        16 => '12F', 17 => '13F', 18 => '14F', 19 => '15F', 20 => '16F',
-                        21 => '17F', 22 => '18F', 23 => '19F', 24 => '20F', 25 => '21F',
-                        26 => '22F', 27 => '23F', 28 => '24F', 29 => '25F', 30 => '26F',
-                        31 => '27F', 32 => '28F'
+                        1 => '1F', 2 => '15F', 3 => '16F', 4 => '17F', 5 => '18F',
+                        6 => '19F', 7 => '20F', 8 => '21F', 9 => '22F', 10 => '23F',
+                        11 => '24F', 12 => '25F', 13 => '26F', 14 => '27F', 15 => '28F',
                     ],
                 ],
                 [
@@ -514,13 +657,9 @@ class AccessService
                     'device_ids' => ['fa071f5b-21db-459d-b6eb-e88269c061a1'], #電梯15
                     'EleGroupId' => ['898eeb38-f3f1-46ba-abda-dee0699cde41'], #全開
                     'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F', 5 => '1F',
-                        6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F',
-                        16 => '12F', 17 => '13F', 18 => '14F', 19 => '15F', 20 => '16F',
-                        21 => '17F', 22 => '18F', 23 => '19F', 24 => '20F', 25 => '21F',
-                        26 => '22F', 27 => '23F', 28 => '24F', 29 => '25F', 30 => '26F',
-                        31 => '27F', 32 => '28F'
+                        1 => '1F', 2 => '15F', 3 => '16F', 4 => '17F', 5 => '18F',
+                        6 => '19F', 7 => '20F', 8 => '21F', 9 => '22F', 10 => '23F',
+                        11 => '24F', 12 => '25F', 13 => '26F', 14 => '27F', 15 => '28F',
                     ],
                 ],
                 [
@@ -529,13 +668,9 @@ class AccessService
                     'device_ids' => ['ae92e658-cfa6-4da9-a03a-fb941e84c013'], #電梯16
                     'EleGroupId' => ['898eeb38-f3f1-46ba-abda-dee0699cde41'], #全開
                     'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F', 5 => '1F',
-                        6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F',
-                        16 => '12F', 17 => '13F', 18 => '14F', 19 => '15F', 20 => '16F',
-                        21 => '17F', 22 => '18F', 23 => '19F', 24 => '20F', 25 => '21F',
-                        26 => '22F', 27 => '23F', 28 => '24F', 29 => '25F', 30 => '26F',
-                        31 => '27F', 32 => '28F'
+                        1 => '1F', 2 => '15F', 3 => '16F', 4 => '17F', 5 => '18F',
+                        6 => '19F', 7 => '20F', 8 => '21F', 9 => '22F', 10 => '23F',
+                        11 => '24F', 12 => '25F', 13 => '26F', 14 => '27F', 15 => '28F',
                     ],
                 ],
                 [
@@ -544,13 +679,9 @@ class AccessService
                     'device_ids' => ['f4578883-f1a6-4d8e-9701-c54575cc2607'], #電梯17
                     'EleGroupId' => ['898eeb38-f3f1-46ba-abda-dee0699cde41'], #全開
                     'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F', 5 => '1F',
-                        6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F',
-                        16 => '12F', 17 => '13F', 18 => '14F', 19 => '15F', 20 => '16F',
-                        21 => '17F', 22 => '18F', 23 => '19F', 24 => '20F', 25 => '21F',
-                        26 => '22F', 27 => '23F', 28 => '24F', 29 => '25F', 30 => '26F',
-                        31 => '27F', 32 => '28F'
+                        1 => '1F', 2 => '15F', 3 => '16F', 4 => '17F', 5 => '18F',
+                        6 => '19F', 7 => '20F', 8 => '21F', 9 => '22F', 10 => '23F',
+                        11 => '24F', 12 => '25F', 13 => '26F', 14 => '27F', 15 => '28F',
                     ],
                 ],
                 [
@@ -559,15 +690,26 @@ class AccessService
                     'device_ids' => ['d0e5b2cd-033e-4fd9-addc-86b947037f46'], #電梯18
                     'EleGroupId' => ['898eeb38-f3f1-46ba-abda-dee0699cde41'], #全開
                     'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F', 5 => '1F',
-                        6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F',
-                        16 => '12F', 17 => '13F', 18 => '14F', 19 => '15F', 20 => '16F',
-                        21 => '17F', 22 => '18F', 23 => '19F', 24 => '20F', 25 => '21F',
-                        26 => '22F', 27 => '23F', 28 => '24F', 29 => '25F', 30 => '26F',
-                        31 => '27F', 32 => '28F'
+                        1 => '1F', 2 => '15F', 3 => '16F', 4 => '17F', 5 => '18F',
+                        6 => '19F', 7 => '20F', 8 => '21F', 9 => '22F', 10 => '23F',
+                        11 => '24F', 12 => '25F', 13 => '26F', 14 => '27F', 15 => '28F',
                     ],
                 ],
+                [
+                    'id' => '06',
+                    'name' => '貨梯20(全開)',
+                    'device_ids' => ['382110ab-06bb-47e0-af31-925c0c800d8c'], #貨梯20
+                    'EleGroupId' => ['898eeb38-f3f1-46ba-abda-dee0699cde41'], #全開
+                    'floors' => [
+                        1 => 'B2F', 2 => 'B1F', 3 => '1F', 4 => '2F', 5 => '3F',
+                        6 => '4F', 7 => '5F', 8 => '6F', 9 => '7F', 10 => '8F',
+                        11 => '9F', 12 => '9MF', 13 => '10F', 14 => '11F', 15 => '12F',
+                        16 => '13F', 17 => '14F', 18 => '15F', 19 => '16F', 20 => '17F',
+                        21 => '18F', 22 => '19F', 23 => '20F', 24 => '21F', 25 => '22F',
+                        26 => '23F', 27 => '24F', 28 => '25F', 29 => '26F', 30 => '27F',
+                        31 => '28F', 32 => 'R'
+                    ],
+                ]
             ];
     }
 }

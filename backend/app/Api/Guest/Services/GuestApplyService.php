@@ -397,7 +397,7 @@ class GuestApplyService
             }
 
             // 將訪客卡資訊傳到門禁
-            $this->accessService->AddPerson($card->card_number, $doorplate->floor, $card->id, $card->person_id);
+            $this->accessService->AddAccess($card->card_number, $doorplate->floor, $card->id, $card->person_id);
 
             // 更新證件櫃
             $cardSlot->update([
@@ -469,7 +469,7 @@ class GuestApplyService
             }
 
             // 將移除訪客卡資訊傳到門禁
-            $this->accessService->DeletePersonInOrganize($card_no);
+            $this->accessService->DeleteAccess($card_no);
 
             // 更新證件櫃資訊
             $cardSlot->update([
