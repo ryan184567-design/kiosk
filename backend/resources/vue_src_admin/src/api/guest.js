@@ -50,6 +50,10 @@ export function updateReservation(id, payload){
 export function deleteReservation(id){
   return request(`/api/guest/applies/${id}`, { method: 'DELETE', headers: { Accept: 'application/json' } });
 }
+// PUT /api/guest/applies/{id}/leave：離場預約單。
+export function leaveReservation(id){
+  return request(`/api/guest/applies/${id}/leave`, { method: 'PUT', headers: { Accept: 'application/json' } });
+}
 // GET /api/dictionaries/guest_visit_reason/items：來訪事由字典（預約單的 visit_reason 存項目的 value）。
 // 回傳陣列 [{ id, value, label, is_enabled, sort }]；轉換與快取見 pages/guest/useVisitReasons.js。
 export function fetchVisitReasonItems(){

@@ -498,6 +498,50 @@ class GuestApplyService
         return $apply;
     }
 
+    public function leaveButton(int $id){
+        Log::info("後台離場");
+        $apply = DB::connection('site_current')->transaction(function () use ($id) {
+
+            $apply = GuestApply::query()->find($id);
+            if (! $apply) {
+                throw new RuntimeException(__('api.guest_apply.not_found'), 404);
+            }
+
+            $cardSlot = GuestSlot::query()->where('name', $apply->id_card_slot_no)->first();
+            if (!$cardSlot) {
+                throw new RuntimeException(__('api.guest_slot.not_found'), 404);
+            }
+
+            // 將移除訪客卡資訊傳到門禁
+            $this->accessService->DeleteAccess($apply->access_card_no);
+
+            // 更新證件櫃資訊
+            $cardSlot->update([
+                'reservation_id' => null,
+                'status' => GuestSlot::STATUS_FREE,
+            ]);
+
+            $apply->update([
+                'id_card_slot_no' => null,
+                'fast_pass_code' => null,
+                'reservation_status' => GuestApply::STATUS_CHECKED_OUT,
+                'check_out_at' => now(),
+            ]);
+
+            AccessCardLog::query()->create([
+                'card_number' => $apply->access_card_no,
+                'guest_applies_id' => $apply->id,
+                'remark' => '離場'
+            ]);
+
+            return $apply;
+        });
+
+        DashboardReporter::checkout($apply);   // 上報儀錶板：離場（交易已提交）
+
+        return $apply;
+    }
+
     /**
      * 寄信通知到訪者預約單已核准
      */
@@ -671,7 +715,7 @@ class GuestApplyService
     private function nextAppliesNo(): string
     {
         $prefix = 'GA'.now()->format('Ymd');
-        $last = GuestApply::query()
+        $last = GuestApply::withTrashed()
             ->where('reservation_id', 'like', $prefix.'%')
             ->orderByDesc('reservation_id')
             ->value('reservation_id');

@@ -5,7 +5,7 @@ namespace App\Api\Access\Services;
 use Illuminate\Support\Carbon;
 use App\Api\Access\Models\AccessFloor;
 use App\Api\Access\Services\AccessService;
-
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class AccessFloorService
@@ -40,12 +40,16 @@ class AccessFloorService
             throw new RuntimeException(__('api.access.cannot_add_access_floor'), 404);
         }
 
-        $floorList = $this->buildFloorList($floor_list);
+        // 整理梯控樓層，有填樓層的卡機才組進 FloorList
+        $floorList = $this->buildFloorList($floor_list, $access_control_list);
+        $accessControlList = json_decode($access_control_list, true); // 驗證 JSON 格式正確性
+        $eleList = $this->buildEleGroupList($floorList, $accessControlList, $remark);
 
         $result = AccessFloor::query()->create([
             'floor' => $floor,
-            'access_control_list' => json_encode(json_decode($access_control_list, true), JSON_UNESCAPED_UNICODE),
+            'access_control_list' => json_encode($accessControlList, JSON_UNESCAPED_UNICODE),
             'floor_list' => json_encode($floorList, JSON_UNESCAPED_UNICODE),
+            'ele_group_list' => json_encode($eleList, JSON_UNESCAPED_UNICODE),
             'remark' => $remark,
             'status' => 1,
             'created_at' => Carbon::now(),
@@ -105,12 +109,24 @@ class AccessFloorService
             throw new RuntimeException(__('api.access.cannot_edit_access_floor'), 404);
         }
 
-        $floorList = $this->buildFloorList($floor_list);
+        $floorList = $this->buildFloorList($floor_list, $access_control_list);
+        $accessControlList = json_decode($access_control_list, true); // 驗證 JSON 格式正確性
+
+        // 先刪除已有的梯控門禁
+        $eleGroupIds = collect(json_decode((string) $access->ele_group_list, true) ?: [])
+            ->pluck('EleGroupId')->filter()->unique()->values();
+
+        foreach ($eleGroupIds as $eleGroupId) {
+            $this->accessService->delete_elegroup($eleGroupId);
+        }
+        // 新增門禁的梯控
+        $eleList = $this->buildEleGroupList($floorList, $accessControlList, $remark);
 
         $result = $access->update([
             'floor' => $floor,
-            'access_control_list' => json_encode(json_decode($access_control_list, true), JSON_UNESCAPED_UNICODE),
+            'access_control_list' => json_encode($accessControlList, JSON_UNESCAPED_UNICODE),
             'floor_list' => json_encode($floorList, JSON_UNESCAPED_UNICODE),
+            'ele_group_list' => json_encode($eleList, JSON_UNESCAPED_UNICODE),
             'remark' => $remark,
             'updated_at' => Carbon::now(),
         ]);
@@ -118,10 +134,16 @@ class AccessFloorService
         return $result;
     }
 
-    // 整理表單送來的梯控樓層，有填樓層的卡機才組進 FloorList(格式同 AddPerson 的 FloorList)
-    public function buildFloorList(string $floor_list)
+    // 整理表單送來的梯控樓層，有使用的卡機與有填樓層的才組進 FloorList(格式同 AddPerson 的 FloorList)
+    public function buildFloorList(string $floor_list, string $access_control_list)
     {
         $floorListArr = json_decode($floor_list, true);
+        $accessControlListArr = json_decode($access_control_list, true);
+        $accessList = [];
+        foreach($accessControlListArr as $item){
+            $accessList[] = $item['DeviceId'];
+        }
+
         $result = [];
         foreach ((array) $floorListArr as $floorListItem) {
             if (empty($floorListItem['DeviceId']) || !isset($floorListItem['Floors']) || !is_array($floorListItem['Floors'])) {
@@ -131,11 +153,85 @@ class AccessFloorService
             if (empty($floors)) {
                 continue;
             }
+            $DeviceId = $floorListItem['DeviceId'];
+
+            if(in_array($DeviceId, $accessList)){
+                $result[] = [
+                    'DeviceId' => $DeviceId,
+                    'Floors' => $floors,
+                ];
+            }
+        }
+        return $result;
+    }
+
+    // 建立梯控群組，並在門禁新增梯控群組
+    public function buildEleGroupList(array $floorList, array $accessControlList, string $remark)
+    {
+        // 電梯設定整理成 DeviceId => 該電梯群組（同群組的裝置，樓層點位對照相同）
+        $groupByDevice = [];
+        foreach ($this->accessService->ElevatorSetting() as $eleItem) {
+            foreach ($eleItem['device_ids'] as $deviceId) {
+                $groupByDevice[$deviceId] = $eleItem;
+            }
+        }
+
+        // 卡機設定整理成 DeviceId => 該列（取 AccessMode、AccessScheduleId）
+        // (array) 同時相容物件與陣列兩種資料來源
+        $accessByDevice = [];
+        foreach ($accessControlList as $accessItem) {
+            $accessItem = (array) $accessItem;
+            if (! empty($accessItem['DeviceId'])) {
+                $accessByDevice[$accessItem['DeviceId']] = $accessItem;
+            }
+        }
+
+        $createdIds = []; // 群組鍵 => EleGroupId：同電梯群組、同通行時段、同樓層的裝置共用一個梯控群組
+        $seqByEle = [];   // 電梯群組 id => 已建立幾組（命名用）
+        $result = [];
+
+        foreach ($floorList as $floorItem) {
+            $floorItem = (array) $floorItem;
+            $deviceId = $floorItem['DeviceId'] ?? null;
+            $floors = array_values(array_unique(array_map('intval', (array) ($floorItem['Floors'] ?? []))));
+            sort($floors);
+
+            // 沒有樓層的電梯不建群組
+            if (! $deviceId || $floors === []) {
+                continue;
+            }
+
+            $eleItem = $groupByDevice[$deviceId] ?? null;
+            $access  = $accessByDevice[$deviceId] ?? null;
+
+            // 不在電梯設定、不在卡機清單、或沒有時段，都無法建群組；
+            // 靜默略過會讓訪客沒有電梯權限卻不報錯，所以直接丟錯
+            if ($eleItem === null || $access === null || empty($access['AccessScheduleId'])) {
+                continue;
+            }
+            foreach ($floors as $code) {
+                if (! isset($eleItem['floors'][$code])) { // 樓層點位不存在於該電梯
+                    throw new RuntimeException(__('api.access.invalid_floor_list'));
+                }
+            }
+
+            $scheduleId = (string) $access['AccessScheduleId'];
+            $key = $eleItem['id'].'|'.$scheduleId.'|'.implode(',', $floors);
+
+            if (! isset($createdIds[$key])) {
+                $seq = $seqByEle[$eleItem['id']] = ($seqByEle[$eleItem['id']] ?? 0) + 1;
+                $name = $remark.'-'.$eleItem['name'].($seq === 1 ? '' : '-'.$seq);
+
+                $createdIds[$key] = $this->accessService->add_elegroup($name, $floors, $scheduleId);
+            }
+
             $result[] = [
-                'DeviceId' => $floorListItem['DeviceId'],
-                'Floors' => $floors,
+                'DeviceId' => $deviceId,
+                'AccessMode' => (int) ($access['AccessMode'] ?? 2),
+                'EleGroupId' => $createdIds[$key],
             ];
         }
+
         return $result;
     }
 
@@ -145,6 +241,18 @@ class AccessFloorService
         $access = AccessFloor::query()->find($id);
         if (! $access) {
             throw new RuntimeException(__('api.access.access_floor_not_found'), 404);
+        }
+
+        // 每台卡機一列，多台卡機共用同一個梯控群組，要先去重；
+        // json_decode 得到 null（欄位空白）時用 [] 代替，避免 foreach 噴警告
+        $eleGroupIds = collect(json_decode((string) $access->ele_group_list, true) ?: [])
+            ->pluck('EleGroupId')
+            ->filter()
+            ->unique()
+            ->values();
+
+        foreach ($eleGroupIds as $eleGroupId) {
+            $this->accessService->delete_elegroup($eleGroupId);
         }
 
         $access->delete();

@@ -404,6 +404,29 @@ class GuestApplyController extends BaseApiController
         return $this->success();
     }
 
+    /**
+     * @api-method PUT
+     * @api-path /api/guest/applies/{id}/leave
+     * @api-tag GuestApply
+     * @api-summary 後台訪客離場
+     * @api-portal admin
+     * @api-description
+     * 後台使用離場按鈕，並將門禁卡號、速通碼、證件櫃清除
+     * 查無資料（預約單查詢不到，證件櫃查詢不到）回 404。
+     * @api-no-request-body
+     * @api-response-empty
+     */
+    public function leave(string $id, Request $request, GuestApplyService $service)
+    {
+        try {
+            $service->leaveButton($id);
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
+
+        return $this->success();
+    }
+
     /** 目前登入者能否修改／取消此預約單：admin 端口（沒有公司身分）不受限，公司端口依公司內身分判斷 */
     private function canModify(GuestApply $apply): bool
     {

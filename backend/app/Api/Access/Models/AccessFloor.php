@@ -15,7 +15,7 @@ class AccessFloor extends Model
     protected $table = 'access_floor';
 
     protected $fillable = [
-        'id', 'floor', 'access_control_list', 'floor_list', 'remark', 'status',
+        'id', 'floor', 'access_control_list', 'floor_list', 'ele_group_list', 'remark', 'status',
     ];
 
 }

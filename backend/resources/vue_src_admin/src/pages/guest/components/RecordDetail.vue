@@ -44,6 +44,9 @@
       <el-button :disabled="!row" @click="emit('print')">
         <LineIcon name="print" class="rcd__icon" />列印訪客單
       </el-button>
+      <el-button :disabled="!canLeave" :loading="leaving" @click="emit('leave')">
+        <LineIcon name="logout" class="rcd__icon" />離場
+      </el-button>
     </div>
   </aside>
 </template>
@@ -65,10 +68,12 @@ const props = defineProps({
   // 目前選取的訪客記錄（列表單筆資料），沒有選取時為 null。
   row: { type: Object, default: null },
 });
-const emit = defineEmits(['close', 'print']);
+const emit = defineEmits(['close', 'print', 'leave']);
 // 詳情顯示第一位來訪者。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
+// 已選取且尚未離場時才可按離場（若你的業務規則是「在場中」才可離場，可再依 status 調整）。
+const canLeave = computed(() => Boolean(props.row) && !props.row?.check_out_at);
 // '2026-11-08 15:32:00' → '2026/11/08 15:32'；沒有值（例如還沒離場）顯示 —。
 function formatDateTime(value) {
   return value ? `${formatDate(value)} ${formatClock(value)}` : '—';

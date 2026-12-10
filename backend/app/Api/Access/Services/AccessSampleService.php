@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
 use App\Api\Access\Models\AccessSetting;
 use App\Api\Access\Models\AccessFloor;
 use App\Api\Access\Models\AccessCard;
-
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class AccessSampleService extends AccessService
@@ -62,8 +62,8 @@ class AccessSampleService extends AccessService
     // 取得群英 Building API 帳密驗證字串(Basic Auth)
     protected function get_building_plus_credentials()
     {
-        $username = env('BUILDINGPLUS_ACCOUNT_USERNAME', 'SystemAdmin');
-        $password = env('BUILDINGPLUS_ACCOUNT_PASSWORD', '123456');
+        $username = config('access.username');
+        $password = config('access.password');
         return base64_encode("$username:$password");
     }
 
@@ -71,8 +71,8 @@ class AccessSampleService extends AccessService
     // 組織裝置(例如住戶的電梯)只對同組織人員生效，要讓訪客使用某組織的裝置時，改這個 ID 即可
     protected function get_guest_organize_id()
     {
-        $organizeId = env('BUILDINGPLUS_ORGANIZE_ID');
-        return !empty($organizeId) ? $organizeId : $this->GetOrganize("訪客");
+        $organizeId = config('access.buildingplus_organize_id');
+        return !empty($organizeId) ? $organizeId : $this->GetOrganize("義享天地");
     }
 
     // 獲取 Building+ API 地址
@@ -169,7 +169,7 @@ class AccessSampleService extends AccessService
     // - 共用裝置(OrganizeId = -1)放 ShareDevices，其餘放 OrganizeDevices；查無的裝置(API 失敗或已移除)沿用放 OrganizeDevices
     // - 梯控(有設定可到樓層的裝置)同時放 AccessControlList(依表單設定的通行模式/時段)與 FloorList
     // - 組織裝置須屬於人員所在組織才會生效，不同組織的裝置記 warning 方便現場排查
-    protected function split_devices_by_type(array $accessControlList, array $floorList)
+    protected function split_devices_by_type(array $accessControlList, array $floorList, array $eleGroupList)
     {
         $deviceOrganizeIds = [];
 
@@ -184,8 +184,8 @@ class AccessSampleService extends AccessService
         };
 
         $result = [
-            'organize' => ['AccessControlList' => [], 'FloorList' => []],
-            'share' => ['AccessControlList' => [], 'FloorList' => []],
+            'organize' => ['AccessControlList' => [], 'FloorList' => [], 'EleGroupList' => []],
+            'share' => ['AccessControlList' => [], 'FloorList' => [], 'EleGroupList' => []],
         ];
         foreach ((array) $accessControlList as $row) {
             if (!isset($row['DeviceId'])) {
@@ -201,15 +201,28 @@ class AccessSampleService extends AccessService
 
             $result[$isShare($floorItem['DeviceId']) ? 'share' : 'organize']['FloorList'][] = $floorItem;
         }
+        foreach ((array) $eleGroupList as $eleItem) {
+            if (!isset($eleItem['DeviceId'])) {
+                continue;
+            }
 
-        // 沒有任何裝置時維持原本的空物件格式
+            $result[$isShare($row['DeviceId']) ? 'share' : 'organize']['EleGroupList'][] = $eleItem;
+        }
+
+        // 沒有任何資料時維持原本的空物件格式
         foreach ($result as $key => $section) {
-            if (empty($section['AccessControlList']) && empty($section['FloorList'])) {
+            if (
+                empty($section['AccessControlList']) &&
+                empty($section['FloorList']) &&
+                empty($section['EleGroupList'])
+            ) {
                 $result[$key] = (object) [];
             }
         }
+
         return $result;
     }
+
 
     // 取得指定樓層的訪客卡片門禁權限設定(本地資料庫)，查無設定回傳 null
     public function GetFloorAccess(int $floor)
@@ -225,9 +238,11 @@ class AccessSampleService extends AccessService
 
         $accessControlList = json_decode($floorAccess->access_control_list, true);
         $floorList = json_decode($floorAccess->floor_list, true);
+        $eleGroupList = json_decode($floorAccess->ele_group_list, true);
 
         $floorAccess->access_control_list = is_array($accessControlList) ? $accessControlList : [];
         $floorAccess->floor_list = is_array($floorList) ? $floorList : [];
+        $floorAccess->ele_group_list = is_array($eleGroupList) ? $eleGroupList : [];
 
         return $floorAccess;
     }
@@ -235,8 +250,13 @@ class AccessSampleService extends AccessService
     //人員新增設定 AddPerson
     public function AddPerson(int $card_number, int $door_floor, int $insert_card_id, string $PersonId)
     {
-        // 卡號轉成4H10D格式
-        $four_h10d = $this->convert_four_h10d_card($card_number);
+        $access_number = $card_number;   // 預設卡片編碼就是卡號本身
+        $access_card_type = config('access.access_card_type');
+        if($access_card_type == 1){
+            $access_number = $this->convert_four_h10d_card($card_number);
+        }else if($access_card_type == 2){
+            $access_number = $this->convert_eight_h10d_card($card_number);
+        }
 
         $OrganizeId = $this->get_guest_organize_id();
         // 获取 API 地址
@@ -247,7 +267,7 @@ class AccessSampleService extends AccessService
         $credentials = $this->get_building_plus_credentials();
 
         //----------------------------------------------------------------------------//
-        $reserve_date = date('Y-m-d');
+        $reserve_date = date('Y/m/d');
         // 构建要发送的 JSON 数据
         $jsonData = [
             "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
@@ -256,7 +276,7 @@ class AccessSampleService extends AccessService
             "RealTimeEventPicture" => "",//訪客暫時先不帶考勤照片
             "RecognitionPicture" => "",//訪客暫時先不帶人臉辨識照片
             "PINCode" => "",//數字密碼都先帶不帶
-            "CardIds" => [$four_h10d],//(有限制一定要10碼數字)門禁卡卡號轉4H10D格式碼卡號
+            "CardIds" => [$access_number],//(有限制一定要10碼數字)門禁卡卡號轉4H10D格式碼卡號
             "LicensePlates" => [],//車牌先不帶
             "GroupName" => "",//群組名稱先不帶
             "Email" => "",
@@ -276,12 +296,80 @@ class AccessSampleService extends AccessService
         // 若本地有針對此樓層設定訪客卡片門禁權限，改用手動指定裝置權限(AccessType=0)，不再套用柏聯後台的預設門禁群組
         $floorAccess = $this->GetFloorAccess($door_floor);
         if ($floorAccess) {
-            $devices = $this->split_devices_by_type($floorAccess->access_control_list, $floorAccess->floor_list);
+            $devices = $this->split_devices_by_type($floorAccess->access_control_list, $floorAccess->floor_list, $floorAccess->ele_group_list);
             $jsonData["AccessType"] = 0;
             $jsonData["DefaultAccessName"] = "";
             $jsonData["OrganizeDevices"] = $devices['organize'];
             $jsonData["ShareDevices"] = $devices['share'];
         }
+
+        Log::info('新增人員', $jsonData);
+
+        // 送出後若連線逾時、例外或回應異常，群英端仍可能已建立人員，本地要留著 person_id 才刪得到
+        $updated = AccessCard::query()
+            ->where('id', $insert_card_id)//找到指定的加卡資料ID
+            ->update([
+                'person_id' => $PersonId,
+                'status' => AccessCard::STATUS_USED,
+                'reserve_date' => $reserve_date,//訪客在前台網站預約的日期、或訪客機抓取當天的日期
+                'updated_at' => Carbon::now()
+            ]);
+
+        if (!$updated) {
+            throw new RuntimeException(__('api.access.add_card_failed'), 404);
+        }
+
+        return true;
+    }
+
+    //人員新增權限 AddAccess
+    public function AddAccess(int $card_number, int $door_floor, int $insert_card_id, string $PersonId)
+    {
+        $access_number = $card_number;   // 預設卡片編碼就是卡號本身
+        $access_card_type = config('access.access_card_type');
+        if($access_card_type == 1){
+            $access_number = $this->convert_four_h10d_card($card_number);
+        }else if($access_card_type == 2){
+            $access_number = $this->convert_eight_h10d_card($card_number);
+        }
+
+        $OrganizeId = $this->get_guest_organize_id();
+        // 获取 API 地址
+        $apiUrl = $this->get_building_plus_url("SetPersonOnlyAccess");
+        //先獲取訪客唯一值組織ID
+        $credentials = $this->get_building_plus_credentials();
+
+        $PersonName = str_replace("Guest", "訪客", $PersonId);
+
+        //----------------------------------------------------------------------------//
+        $reserve_date = date('Y/m/d');
+        // 构建要发送的 JSON 数据
+        $jsonData = [
+            "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
+            "PersonId" => $PersonId,//人員ID(先暫時用寫入訪可卡號的唯一ID)
+            "ValidEnable" => true,//啟用有效時間
+            "ValidBeginTime" => $reserve_date." 00:00",//有效開始時間 例:(2021/03/01 00:00)
+            "ValidEndTime" => $reserve_date." 23:59",//有效結束時間 例:(2031/03/01 23:59)
+            "AccessType" => 0,//設定通行門禁方式
+                                // 0為手動設定，則DeviceSetting將為必填
+                                // 1為套用預設門禁
+                                // 2則不進行修改
+            "DefaultAccessName" => "預設".$door_floor."F訪客",
+            "OrganizeDevices" =>  (object)[], // 空物件，組織裝置、梯控(綁定組織的卡機、電梯QRCode讀頭)
+            "ShareDevices" => (object)[], // 空物件，共用裝置、梯控(例如一樓大廳通關機、電梯QRCode讀頭)
+        ];
+
+        // 若本地有針對此樓層設定訪客卡片門禁權限，改用手動指定裝置權限(AccessType=0)，不再套用柏聯後台的預設門禁群組
+        $floorAccess = $this->GetFloorAccess($door_floor);
+        if ($floorAccess) {
+            $devices = $this->split_devices_by_type($floorAccess->access_control_list, $floorAccess->floor_list, $floorAccess->ele_group_list);
+            $jsonData["AccessType"] = 0;
+            $jsonData["DefaultAccessName"] = "";
+            $jsonData["OrganizeDevices"] = $devices['organize'];
+            $jsonData["ShareDevices"] = $devices['share'];
+        }
+
+        Log::info('新增門禁', $jsonData);
 
         // 送出後若連線逾時、例外或回應異常，群英端仍可能已建立人員，本地要留著 person_id 才刪得到
         $updated = AccessCard::query()
@@ -301,7 +389,7 @@ class AccessSampleService extends AccessService
     }
 
     // 刪除柏聯的線上訪客卡資料
-    // $timeout：等待回應秒數，群英刪除人員需同步到卡機，裝置多或離線時回應較慢
+    // $timeout：等待回應秒數，柏聯刪除人員需同步到卡機，裝置多或離線時回應較慢
     public function DeletePersonInOrganize(string $card_no)
     {
         $card = AccessCard::query()->where('card_number', $card_no)->first();
@@ -321,6 +409,107 @@ class AccessSampleService extends AccessService
         return true;
     }
 
+    //人員刪除權限 DeleteAccess
+    public function DeleteAccess(string $card_no)
+    {
+        $card = AccessCard::query()->where('card_number', $card_no)->first();
+
+        $OrganizeId = $this->get_guest_organize_id();
+        // 获取 API 地址
+        $apiUrl = $this->get_building_plus_url("SetPersonOnlyAccess");
+        //先獲取訪客唯一值組織ID
+
+        $credentials = $this->get_building_plus_credentials();
+
+        //----------------------------------------------------------------------------//
+        // 构建要发送的 JSON 数据
+        $jsonData = [
+            "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
+            "PersonId" => $card->person_id,//人員ID
+            "AccessType" => 1,//設定通行門禁方式
+                                // 0為手動設定，則DeviceSetting將為必填
+                                // 1為套用預設門禁
+                                // 2則不進行修改
+            "DefaultAccessName" => "訪客",//資料庫絕對條件查詢預設門禁名稱(預設1F訪客).....(預設11F訪客)
+            "OrganizeDevices" =>  (object)[], // 空物件，組織裝置、梯控(綁定組織的卡機、電梯QRCode讀頭)
+            "ShareDevices" => (object)[], // 空物件，共用裝置、梯控(例如一樓大廳通關機、電梯QRCode讀頭)
+        ];
+
+        Log::info('刪除門禁', $jsonData);
+
+        $updated = $card->update([
+                'reserve_date' => null,
+                'status' => 0,
+                'updated_at' => Carbon::now(),
+                'guest_applies_id' => 0,
+                'reservation_id' => null
+            ]);
+
+        if (!$updated) {
+            throw new RuntimeException(__('api.access.del_card_failed'), 404);
+        }
+
+        return true;
+    }
+
+    // 新增電梯群組
+    public function add_elegroup(string $groupName, array $floorList, string $scheduleId){
+        $OrganizeId = $this->get_guest_organize_id();
+        // 获取 API 地址
+        $apiUrl = $this->get_building_plus_url("AddEleGroup");
+        //先獲取訪客唯一值組織ID
+
+        $credentials = $this->get_building_plus_credentials();
+
+        //----------------------------------------------------------------------------//
+        // 构建要发送的 JSON 数据
+        $jsonData = [
+            "OrganizeId" => $OrganizeId,
+            "Name" => $groupName, //群組名稱
+            "ScheduleId" => $scheduleId, //通行時段ID
+            "Floor" => $floorList, //樓層清單
+        ];
+
+        Log::info('新增電梯群組', $jsonData);
+
+
+        return $groupName;
+    }
+
+    //刪除電梯群組
+    public function delete_elegroup(string $eleGroundId){
+        $OrganizeId = $this->get_guest_organize_id();
+        // 获取 API 地址
+        $apiUrl = $this->get_building_plus_url("DelEleGroup");
+        //先獲取訪客唯一值組織ID
+
+        $credentials = $this->get_building_plus_credentials();
+
+        //----------------------------------------------------------------------------//
+        // 构建要发送的 JSON 数据
+        $jsonData = [
+            "OrganizeId" => $OrganizeId,
+            "EleGroupId" => $eleGroundId,
+        ];
+
+        Log::info('刪除電梯群組', $jsonData);
+
+
+        return true;
+    }
+
+    protected function get_ele_group_id_by_device(string $deviceId): ?string
+    {
+        foreach ($this->ElevatorSetting() as $elevator) {
+            if (!empty($elevator['device_ids']) && in_array($deviceId, $elevator['device_ids'], true)) {
+                if (!empty($elevator['EleGroupId']) && is_array($elevator['EleGroupId'])) {
+                    return (string) $elevator['EleGroupId'][0];
+                }
+            }
+        }
+
+        return null;
+    }
 
     public function GetSampleOrganize(){
         return '{"Code":200,"Msg":"成功","Data":[{"OrganizeId":"100e1b53-cfa4-4b8e-a978-095ff7695b70","OrganizeName":"義享天地"}]}';
@@ -337,61 +526,39 @@ class AccessSampleService extends AccessService
     }
 
     // 電梯樓層對照(來源：電梯廠商 EANF 設定的樓層名稱)
-    // device_ids：這部電梯在柏聯 GetDevice() 的 DeviceId(可填多台讀頭)，表單/列表依 DeviceId 對到這部電梯
-    // floors：柏聯 FloorList 的樓層代碼 => 樓層名稱，表單依此產生可到樓層勾選框
     public function ElevatorSetting(){
         return
             [
                 [
-                    'id' => '01',
-                    'name' => '電梯13(全開)',
-                    'device_ids' => ['f41ef1db-17aa-44c6-9361-6f1e9beec469'], #電梯13
+                    'id' => 1,
+                    'name' => '貨梯',
+                    'device_ids' => ['382110ab-06bb-47e0-af31-925c0c800d8c'], #貨梯
                     'floors' => [
-                        1 => 'B4F', 2 => 'B3F', 3 => 'B2F', 4 => 'B1F', 5 => '1F',
-                        6 => '2F', 7 => '3F', 8 => '4F', 9 => '5F', 10 => '6F',
-                        11 => '7F', 12 => '8F', 13 => '9F', 14 => '10F', 15 => '11F',
-                        16 => '12F', 17 => '13F', 18 => '14F', 19 => '15F', 20 => '16F',
-                        21 => '17F', 22 => '18F', 23 => '19F', 24 => '20F', 25 => '21F',
-                        26 => '22F', 27 => '23F', 28 => '24F', 29 => '25F', 30 => '26F',
-                        31 => '27F', 32 => '28F'
+                        1 => 'B2F', 2 => 'B1F', 3 => '1F', 4 => '2F', 5 => '3F',
+                        6 => '4F', 7 => '5F', 8 => '6F', 9 => '7F', 10 => '8F',
+                        11 => '9F', 12 => '9MF', 13 => '10F', 14 => '11F', 15 => '12F',
+                        16 => '13F', 17 => '14F', 18 => '15F', 19 => '16F', 20 => '17F',
+                        21 => '18F', 22 => '19F', 23 => '20F', 24 => '21F', 25 => '22F',
+                        26 => '23F', 27 => '24F', 28 => '25F', 29 => '26F', 30 => '27F',
+                        31 => '28F', 32 => 'R'
                     ],
                 ],
                 [
-                    'id' => '02',
-                    'name' => '電梯15(南山22-26)',
-                    'device_ids' => ['fa071f5b-21db-459d-b6eb-e88269c061a1'], #電梯15
-                    'floors' => [
-                        9 => '22F', 10 => '23F', 11 => '24F', 12 => '25F', 93 => '26F'
+                    'id' => 2,
+                    'name' => '電梯',
+                    'device_ids' => [
+                        'f41ef1db-17aa-44c6-9361-6f1e9beec469', // 電梯#13
+                        'fa071f5b-21db-459d-b6eb-e88269c061a1', // 電梯#15
+                        'ae92e658-cfa6-4da9-a03a-fb941e84c013', // 電梯#16
+                        'f4578883-f1a6-4d8e-9701-c54575cc2607', // 電梯#17
+                        'd0e5b2cd-033e-4fd9-addc-86b947037f46'  // 電梯#18
                     ],
-                ],
-                [
-                    'id' => '03',
-                    'name' => '電梯16(訪客)',
-                    'device_ids' => ['ae92e658-cfa6-4da9-a03a-fb941e84c013'], #電梯16
-                    'floors' => [],
-                ],
-                [
-                    'id' => '04',
-                    'name' => '電梯17(單數)',
-                    'device_ids' => ['f4578883-f1a6-4d8e-9701-c54575cc2607'], #電梯17
                     'floors' => [
-                        1 => 'B4F', 3 => 'B2F', 5 => '1F', 7 => '3F', 9 => '5F',
-                        11 => '7F', 13 => '9F', 15 => '11F', 17 => '13F', 19 => '15F',
-                        21 => '17F', 23 => '19F', 25 => '21F', 27 => '23F', 29 => '25F',
-                        31 => '27F'
+                        1 => '1F', 2 => '15F', 3 => '16F', 4 => '17F', 5 => '18F',
+                        6 => '19F', 7 => '20F', 8 => '21F', 9 => '22F', 10 => '23F',
+                        11 => '24F', 12 => '25F', 13 => '26F', 14 => '27F', 15 => '28F',
                     ],
-                ],
-                [
-                    'id' => '05',
-                    'name' => '電梯18(雙數)',
-                    'device_ids' => ['d0e5b2cd-033e-4fd9-addc-86b947037f46'], #電梯18
-                    'floors' => [
-                        2 => 'B3F', 4 => 'B1F', 6 => '2F', 8 => '4F', 10 => '6F',
-                        12 => '8F', 14 => '10F', 16 => '12F', 18 => '14F', 20 => '16F',
-                        22 => '18F', 24 => '20F', 26 => '22F', 28 => '24F', 30 => '26F',
-                        32 => '28F'
-                    ],
-                ],
+                ]
             ];
     }
 }

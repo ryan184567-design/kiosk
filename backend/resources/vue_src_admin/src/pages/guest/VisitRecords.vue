@@ -126,7 +126,7 @@
           <el-pagination v-model:current-page="page" :page-size="perPage" :total="total" layout="prev, pager, next" background @current-change="loadList" />
         </div>
       </section>
-      <RecordDetail :row="detailRow" @close="currentId = null" @print="handlePrint(currentRow)" />
+      <RecordDetail :row="detailRow" :leaving="isLeaving" @close="currentId = null" @print="handlePrint(currentRow)" @leave="handleLeave(currentRow)" />
     </div>
     <VisitorSlips :record="printRecord" @done="printRecord = null" />
   </div>
@@ -140,7 +140,7 @@ Description: 訪客記錄頁(統計卡片、篩選、已進場訪客列表與詳
 ***************************************** */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
-import { exportVisitRecords, fetchVisitRecordDetail, fetchVisitRecords, fetchVisitSummary } from '../../api/guest';
+import { exportVisitRecords, fetchVisitRecordDetail, fetchVisitRecords, fetchVisitSummary, leaveReservation } from '../../api/guest';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import RecordDetail from './components/RecordDetail.vue';
 import StatCard from './components/StatCard.vue';
@@ -172,6 +172,7 @@ const applied = reactive(emptyFilters());
 function copyFilters(source){
   return { ...source, range: source.range ? [...source.range] : null };
 }
+const isLeaving = ref(false);
 const showMore = ref(false);
 const page = ref(1);
 const perPage = ref(10);
@@ -316,6 +317,16 @@ async function handlePrint(row){
     return;
   }
   printRecord.value = result.data;
+}
+async function handleLeave(row) {
+  if (!row?.id) return;
+  isLeaving.value = true;
+  try {
+    await leaveReservation(row.id);
+    await reloadAll();
+  } finally {
+    isLeaving.value = false;
+  }
 }
 // 選到另一筆就抓它的詳情；回應回來時如果又換了一筆，丟掉舊的回應。
 watch(currentId, async (id) => {
