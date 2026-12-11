@@ -19,6 +19,7 @@ use App\Api\Guest\Services\GuestSlotService;
 use App\Support\Api\Concerns\PaginationHelper;
 use App\Support\Api\Concerns\MapsServiceExceptions;
 use App\Support\Http\Controllers\BaseApiController;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use RuntimeException;
 
@@ -226,6 +227,195 @@ class FactoryGuestApplyController extends BaseApiController
 
     /**
      * @api-method GET
+     * @api-path /api/factory/guest/data
+     * @api-tag Factory
+     * @api-summary 訪客機查詢當日預約單
+     * @api-portal *
+     * @api-auth app
+     * @api-scope guest.apply.data
+     * @api-description
+     * query string 必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
+     * @api-query-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
+     * @api-response-field data.id int 預約單ID
+     * @api-response-field data.reservation_id string 預約單號
+     * @api-response-field data.host_name string 受訪人
+     * @api-response-field data.host_company_name string 受訪公司名稱，門牌不存在時為 null
+     * @api-response-field data.guest_count int 訪客人數
+     * @api-response-field data.fast_pass_code string 速通碼
+     * @api-response-field data.visitor array 來訪者明細
+     * @api-response-field data.visitor[].id int 來訪者ID
+     * @api-response-field data.visitor[].guest_name string 來訪者姓名
+     * @api-response-field data.visitor[].guest_company_name string 公司名稱，未填為 null
+     * @api-response-field data.visitor[].guest_phone string 手機號碼
+     */
+    public function data(Request $request, GuestApplyService $service)
+    {
+        $today = Carbon::today();
+
+        $perPage = (int) ($data['per_page'] ?? 10);
+
+        $result = $this->paginateOrGet(
+            $service->applies(
+                null,
+                $today,
+                $today,
+                GuestApply::STATUS_NOTIFIED,
+            ),
+            $perPage === 0 ? 10 : $perPage,
+            (int) ($data['page'] ?? 1),
+        );
+
+        $result['items'] = collect($result['items'])->map(fn (GuestApply $a) => $this->present($a))->all();
+
+        return $this->success($result);
+    }
+
+    /**
+     * @api-method POST
+     * @api-path /api/factory/guest/create/offline
+     * @api-tag Factory
+     * @api-summary 離線狀態訪客機新增訪客預約
+     * @api-portal *
+     * @api-auth app
+     * @api-scope guest.apply.createoffline
+     * @api-description
+     * 請求內容必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
+     * 建立一筆現場預約。單號、QR code、速通碼由系統產生，不接受外部傳入；
+     * 預約類型固定為 1（現場預約）。現場預約一樣要經受訪公司審核：新增後為 0（待審核），公司審核通過後寄出速通碼通知；
+     * 受訪公司設定免審核時直接為 10（已核准）。核准時（含免審核）會依「儀錶板上報設定」上報 `reservation_approved`。
+     * - `visit_date`、`visit_start_time`、`visit_end_time`、`guest_count`、`host_name`、`remark`
+     * - `is_email_notify`、`is_sms_notify`、`is_auto_remind`、`remind_time`皆為系統寫入
+     * @api-request-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
+     * @api-request-field data array 新增預約列表
+     * @api-request-field data[].reservation_id string 預約單號
+     * @api-request-field data[].fast_pass_code string 速通碼
+     * @api-request-field data[].visit_date string 預約日期
+     * @api-request-field data[].visit_start_time string 起始時間
+     * @api-request-field data[].visit_end_time string 結束時間
+     * @api-request-field data[].doorplate_id int 受訪公司（門牌）ID
+     * @api-request-field data[].visit_reason int 拜訪事由，必填
+     * @api-request-field data[].reservation_status int 審核狀態
+     * @api-request-field data[].visitor array 來訪者名單
+     * @api-request-field data[].visitor[].name string 來訪者姓名，必填，最長 100 字
+     * @api-request-field data[].visitor[].company_name string 公司名稱，必填，最長 150 字
+     * @api-request-field data[].visitor[].phone string 手機號碼，必填，數字、加號與連字號，8～30 字元
+     * @api-request-field data[].visitor[].email string Email，必填，需為合法格式，最長 150 字
+     * @api-request-example {"kiosk_id":"KIOSK-01", "data": [{"reservation_id":"GK2026120100011","doorplate_id":1,"fast_pass_code":1234567890,"visit_date":"2026-12-01","visit_start_time":"11:00","visit_end_time":"12:00","visit_reason":1,"reservation_status":20,"visitor":[{"name":"王小明","company_name":"宏昇工程股份有限公司","phone":"0912-345-678","email":"wang@hseng.com.tw"}]},{"reservation_id":"GK2026120100021","doorplate_id":2,"fast_pass_code":1234509876,"visit_date":"2026-12-01","visit_start_time":"11:00","visit_end_time":"12:00","visit_reason":2,"reservation_status":20,"visitor":[{"name":"陳小明","company_name":"恩德科技股份有限公司","phone":"0978-465-123","email":"chen@hseng.com.tw"}]}]}
+     * @api-response-empty
+     */
+    public function createOffline(Request $request, GuestApplyService $service)
+    {
+        $data = $this->validateInput($request, [
+            'data' => ['required', 'array', 'min:1'],
+            'data.*.reservation_id' => ['required', 'string'],
+            'data.*.doorplate_id' => ['required', 'int', 'exists:site_current.doorplates,id'],
+            'data.*.visit_date'   => ['required', 'date'],
+            'data.*.visit_start_time' => ['required', 'date_format:H:i'],
+            'data.*.visit_end_time' => ['required', 'date_format:H:i', 'after:visit_start_time'],
+            'data.*.visit_reason' => ['required', 'int', 'max:100'],
+            'data.*.reservation_status' => 'required|int|in:0,1,10,11,20,30,40,50,60,70',
+            'data.*.visitor' => ['required', 'array', 'min:1', 'max:10'],
+            'data.*.visitor.*.name' => ['required', 'string', 'max:100'],
+            'data.*.visitor.*.company_name' => ['required', 'string', 'max:150'],
+            'data.*.visitor.*.phone' => ['required', 'string', 'regex:/^[0-9+\-]{8,30}$/'],
+            'data.*.visitor.*.email' => ['required', 'email', 'max:150'],
+        ]);
+
+        foreach($data['data'] as $item){
+            $item['fast_pass_code'] = $item['fast_pass_code'] ?? '';
+            $item['guest_count'] = count($item['visitor']);
+            $item['host_name'] = '';
+            $item['remark'] = '';
+            $item['is_email_notify'] = 1;
+            $item['is_sms_notify'] = 1;
+            $item['is_auto_remind'] = 0;
+            $item['remind_time'] = 0;
+            $item['reservation_type'] = GuestApply::TYPE_ONSITE;
+
+            $guestApply = $service->createoffline(
+                $item['reservation_id'],
+                $item['doorplate_id'],
+                $item['fast_pass_code'] ?? null,
+                $item['visit_date'],
+                $item['visit_start_time'],
+                $item['visit_end_time'],
+                $item['guest_count'],
+                $item['host_name'],
+                $item['visit_reason'],
+                $item['remark'],
+                $item['is_email_notify'],
+                $item['is_sms_notify'],
+                $item['is_auto_remind'],
+                $item['remind_time'],
+                $item['visitor'],
+                $item['reservation_type'],
+                $item['reservation_status'],
+            );
+        }
+
+
+
+        return $this->success();
+    }
+
+    /**
+     * @api-method POST
+     * @api-path /api/factory/guest/done/offline
+     * @api-tag Factory
+     * @api-summary 離線期間訪客進場資料
+     * @api-portal *
+     * @api-auth app
+     * @api-scope guest.apply.doneoffline
+     * @api-description
+     * 請求內容必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
+     * 訪客在訪客機報到後，寫入登錄的欄位資訊，並回傳門禁卡號與訪客人數
+     * 查無資料（預約單查詢不到，狀態不符、證件櫃使用中）回 404。
+     * @api-request-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
+     * @api-request-field data array 進場資料列表
+     * @api-request-field data[].reservation_id int 預約單號
+     * @api-request-field data[].card_number string 使用卡號
+     * @api-request-field data[].slot int 證件櫃ID
+     * @api-request-field data[].guest_name string 證件人名稱
+     * @api-request-field data[].consent_form int 訪客同意書
+     * @api-request-field data[].check_in_at string 報到時間，例: 2026-12-01 11:08:12
+     * @api-request-example {"kiosk_id":"KIOSK-01","data":[{"reservation_id": "GA202612010001","card_number":"1234588888","slot": 2, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "王大明"},{"reservation_id": "GK2026120100011","card_number":"1234588889", "slot": 3, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "李小華"}]}
+     * @api-response-field data.id int 預約單ID
+     * @api-response-field data.reservation_id string 預約單號
+     * @api-response-field data.guest_count int 訪客人數
+     * @api-response-field data.access_card_no string 門禁卡號
+     */
+    public function doneOffline(Request $request, GuestApplyService $service)
+    {
+        $data = $this->validateInput($request, [
+            'data.*.reservation_id' => 'required|string',
+            'data.*.card_number' => 'required|string',
+            'data.*.slot' => 'required|int',
+            'data.*.guest_name' => 'required|string|max:100',
+            'data.*.consent_form' => 'required|int|max:1',
+            'data.*.check_in_at' => 'required|date_format:Y-m-d H:i:s',
+        ]);
+
+        try {
+            foreach($data['data'] as $item){
+                $service->checkDoneOffline(
+                    $item['reservation_id'],
+                    $item['card_number'],
+                    $item['slot'],
+                    $item['consent_form'],
+                    $item['guest_name'],
+                    $item['check_in_at'],
+                );
+            }
+
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
+
+        return $this->success();
+    }
+
+    /**
+     * @api-method GET
      * @api-path /api/factory/guest/slot
      * @api-tag Factory
      * @api-summary 證件櫃列表
@@ -275,6 +465,7 @@ class FactoryGuestApplyController extends BaseApiController
             'host_name' => $apply->host_name,
             'host_company_name' => $apply->doorplate?->company_name,
             'guest_count' => $apply->guest_count,
+            'fast_pass_code' => $apply->fast_pass_code,
             'visitor' => $apply->guests->map(fn (Guest $g) => [
                 'id' => $g->id,
                 'guest_name' => $g->name,

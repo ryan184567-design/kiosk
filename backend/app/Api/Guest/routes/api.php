@@ -63,6 +63,8 @@ Route::middleware(['module:guest', 'jwt.auth', EnsureGuestCompanyScope::class])-
         Route::middleware('permission.api:api.guest.recordStats')->get('/stats', [GuestRecordController::class, 'recordStats']);
         Route::middleware('permission.api:api.guest.records')->get('/', [GuestRecordController::class, 'records']);
         Route::middleware('permission.api:api.guest.recordShow')->get('/{id}', [GuestRecordController::class, 'recordShow'])->whereNumber('id');
+        Route::middleware('permission.api:api.guest.recordClearSetting')->get('/data', [GuestRecordController::class, 'recordClearSetting']);
+        Route::middleware('permission.api:api.guest.recordClearSettingUpdate')->put('/data/{id}', [GuestRecordController::class, 'recordClearSettingUpdate'])->whereNumber('id');
     });
 
     // 統計報表：兩支 API，總覽（卡片＋圖表）與明細（列表，支援匯出）
@@ -100,6 +102,10 @@ Route::prefix('factory/guest')->middleware(['module:guest', 'factory.auth', Ensu
     Route::post('create', [FactoryGuestApplyController::class, 'create'])->middleware('factory.scope:guest.apply.create');
     Route::get('slot', [FactoryGuestApplyController::class, 'slot'])->middleware('factory.scope:guest.apply.slot');
     Route::post('leave', [FactoryGuestApplyController::class, 'leave'])->middleware('factory.scope:guest.apply.leave');
+    Route::get('data', [FactoryGuestApplyController::class, 'data'])->middleware('factory.scope:guest.apply.data');
+    // 離線期間訪客機新增/進場預約單
+    Route::post('create/offline', [FactoryGuestApplyController::class, 'createOffline'])->middleware('factory.scope:guest.apply.createoffline');
+    Route::post('done/offline', [FactoryGuestApplyController::class, 'doneOffline'])->middleware('factory.scope:guest.apply.doneoffline');
     // 訪客機狀態回報：每 30 秒心跳；硬體故障／恢復／系統正常即時回報
     Route::post('kiosk/heartbeat', [FactoryGuestKioskController::class, 'heartbeat'])->middleware('factory.scope:guest.kiosk.heartbeat');
     Route::post('kiosk/fault', [FactoryGuestKioskController::class, 'fault'])->middleware('factory.scope:guest.kiosk.fault');

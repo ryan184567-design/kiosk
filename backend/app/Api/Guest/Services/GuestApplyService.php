@@ -543,6 +543,134 @@ class GuestApplyService
     }
 
     /**
+     * 訪客機離線期間新增預約單
+     */
+    public function createoffline(string $reservation_id,int $doorplate_id, string $fast_pass_code, string $date, string $start_time, string $end_time, int $visitor_count, string $host_name, int $purpose, string $notes, bool $email_notify, bool $sms_notify, bool $reminder_enabled, int $reminder_time, array $visitors, int $reservation_type, int $reservation_status, ?int $created_by = null): GuestApply
+    {
+        $this->assertTimeRange($start_time, $end_time);
+        $this->assertVisitorCount((int) $visitor_count, $visitors);
+
+        if(empty($fast_pass_code)){
+            $fast_pass_code = $this->uniqueCode('fast_pass_code', fn () => (string) random_int(1000000000, 9999999999));
+        }
+
+        $apply = GuestApply::query()->create([
+            'reservation_id' => $reservation_id,
+            'doorplate_id' => $doorplate_id,
+            'visit_date' => $date,
+            'visit_start_time' => $start_time,
+            'visit_end_time' => $end_time,
+            'guest_count' => $visitor_count,
+            'host_name' => $host_name,
+            'visit_reason' => $purpose,
+            'remark' => $notes ?? '',
+            'is_email_notify' => (bool) ($email_notify ?? false),
+            'is_sms_notify' => (bool) ($sms_notify ?? false),
+            'is_auto_remind' => (bool) ($reminder_enabled ?? false),
+            // 沒開啟提醒時不保留分鐘數，避免殘留舊值
+            'remind_time' => ! empty($reminder_enabled) ? ($reminder_time ?? 0) : 0,
+            'qr_code' => $this->uniqueCode('qr_code', fn () => Str::random(40)),
+            'fast_pass_code' => $fast_pass_code,
+            'reservation_type' => $reservation_type,
+            'reservation_status' => $reservation_status,
+            'consent_form' => 0,
+            'created_by' => $created_by,
+        ]);
+
+        foreach ($visitors as $v) {
+            Guest::query()->create([
+                'guest_applies_id' => $apply->id,
+                'name' => $v['name'],
+                'company_name' => $v['company_name'] ?? null,
+                'title' => $v['title'] ?? null,
+                'phone' => $v['phone'],
+                'email' => $v['email'] ?? null,
+                'plate_number' => $v['plate_number'] ?? null,
+            ]);
+        }
+
+        if($email_notify){
+            $guest_first_name = $visitors[0]['name'];
+            $content = "您在" . $date . ' '.$start_time. '-'.$end_time.'有一件新的預約，來訪者:'. $guest_first_name. '('.$visitor_count.'人)';
+            $this->sendEmailToCompany($apply->id, "【訪客系統】預約通知", $content);
+        }
+
+        // 建立當下就是已核准（公司設定免審核）：跟人工審核通過一樣上報儀錶板，事前預約與現場預約都一樣。
+        if ($reservation_status === GuestApply::STATUS_APPROVED) {
+            DashboardReporter::approved($apply);
+        }
+
+        return $apply;
+    }
+
+    /**
+     * 訪客報到後資料寫入與回傳
+     */
+    public function checkDoneOffline(string $reservation_id, string $card_number, int $slot, int $consentForm, string $guest_name, string $check_in_at)
+    {
+        $apply = DB::connection('site_current')->transaction(function () use ($reservation_id, $slot, $consentForm, $guest_name, $check_in_at, $card_number) {
+            // 先鎖預約單，避免同一筆被同時報到兩次
+            $apply = GuestApply::query()->lockForUpdate()->where("reservation_id", $reservation_id)->first();
+            if (! $apply) {
+                throw new RuntimeException(__('api.guest_apply.not_found'), 404);
+            }
+            if ($apply->reservation_status !== GuestApply::STATUS_NOTIFIED) {
+                throw new RuntimeException(__('api.guest_apply.not_checkable'), 404);
+            }
+
+            $cardSlot = GuestSlot::query()->lockForUpdate()->find($slot);
+            if (! $cardSlot) {
+                throw new RuntimeException(__('api.guest_slot.not_found'), 404);
+            }
+
+            $doorplate = Doorplate::query()->find($apply->doorplate_id);
+
+            // 更新證件櫃
+            $cardSlot->update([
+                'reservation_id' => $apply->reservation_id,
+                'status' => GuestSlot::STATUS_USED,
+            ]);
+
+            $apply->loadMissing('guests');
+            $guest_check = 2;
+            foreach ($apply->guests as $guest) {
+                if (trim((string) $guest->name) === trim($guest_name)) {
+                    $guest_check = 1;
+                    break;
+                }
+            }
+
+            // 更新訪客預約單
+            $apply->update([
+                'id_card_slot_no' => $cardSlot->name,
+                'consent_form' => $consentForm,
+                'reservation_status' => GuestApply::STATUS_CHECKED_IN,
+                'check_in_at' => $check_in_at,
+                'access_card_no' => $card_number,
+                'check_guest_name' => $guest_check
+            ]);
+
+            AccessCardLog::query()->create([
+                'card_number' => $card_number,
+                'guest_applies_id' => $apply->id,
+                'remark' => '進場'
+            ]);
+
+            $guest_first = $apply->guests->first();
+            $name        = $guest_first?->name;
+            $guest_count = $apply->guest_count;
+
+            $this->sendEmailToCompany($apply->id, "【訪客系統】訪客進場通知", '您的訪客 '.$name.'('.$guest_count.'人)已抵達。');
+
+            return $apply;
+        });
+
+        DashboardReporter::checkin($apply);   // 上報儀錶板：報到（交易已提交）
+
+        return $apply;
+    }
+
+    /**
      * 寄信通知到訪者預約單已核准
      */
     public function sendEmail()

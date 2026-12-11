@@ -44,8 +44,14 @@ Schedule::command('guest:apply-email')
     ->everyMinute()
     ->withoutOverlapping();
 
+// 預約單提前通知:每五分鐘查詢一次要提醒的預約單寄信通知
 Schedule::command('guest:apply-remind')
     ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+// 每天 01:00 做訪客舊資料清除作業
+Schedule::command('guest:data-clear')
+    ->dailyAt('01:00')
     ->withoutOverlapping();
 
 

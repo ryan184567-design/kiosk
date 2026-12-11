@@ -11,6 +11,7 @@ Description: 訪客記錄 Service：儀表板統計、記錄列表查詢與詳�
 namespace App\Api\Guest\Services;
 
 use App\Api\Guest\Models\GuestApply;
+use App\Api\Guest\Models\GuestDataClearSetting;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use RuntimeException;
@@ -129,6 +130,38 @@ class GuestRecordService
         }
 
         return $apply;
+    }
+
+    /**
+     * 訪客資料清除設定，如無設定給預設值
+     */
+    public function clearSettingData(): GuestDataClearSetting
+    {
+        $setting = GuestDataClearSetting::first();
+        if(!$setting){
+            $setting = new GuestDataClearSetting();
+            $setting->time_type = GuestDataClearSetting::TYPE_DAY;
+            $setting->time_value = 180;
+            $setting->del_type = GuestDataClearSetting::TYPE_FOREVER_DEL;
+            $setting->save();
+        }
+        return $setting;
+    }
+
+    /**
+     *  訪客資料清除設定更新
+     */
+    public function clearSettingUpdate(int $id, int $time_type, int $time_value, int $del_type)
+    {
+        $setting = GuestDataClearSetting::query()->find($id);
+
+        $setting->update([
+            'time_type' => $time_type,
+            'time_value' => $time_value,
+            'del_type' => $del_type,
+        ]);
+
+        return $setting;
     }
 
     private function base(): Builder
