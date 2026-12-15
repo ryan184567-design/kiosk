@@ -27,9 +27,7 @@ class GuestRecordService
     ];
 
     private const RECORD_STATUSES_TODAY = [
-        GuestApply::STATUS_PENDING,
         GuestApply::STATUS_APPROVED,
-        GuestApply::STATUS_EDIT_PENDING,
         GuestApply::STATUS_EDIT_APPROVED,
         GuestApply::STATUS_NOTIFIED,
         GuestApply::STATUS_CHECKED_IN,

@@ -530,8 +530,6 @@ class GuestApplyService
                 $card_number = "例外離場(暫無訪客卡紀錄)";
             }
 
-            $card_number = $apply->access_card_no;
-
             $update = [
                 'id_card_slot_no' => null,
                 'fast_pass_code' => null,

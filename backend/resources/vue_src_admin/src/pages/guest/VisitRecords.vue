@@ -139,7 +139,7 @@ Date: 2026-11-19
 Description: 訪客記錄頁(統計卡片、篩選、已進場訪客列表與詳細資料)。
 ***************************************** */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox  } from 'element-plus';
 import { exportVisitRecords, fetchVisitRecordDetail, fetchVisitRecords, fetchVisitSummary, leaveReservation } from '../../api/guest';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import RecordDetail from './components/RecordDetail.vue';
@@ -320,6 +320,22 @@ async function handlePrint(row){
 }
 async function handleLeave(row) {
   if (!row?.id) return;
+
+  // 離場前確認
+  try {
+      await ElMessageBox.confirm(
+          '確定要將這筆訪客記錄設定為已離場嗎？',
+          '離場確認',
+          {
+              confirmButtonText: '確定離場',
+              cancelButtonText: '取消',
+              type: 'warning',
+          }
+      );
+  } catch {
+      return;
+  }
+
   isLeaving.value = true;
   try {
     await leaveReservation(row.id);

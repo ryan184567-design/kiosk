@@ -29,7 +29,7 @@ class GuestClearController extends BaseApiController
      * @api-summary 訪客清除設定
      * @api-description
      * 取得訪客清除設定。
-     * @api-portal admin,company
+     * @api-portal admin
      * @api-dict time_type_status 0=日,1=月,2=年
      * @api-no-request-body
      * @api-response-field data.id int 設定ID
@@ -52,7 +52,7 @@ class GuestClearController extends BaseApiController
      * @api-summary 訪客清除設定更新
      * @api-description
      * 更新訪客清除設定
-     * @api-portal admin,company
+     * @api-portal admin
      * @api-dict time_type_status 0=日,1=月,2=年
      * @api-request-field time_type int 時間類型，0=日,1=月,2=年，預設 0
      * @api-request-field time_value int 保留時間，預設 180

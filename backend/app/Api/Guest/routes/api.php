@@ -64,10 +64,9 @@ Route::middleware(['module:guest', 'jwt.auth', EnsureGuestCompanyScope::class])-
         Route::middleware('permission.api:api.guest.recordStats')->get('/stats', [GuestRecordController::class, 'recordStats']);
         Route::middleware('permission.api:api.guest.records')->get('/', [GuestRecordController::class, 'records']);
         Route::middleware('permission.api:api.guest.recordShow')->get('/{id}', [GuestRecordController::class, 'recordShow'])->whereNumber('id');
-        Route::middleware('permission.api:api.guest.recordClearSetting')->get('/data', [GuestRecordController::class, 'recordClearSetting']);
-        Route::middleware('permission.api:api.guest.recordClearSettingUpdate')->put('/data/{id}', [GuestRecordController::class, 'recordClearSettingUpdate'])->whereNumber('id');
     });
 
+    // 訪客資料清除設定
     Route::prefix('clear')->group(function () {
         Route::middleware('permission.api:api.guest.clearIndex')->get('/', [GuestClearController::class, 'clearIndex']);
         Route::middleware('permission.api:api.guest.clearUpdate')->put('/{id}', [GuestClearController::class, 'clearUpdate'])->whereNumber('id');

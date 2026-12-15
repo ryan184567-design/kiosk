@@ -199,69 +199,6 @@ class GuestRecordController extends BaseApiController
         }
     }
 
-    /**
-     * @api-method GET
-     * @api-path /api/guest/records/data
-     * @api-tag GuestRecord
-     * @api-summary 訪客清除設定
-     * @api-description
-     * 取得訪客清除設定。
-     * @api-portal admin,company
-     * @api-dict time_type_status 0=日,1=月,2=年
-     * @api-dict del_type_status 0=軟刪除,1=永久刪除
-     * @api-no-request-body
-     * @api-response-field data.id int 設定ID
-     * @api-response-field data.time_type dict:time_type_status 時間類型
-     * @api-response-field data.time_value int 時間長度
-     * @api-response-field data.del_type dict:del_type_status 刪除類型
-     */
-    public function recordClearSetting(GuestRecordService $service)
-    {
-        try {
-            return $this->success($this->presentClear($service->clearSettingData()));
-        } catch (RuntimeException $e) {
-            return $this->failFromService($e);
-        }
-    }
-
-    /**
-     * @api-method PUT
-     * @api-path /api/guest/records/data/{id}
-     * @api-tag GuestRecord
-     * @api-summary 訪客清除設定更新
-     * @api-description
-     * 更新訪客清除設定
-     * @api-portal admin,company
-     * @api-dict time_type_status 0=日,1=月,2=年
-     * @api-request-field time_type int 時間類型，0=日,1=月,2=年，預設 0
-     * @api-request-field time_value int 保留時間，預設 180
-     * @api-request-example {"time_type":0, "time_value":180}
-     * @api-response-field data.id int 設定ID
-     * @api-response-field data.time_type dict:time_type_status 時間類型
-     * @api-response-field data.time_value int 時間長度
-     */
-    public function recordClearSettingUpdate(int $id, Request $request, GuestRecordService $service)
-    {
-        $data = $this->validateInput($request, [
-            'time_type' => 'required|integer|in:0,1,2',
-            'time_value' => 'required|integer|min:1',
-        ]);
-
-        try {
-            $setting = $service->clearSettingUpdate(
-                $id,
-                $data['time_type'],
-                $data['time_value']
-            );
-        } catch (RuntimeException $e) {
-            return $this->failFromService($e);
-        }
-
-        return $this->success($this->presentClear($setting), 201);
-    }
-
-
-
     /** 列表匯出：1 Excel、2 PDF，欄位與畫面上的清單一致 */
     private function export(int $export, array $applies, TableExporter $exporter, GuestReasonDictionary $reasons)
     {
