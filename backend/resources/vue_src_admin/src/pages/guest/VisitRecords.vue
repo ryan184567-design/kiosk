@@ -126,7 +126,7 @@
           <el-pagination v-model:current-page="page" :page-size="perPage" :total="total" layout="prev, pager, next" background @current-change="loadList" />
         </div>
       </section>
-      <RecordDetail :row="detailRow" :leaving="isLeaving" @close="currentId = null" @print="handlePrint(currentRow)" @leave="handleLeave(currentRow)" />
+      <RecordDetail :row="detailRow" :leaving="isLeaving" @close="currentId = null" @print="handlePrint(currentRow)" @leave="handleLeave($event)" />
     </div>
     <VisitorSlips :record="printRecord" @done="printRecord = null" />
   </div>
@@ -239,7 +239,7 @@ async function loadList(){
     loadError.value = `訪客記錄載入失敗：${result.message}`;
     return;
   }
-  rows.value = result.data.items || [];        
+  rows.value = result.data.items || [];
   total.value = result.data.total ?? rows.value.length;
   // 保留原本選取的那一筆；它不在這一頁了就改選第一筆，右側詳情才不會是空的。
   if (!rows.value.some((r) => r.id === currentId.value)){
@@ -324,6 +324,17 @@ async function handleLeave(row) {
   try {
     await leaveReservation(row.id);
     await reloadAll();
+
+    // 重新抓取右側面板的詳細資料
+    if (currentId.value === row.id) {
+      const result = await fetchVisitRecordDetail(row.id);
+
+      if (result.ok && currentId.value === row.id) {
+        detail.value = result.data;
+      } else if (!result.ok) {
+        ElMessage.error(`訪客詳情更新失敗：${result.message}`);
+      }
+    }
   } finally {
     isLeaving.value = false;
   }

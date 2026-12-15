@@ -547,6 +547,16 @@ class AccessService
     {
         $card = AccessCard::query()->where('card_number', $card_no)->first();
 
+        if (!$card) {
+            throw new RuntimeException(__('api.access.card_not_found'), 404);
+        }
+
+        // 如果非一般訪客卡，不做權限移除
+        if(!str_contains((string)$card->person_id, "Guest")){
+            return true;
+        }
+
+        // 檢查是否找到紀錄，並取得 API 網址
         $OrganizeId = $this->get_guest_organize_id();
         // 获取 API 地址
         $apiUrl = $this->get_building_plus_url("SetPersonOnlyAccess");

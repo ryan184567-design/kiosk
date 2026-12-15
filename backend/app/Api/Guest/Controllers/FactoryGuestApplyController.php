@@ -12,6 +12,7 @@ namespace App\Api\Guest\Controllers;
 use App\Api\Guest\Models\Guest;
 use App\Api\Guest\Models\GuestApply;
 use App\Api\Guest\Models\GuestSlot;
+use App\Api\Guest\Models\GuestKioskReconnect;
 
 use App\Api\Guest\Services\GuestApplyService;
 use App\Api\Guest\Services\GuestSlotService;
@@ -306,6 +307,7 @@ class FactoryGuestApplyController extends BaseApiController
     public function createOffline(Request $request, GuestApplyService $service)
     {
         $data = $this->validateInput($request, [
+            'kiosk_id' => ['required', 'string'],
             'data' => ['required', 'array', 'min:1'],
             'data.*.reservation_id' => ['required', 'string'],
             'data.*.doorplate_id' => ['required', 'int', 'exists:site_current.doorplates,id'],
@@ -332,28 +334,13 @@ class FactoryGuestApplyController extends BaseApiController
             $item['remind_time'] = 0;
             $item['reservation_type'] = GuestApply::TYPE_ONSITE;
 
-            $guestApply = $service->createoffline(
-                $item['reservation_id'],
-                $item['doorplate_id'],
-                $item['fast_pass_code'] ?? null,
-                $item['visit_date'],
-                $item['visit_start_time'],
-                $item['visit_end_time'],
-                $item['guest_count'],
-                $item['host_name'],
-                $item['visit_reason'],
-                $item['remark'],
-                $item['is_email_notify'],
-                $item['is_sms_notify'],
-                $item['is_auto_remind'],
-                $item['remind_time'],
-                $item['visitor'],
-                $item['reservation_type'],
-                $item['reservation_status'],
-            );
+            $kioskId = $data['kiosk_id'];
+            $event_type = GuestKioskReconnect::TYPE_CREATE;
+            $event_time = $item['visit_date']." ".$item['visit_start_time'];
+            $reservation_id = $item['reservation_id'];
+
+            $service->offline($kioskId, $reservation_id, $event_type, $event_time, $item);
         }
-
-
 
         return $this->success();
     }
@@ -387,6 +374,7 @@ class FactoryGuestApplyController extends BaseApiController
     public function doneOffline(Request $request, GuestApplyService $service)
     {
         $data = $this->validateInput($request, [
+            'kiosk_id' => 'required|string',
             'data.*.reservation_id' => 'required|string',
             'data.*.card_number' => 'required|string',
             'data.*.slot' => 'required|int',
@@ -397,14 +385,13 @@ class FactoryGuestApplyController extends BaseApiController
 
         try {
             foreach($data['data'] as $item){
-                $service->checkDoneOffline(
-                    $item['reservation_id'],
-                    $item['card_number'],
-                    $item['slot'],
-                    $item['consent_form'],
-                    $item['guest_name'],
-                    $item['check_in_at'],
-                );
+
+                $kioskId = $data['kiosk_id'];
+                $event_type = GuestKioskReconnect::TYPE_CHECK_IN;
+                $event_time = $item['check_in_at'];
+                $reservation_id = $item['reservation_id'];
+
+                $service->offline($kioskId, $reservation_id, $event_type, $event_time, $item);
             }
 
         } catch (RuntimeException $e) {

@@ -54,4 +54,8 @@ Schedule::command('guest:data-clear')
     ->dailyAt('01:00')
     ->withoutOverlapping();
 
+// 每分鐘查詢有無離線資料需要寫入作業
+Schedule::command('guest:reconnect-data')
+    ->everyMinute()
+    ->withoutOverlapping();
 
