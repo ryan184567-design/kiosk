@@ -5,6 +5,7 @@ use App\Api\Guest\Controllers\GuestApplyController;
 use App\Api\Guest\Controllers\GuestApprovalController;
 use App\Api\Guest\Controllers\GuestRecordController;
 use App\Api\Guest\Controllers\GuestReportController;
+use App\Api\Guest\Controllers\GuestClearController;
 use App\Api\Guest\Controllers\GuestSlotController;
 use App\Api\Guest\Controllers\FactoryGuestApplyController;
 use App\Api\Guest\Controllers\FactoryGuestKioskController;
@@ -65,6 +66,11 @@ Route::middleware(['module:guest', 'jwt.auth', EnsureGuestCompanyScope::class])-
         Route::middleware('permission.api:api.guest.recordShow')->get('/{id}', [GuestRecordController::class, 'recordShow'])->whereNumber('id');
         Route::middleware('permission.api:api.guest.recordClearSetting')->get('/data', [GuestRecordController::class, 'recordClearSetting']);
         Route::middleware('permission.api:api.guest.recordClearSettingUpdate')->put('/data/{id}', [GuestRecordController::class, 'recordClearSettingUpdate'])->whereNumber('id');
+    });
+
+    Route::prefix('clear')->group(function () {
+        Route::middleware('permission.api:api.guest.clearIndex')->get('/', [GuestClearController::class, 'clearIndex']);
+        Route::middleware('permission.api:api.guest.clearUpdate')->put('/{id}', [GuestClearController::class, 'clearUpdate'])->whereNumber('id');
     });
 
     // 統計報表：兩支 API，總覽（卡片＋圖表）與明細（列表，支援匯出）

@@ -53,6 +53,7 @@ export const CALENDAR_GROUPS = [
 ];
 // 訪客記錄頁只看「已進場」的預約：後端狀態 40 已到＝設計稿的「在場中」、50 已離場。
 export const RECORD_STATUS = {
+  30: { label: '未入場', type: 'info' },
   40: { label: '在場中', type: 'primary' },
   50: { label: '已離場', type: 'success' },
 };

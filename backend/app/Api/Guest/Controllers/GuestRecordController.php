@@ -118,7 +118,7 @@ class GuestRecordController extends BaseApiController
             'guest_name' => 'nullable|string|max:100',
             'company_name' => 'nullable|string|max:150',
             'visit_reason' => 'nullable|integer|min:0',
-            'reservation_status' => 'nullable|integer|in:40,50',
+            'reservation_status' => 'nullable|integer|in:30,40,50',
             'keyword' => 'nullable|string|max:100',
             'page' => 'nullable|integer|min:1',
             'per_page' => 'nullable|integer|min:-1|max:200',
@@ -233,30 +233,25 @@ class GuestRecordController extends BaseApiController
      * 更新訪客清除設定
      * @api-portal admin,company
      * @api-dict time_type_status 0=日,1=月,2=年
-     * @api-dict del_type_status 0=軟刪除,1=永久刪除
      * @api-request-field time_type int 時間類型，0=日,1=月,2=年，預設 0
      * @api-request-field time_value int 保留時間，預設 180
-     * @api-request-field del_type int 刪除類型，0=軟刪除,1=永久刪除，預設 0
-     * @api-request-example {"time_type":0, "time_value":180, "del_type":0}
+     * @api-request-example {"time_type":0, "time_value":180}
      * @api-response-field data.id int 設定ID
      * @api-response-field data.time_type dict:time_type_status 時間類型
      * @api-response-field data.time_value int 時間長度
-     * @api-response-field data.del_type dict:del_type_status 刪除類型
      */
     public function recordClearSettingUpdate(int $id, Request $request, GuestRecordService $service)
     {
         $data = $this->validateInput($request, [
             'time_type' => 'required|integer|in:0,1,2',
             'time_value' => 'required|integer|min:1',
-            'del_type' => 'required|integer|in:0,1',
         ]);
 
         try {
             $setting = $service->clearSettingUpdate(
                 $id,
                 $data['time_type'],
-                $data['time_value'],
-                $data['del_type'],
+                $data['time_value']
             );
         } catch (RuntimeException $e) {
             return $this->failFromService($e);
@@ -321,7 +316,7 @@ class GuestRecordController extends BaseApiController
         return [
             'id' => $apply->id,
             'reservation_id' => $apply->reservation_id,
-            'reservation_status' => $apply->reservation_status,
+            'reservation_status' => in_array($apply->reservation_status, [40, 50]) ? $apply->reservation_status : 30, // 非入場與離場狀態皆顯示未到
             'visit_at' => $this->visitAt($apply),
             'guest_name' => $first?->name,
             'guest_company_name' => $first?->company_name,
@@ -376,8 +371,7 @@ class GuestRecordController extends BaseApiController
         return [
             'id' => $setting->id,
             'time_type' => $setting->time_type,
-            'time_value' => $setting->time_value,
-            'del_type' => $setting->del_type,
+            'time_value' => $setting->time_value
         ];
     }
 }
