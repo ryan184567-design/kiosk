@@ -108,6 +108,7 @@ Route::prefix('factory/guest')->middleware(['module:guest', 'factory.auth', Ensu
     Route::get('slot', [FactoryGuestApplyController::class, 'slot'])->middleware('factory.scope:guest.apply.slot');
     Route::post('leave', [FactoryGuestApplyController::class, 'leave'])->middleware('factory.scope:guest.apply.leave');
     Route::get('data', [FactoryGuestApplyController::class, 'data'])->middleware('factory.scope:guest.apply.data');
+    Route::get('card', [FactoryGuestApplyController::class, 'card'])->middleware('factory.scope:guest.apply.card');
     // 離線期間訪客機新增/進場預約單
     Route::post('create/offline', [FactoryGuestApplyController::class, 'createOffline'])->middleware('factory.scope:guest.apply.createoffline');
     Route::post('done/offline', [FactoryGuestApplyController::class, 'doneOffline'])->middleware('factory.scope:guest.apply.doneoffline');

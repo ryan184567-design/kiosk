@@ -9,6 +9,7 @@ Description: 訪客機專用的訪客預約接口（App 認證 + scope 授權）
 
 namespace App\Api\Guest\Controllers;
 
+use App\Api\Access\Models\AccessCard;
 use App\Api\Guest\Models\Guest;
 use App\Api\Guest\Models\GuestApply;
 use App\Api\Guest\Models\GuestSlot;
@@ -224,6 +225,41 @@ class FactoryGuestApplyController extends BaseApiController
         }
 
         return $this->success();
+    }
+
+    /**
+     * @api-method GET
+     * @api-path /api/factory/guest/card
+     * @api-tag Factory
+     * @api-summary 訪客機查詢特殊門禁卡
+     * @api-portal *
+     * @api-auth app
+     * @api-scope guest.apply.card
+     * @api-description
+     * query string 必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
+     * @api-query-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
+     * @api-query-field name string 門禁卡編號前綴
+     * @api-response-field data.id int 門禁卡ID
+     * @api-response-field data.card_number string 門禁卡號
+     * @api-response-field data.person_id string 訪客卡編號
+     */
+    public function card(Request $request, GuestApplyService $service)
+    {
+        $data = $this->validateInput($request, [
+            'name' => 'required|string|max:20',
+        ]);
+
+        $perPage = (int) ($data['per_page'] ?? 10);
+
+        $result = $this->paginateOrGet(
+            $service->spCard($data['name']),
+            $perPage === 0 ? 10 : $perPage,
+            (int) ($data['page'] ?? 1),
+        );
+
+        $result['items'] = collect($result['items'])->map(fn (AccessCard $a) => $this->presentCard($a))->all();
+
+        return $this->success($result);
     }
 
     /**
@@ -479,6 +515,15 @@ class FactoryGuestApplyController extends BaseApiController
             'id' => $guestSlot->id,
             'name' => $guestSlot->name,
             'status' => $guestSlot->status,
+        ];
+    }
+
+    private function presentCard(AccessCard $card): array
+    {
+        return [
+            'id' => $card->id,
+            'card_number' => $card->card_number,
+            'person_id' => $card->person_id,
         ];
     }
 }

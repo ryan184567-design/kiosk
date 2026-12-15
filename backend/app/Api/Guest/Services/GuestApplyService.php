@@ -559,6 +559,15 @@ class GuestApplyService
     }
 
     /**
+     * 訪客機拿取特殊門禁卡
+     */
+    public function spCard(string $name): Builder
+    {
+        return AccessCard::query()->where('person_id', 'like', '%'.$name.'%');
+    }
+
+
+    /**
      * 訪客機離線後資料紀錄
      */
     public function offline(string $kioskId, string $reservation_id, int $event_type, string  $event_time, array $item)
