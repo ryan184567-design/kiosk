@@ -10,7 +10,7 @@ use Carbon\Carbon;
 use App\Api\Guest\Models\GuestApply;
 use Illuminate\Support\Facades\Log;
 
-class GuestDataClear extends Command
+class GuestDataClearCommand extends Command
 {
     use SelectsSite;
     protected $signature = 'guest:data-clear {--site= : 站台 ID} {--dry-run : 只統計筆數，不刪除}';

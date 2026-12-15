@@ -17,7 +17,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 
-class ApplyEmailCommand extends Command
+class GuestApplyEmailCommand extends Command
 {
     protected $signature = 'guest:apply-email {--site= : 只處理指定子站（多站模式）；不帶則遍歷全部啟用的子站}';
 

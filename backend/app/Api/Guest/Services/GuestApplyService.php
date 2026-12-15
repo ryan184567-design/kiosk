@@ -279,7 +279,8 @@ class GuestApplyService
             'reservation_status' => GuestApply::STATUS_CANCELLED,
             'qr_code' => null,
             'fast_pass_code' => null,
-            'access_card_no' => null
+            'access_card_no' => null,
+            'complete_dtatus' => GuestApply::COMPLETED,
         ]);
 
         DashboardReporter::cancelled($apply);   // 上報儀錶板：取消
@@ -313,6 +314,7 @@ class GuestApplyService
             $updateData['qr_code'] = null;
             $updateData['fast_pass_code'] = null;
             $updateData['access_card_no'] = null;
+            $updateData['complete_status'] = GuestApply::COMPLETED;
         }
 
         // 後台手動改成已到／已離場：補上報到、離場時間（儀錶板通知要帶 check_in_at／check_out_at），已有值不覆蓋
@@ -483,6 +485,7 @@ class GuestApplyService
                 'fast_pass_code' => null,
                 'reservation_status' => GuestApply::STATUS_CHECKED_OUT,
                 'check_out_at' => now(),
+                'complete_status' => GuestApply::COMPLETED,
             ]);
 
             AccessCardLog::query()->create([
@@ -500,7 +503,6 @@ class GuestApplyService
     }
 
     public function leaveButton(int $id){
-        Log::info("後台離場");
         $apply = DB::connection('site_current')->transaction(function () use ($id) {
 
             $apply = GuestApply::query()->find($id);
@@ -508,36 +510,41 @@ class GuestApplyService
                 throw new RuntimeException(__('api.guest_apply.not_found'), 404);
             }
 
-            $cardSlot = GuestSlot::query()->where('name', $apply->id_card_slot_no)->first();
-            if (!$cardSlot && $apply->check_in_at) {
-                throw new RuntimeException(__('api.guest_slot.not_found'), 404);
-            }
-
             $card_number = $apply->access_card_no;
+            // 如有進場狀態，檢查證件櫃、移除訪客卡權限
+            if($apply->check_in_at){
+                $cardSlot = GuestSlot::query()->where('name', $apply->id_card_slot_no)->first();
+                if (!$cardSlot) {
+                    throw new RuntimeException(__('api.guest_slot.not_found'), 404);
+                }
 
-            // 沒有訪客卡號，不做權限移除
-            if($card_number){
                 // 將移除訪客卡資訊傳到門禁
                 $this->accessService->DeleteAccess($card_number);
-            }else{
-                $card_number = "例外離場(未持有訪客卡: 離線進出場)";
-            }
 
-            // 有進場狀態再更新證件櫃
-            if($apply->check_in_at){
                 // 更新證件櫃資訊
                 $cardSlot->update([
                     'reservation_id' => null,
                     'status' => GuestSlot::STATUS_FREE,
                 ]);
+            }else{
+                $card_number = "例外離場(暫無訪客卡紀錄)";
             }
 
-            $apply->update([
+            $card_number = $apply->access_card_no;
+
+            $update = [
                 'id_card_slot_no' => null,
                 'fast_pass_code' => null,
                 'reservation_status' => GuestApply::STATUS_CHECKED_OUT,
                 'check_out_at' => now(),
-            ]);
+            ];
+
+            // 檢查預約單是否已結案: 檢查是否有進場紀錄
+            if($apply->check_in_at){
+                $update['complete_status'] = GuestApply::COMPLETED;
+            }
+
+            $apply->update($update);
 
             AccessCardLog::query()->create([
                 'card_number' => $card_number,
@@ -820,6 +827,41 @@ class GuestApplyService
         }
     }
 
+    /**
+     * 把「已經完成」的預約單結案（complete_status 0 → 1），可重複執行。
+     * 三條規則各自獨立，用批次 update，不逐筆處理。
+     */
+    public function closeCompletedApplies(): array
+    {
+        $open = fn () => GuestApply::query()->where('complete_status', GuestApply::INCOMPLETE);
+
+        // 1. 已取消、已拒絕：直接結案
+        $cancelled = $open()
+            ->whereIn('reservation_status', [GuestApply::STATUS_CANCELLED, GuestApply::STATUS_REJECTED])
+            ->update(['complete_status' => GuestApply::COMPLETED]);
+
+        // 2. 已有入場與離場時間：結案
+        $visited = $open()
+            ->whereNotNull('check_in_at')
+            ->whereNotNull('check_out_at')
+            ->update(['complete_status' => GuestApply::COMPLETED]);
+
+        // 3. 預約結束時間已超過一天、仍沒有入場：視為未到，並結案
+        $noShow = $open()
+            ->whereIn('reservation_status', [
+                GuestApply::STATUS_APPROVED,
+                GuestApply::STATUS_EDIT_APPROVED,
+                GuestApply::STATUS_NOTIFIED,
+            ])
+            ->whereNull('check_in_at')
+            ->whereRaw('TIMESTAMP(visit_date, visit_end_time) < ?', [now()->subDay()])
+            ->update([
+                'reservation_status' => GuestApply::STATUS_NO_SHOW,
+                'complete_status' => GuestApply::COMPLETED,
+            ]);
+
+        return compact('cancelled', 'visited', 'noShow');
+    }
     /**
      * 寄信通知到訪者預約單已核准
      */

@@ -59,3 +59,7 @@ Schedule::command('guest:reconnect-data')
     ->everyMinute()
     ->withoutOverlapping();
 
+// 每小時檢查預約單是否已結案
+Schedule::command('guest:close-applies')
+    ->hourly()
+    ->withoutOverlapping();

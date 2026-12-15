@@ -38,6 +38,11 @@ class GuestApply extends Model
     public const STATUS_CANCELLED = 60;         // 已取消
     public const STATUS_REJECTED = 70;          // 已拒絕
 
+    /** 預約單結案狀態 complete_status */
+    public const INCOMPLETE = 0;          // 未完成
+    public const COMPLETED = 1;           // 已完成
+
+
     // 應用層一律用 site_current，不在 Model 處理實際 site_id（見 DEVELOP.MD 6.4）
     protected $connection = 'site_current';
 
@@ -50,7 +55,8 @@ class GuestApply extends Model
         'is_email_notify', 'is_sms_notify', 'is_auto_remind', 'remind_time', 'remind_status',
         'consent_form', 'id_card_slot_no',
         'qr_code', 'fast_pass_code', 'access_card_no',
-        'check_in_at', 'check_out_at', 'reservation_status', 'check_guest_name', 'created_by',
+        'check_in_at', 'check_out_at', 'reservation_status', 'complete_status',
+        'check_guest_name', 'created_by',
     ];
 
     // visit_start_time／visit_end_time 是 MySQL time 欄位，讀出來是 "HH:mm:ss" 字串，不做 cast；

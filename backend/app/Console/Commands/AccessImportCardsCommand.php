@@ -8,7 +8,7 @@ use App\Console\Commands\Concerns\SelectsSite;
 use App\Support\Hq\HqPresence;
 use Illuminate\Support\Facades\DB;
 
-class AccessImportCards extends Command
+class AccessImportCardsCommand extends Command
 {
     use SelectsSite;
     protected $signature = 'access:import-cards {cardno : 起始卡號} {personid : 起始PersonId} {count : 張數} {--site= : 站台 ID} {--dry-run : 只預覽，不寫入}';
