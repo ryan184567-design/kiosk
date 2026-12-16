@@ -275,7 +275,8 @@ return [
         'del_card_api_failed' => '刪除卡片權限(API)失敗',
         'invalid_card_no' => '卡號格式不正確',
         'card_in_use' => '卡片正在使用中',
-        'not_card_empty' => '目前無卡片可使用'
+        'not_card_empty' => '目前無卡片可使用',
+        'has_person_id' => '訪客卡ID已存在',
     ],
 
 ];

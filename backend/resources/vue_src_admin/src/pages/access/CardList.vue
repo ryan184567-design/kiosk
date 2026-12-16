@@ -219,6 +219,20 @@ const addRules = {
   person_id: [
     { required: false, message: '請輸入訪客卡ID', trigger: 'blur' },
     { pattern: /^[a-zA-Z0-9]+$/, message: '訪客卡ID只能包含英文和數字', trigger: 'blur' },
+    {
+      validator: (_r, v, done) => {
+        if (!v || !/^[a-zA-Z0-9]+$/.test(v)) return done();
+
+        const exists = cards.value.some((c) =>
+            String(c.person_id || '').toLowerCase() === String(v).toLowerCase()
+        );
+
+        return done(
+            exists ? new Error('這個訪客卡 ID 已經新增過了') : undefined
+        );
+        },
+        trigger: 'blur',
+    },
   ],
 };
 async function openAdd(){
