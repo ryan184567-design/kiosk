@@ -1,33 +1,11 @@
 {
     "code": "data_setting",
     "name": "基本資料設定",
-    "description": "設定門牌、樓層、棟別資料",
+    "description": "設定門牌、公司名稱資料",
     "is_core": false,
     "sort": 99,
     "depends": [],
     "menus": [
-        {
-            "portal": "admin",
-            "key": "building",
-            "title": "棟別設定",
-            "subtitle": "設定棟別資料",
-            "icon": "Menu",
-            "path": "/data-setting/building",
-            "permission_code": "api.data_setting.index",
-            "group": "group-setting",
-            "sort": 0
-        },
-        {
-            "portal": "admin",
-            "key": "floor",
-            "title": "樓別設定",
-            "subtitle": "設定樓層資料",
-            "icon": "Menu",
-            "path": "/data-setting/floor",
-            "permission_code": "api.data_setting.index",
-            "group": "group-setting",
-            "sort": 1
-        },
         {
             "portal": "admin",
             "key": "doorplate",
@@ -35,7 +13,7 @@
             "subtitle": "設定門牌資料",
             "icon": "Menu",
             "path": "/data-setting/doorplate",
-            "permission_code": "api.data_setting.index",
+            "permission_code": "api.data_setting.doorplate",
             "group": "group-setting",
             "sort": 2
         }
