@@ -4,10 +4,13 @@
 //   data/offline-queue.json   待同步的請求
 //   data/offline-failed.json  同步時被後端拒絕（4xx，資料本身有問題、重送也不會成功）的請求，留存供人工處理
 //
-// 可暫存的 API（QUEUEABLE）：
-//   POST /guest/create  無預約登記：訪客資料先存本機，連線後再建立預約、通知受訪公司
-//   POST /guest/leave   離場：訪客證先收回，連線後再清除門禁卡號與證件櫃
-// 報到（guest/done）需要後端回傳門禁卡號才能列印訪客證，無法離線完成，不暫存。
+// 可暫存的 API（QUEUEABLE，畫面送來的請求連不到後端時原樣暫存）：
+//   POST /guest/create  無預約登記（有離線資料時改由 server/offlineData.js 處理，見下）
+// 離場不暫存：網路中斷期間的離場一律由後台手動處理（見 server/offlineData.js）。
+// 另外由 server/offlineData.js 直接存入：
+//   POST /guest/create/offline  離線新增的無預約登記（本機產生的離線單號）
+//   POST /guest/done/offline    離線報到（本機配發的門禁卡號、證件櫃、報到時間）
+// 依存入順序補送，同一張單的「新增」一定在「進場」之前。
 //
 // 同步規則：
 //   - 依暫存順序逐筆送出；連不到後端（或後端 5xx / 401 / 429）就停下，保留剩下的，下次再試
@@ -20,7 +23,7 @@ import path from 'node:path'
 import { logger } from './logger.js'
 import { DATA_DIR, OFFLINE_FAILED_FILE, OFFLINE_QUEUE_FILE } from './paths.js'
 
-export const QUEUEABLE = new Set(['POST /guest/create', 'POST /guest/leave'])
+export const QUEUEABLE = new Set(['POST /guest/create'])
 
 const RETRY_MS = 60_000
 /** offline-failed.json 最多保留幾筆（舊的捨棄） */

@@ -14,9 +14,11 @@ import {
   WifiOutlined,
   ApiOutlined,
   CloudSyncOutlined,
+  CloudDownloadOutlined,
 } from '@ant-design/icons-vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import SettingsDrawer from '@/components/SettingsDrawer.vue'
+import OfflineDataModal from '@/components/OfflineDataModal.vue'
 import { emit, on, realtime } from '@/realtime/socket'
 import { useClock } from '@/composables/useClock'
 import { debug } from '@/utils/logger'
@@ -24,6 +26,7 @@ import { formatPassCode } from '@/stores/visit'
 
 const clock = useClock()
 const settingsOpen = ref(false)
+const offlineDataOpen = ref(false) // 離線資料明細視窗
 
 // 證件掃描器狀態（伺服器 scanner:status）
 const scannerTag = computed(() => {
@@ -42,8 +45,31 @@ const backendTag = computed(() => {
   const n = realtime.network
   if (!realtime.connected || !n) return { color: 'default', text: '—', title: '' }
   if (!n.configured) return { color: 'orange', text: '未設定', title: '尚未設定後端網址（系統設定 → 後端 API）' }
-  if (!n.online) return { color: 'red', text: '中斷（訪客暫停服務）', title: n.lastError || '' }
+  if (!n.online) return { color: 'red', text: '中斷（離線模式）', title: n.lastError || '' }
   return { color: 'green', text: '正常', title: '' }
+})
+// 離線資料（server/offlineData.js）：最後下載時間與筆數、離線期間的報到
+const offlineDataTag = computed(() => {
+  const d = realtime.network?.offlineData
+  if (!d || !realtime.network?.configured) return null
+  const at = d.appliesAt ? new Date(d.appliesAt).toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' }) : ''
+  const parts = [at ? `當日預約 ${d.applies} 筆（${at}）` : '尚未下載']
+  // 離線樓層卡：每層一張，離線報到時依受訪樓層配發
+  const missing = d.floorsWithoutCard || []
+  if (d.cardsAt) parts.push(missing.length ? `樓層卡 ${d.cards} 張（缺 ${missing.length} 層）` : `樓層卡 ${d.cards} 張`)
+  if (d.offlineCheckedIn) parts.push(`離線報到 ${d.offlineCheckedIn} 筆`)
+  return {
+    color: !at || missing.length ? 'orange' : 'default',
+    text: parts.join('、'),
+    title: [
+      d.cardsAt && `離線樓層卡前綴：${d.cardPrefix}（系統設定 → 後端 API → 離線特殊卡前綴）`,
+      missing.length && `以下樓層沒有離線樓層卡，離線時無法報到：${missing.join('、')}`,
+      d.offlineCheckedIn && '離線報到的訪客（樓層卡）與網路中斷期間的離場，請至後台手動辦理離場',
+      d.lastError && `最近下載錯誤：${d.lastError}`,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  }
 })
 const queueTag = computed(() => {
   const q = realtime.network?.queue
@@ -153,8 +179,17 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
         <a-tag :color="backendTag.color" :title="backendTag.title">
           <ApiOutlined /> 後端：{{ backendTag.text }}
         </a-tag>
-        <a-tag v-if="queueTag" :color="queueTag.color" :title="queueTag.title">
+        <a-tag v-if="queueTag" :color="queueTag.color" :title="queueTag.title" class="clickable" @click="offlineDataOpen = true">
           <CloudSyncOutlined /> 離線暫存：{{ queueTag.text }}
+        </a-tag>
+        <a-tag
+          v-if="offlineDataTag"
+          :color="offlineDataTag.color"
+          :title="`${offlineDataTag.title ? `${offlineDataTag.title}\n` : ''}點擊查看明細`"
+          class="clickable"
+          @click="offlineDataOpen = true"
+        >
+          <CloudDownloadOutlined /> 離線資料：{{ offlineDataTag.text }}
         </a-tag>
         <a-tag :color="scannerTag.color" :title="realtime.scanner?.error || realtime.scanner?.device || ''">
           <IdcardOutlined /> 掃描器：{{ scannerTag.text }}
@@ -165,6 +200,7 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
     </header>
 
     <SettingsDrawer v-model:open="settingsOpen" />
+    <OfflineDataModal v-model:open="offlineDataOpen" />
 
     <main class="staff__body">
       <!-- 訪客進度 -->
@@ -309,6 +345,9 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
   font-size: 22px;
   font-weight: 800;
   color: var(--brand-dark);
+}
+.staff__status .clickable {
+  cursor: pointer;
 }
 .staff__status {
   display: flex;

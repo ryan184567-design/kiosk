@@ -40,5 +40,11 @@ export const OFFLINE_QUEUE_FILE = path.join(DATA_DIR, 'offline-queue.json')
 /** 同步到後端時被拒絕（資料錯誤，無法重送）的請求，留存供人工處理 */
 export const OFFLINE_FAILED_FILE = path.join(DATA_DIR, 'offline-failed.json')
 
+/** 連線時從後端下載、供離線使用的資料（當日預約單、證件櫃、樓層與公司） */
+export const OFFLINE_CACHE_FILE = path.join(DATA_DIR, 'offline-cache.json')
+
+/** 離線期間的本機狀態（離線單號流水號、離線報到、占用的證件櫃、配發的卡號） */
+export const OFFLINE_LOCAL_FILE = path.join(DATA_DIR, 'offline-local.json')
+
 /** 廣告素材與播放清單 */
 export const ADS_DIR = path.join(DATA_DIR, 'ads')

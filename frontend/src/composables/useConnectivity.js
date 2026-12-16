@@ -1,8 +1,9 @@
-// 連線狀態：訪客螢幕據此顯示「網路連線中斷」畫面並暫停所有作業（見 src/components/OfflineOverlay.vue）
+// 連線狀態：訪客螢幕據此顯示離線提示（見 src/components/OfflineOverlay.vue）
 //
 // 離線原因：
-//   'local'   瀏覽器與本機服務的 socket 中斷（本機服務停止或重新啟動中）
+//   'local'   瀏覽器與本機服務的 socket 中斷（本機服務停止或重新啟動中）→ 「網路連線中斷」畫面，暫停所有作業
 //   'backend' 本機服務連不到後端（server/network.js 偵測，經 socket network:status 送達）
+//             → 離線模式，畫面照常操作，由本機服務以預先下載的當日資料處理（server/offlineData.js）
 // 後端網址尚未設定時不視為離線（開發 / 安裝階段）。
 //
 // 狀態轉為離線後等待 GRACE_MS 才顯示，避免開頁時 socket 尚未連上、或短暫斷線就閃出提示；恢復連線則立即隱藏。

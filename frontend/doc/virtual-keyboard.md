@@ -19,7 +19,8 @@
 | [src/keyboard/zhuyinCustom.js](../src/keyboard/zhuyinCustom.js) | 自訂候選字（**手動維護**）：補字庫沒有的字、讓特定字排到最前面 |
 | [src/keyboard/target.js](../src/keyboard/target.js) | 和輸入框之間的橋接：判斷哪些輸入框要開鍵盤、決定鍵盤類型、寫入文字、找下一欄 |
 | [scripts/build-zhuyin-dict.mjs](../scripts/build-zhuyin-dict.mjs) | 產生注音字庫的腳本 |
-| [src/App.vue](../src/App.vue) | 掛載 `<VirtualKeyboard />`（只在訪客螢幕，`isVisitor`） |
+| [src/App.vue](../src/App.vue) | 掛載 `<VirtualKeyboard />`（只在訪客螢幕 `isVisitor`，且開關 `appConfig.virtualKeyboard` 開啟時） |
+| [src/config.js](../src/config.js)、[server/envSettings.js](../server/envSettings.js) | 開關 `VITE_VIRTUAL_KEYBOARD`：系統設定欄位（`SCHEMA`）與注入前端的值（`getClientConfig`），見 3.12 |
 | [src/styles/global.css](../src/styles/global.css) | `body.kb-open` 規則：鍵盤開啟時頁面與對話框讓出空間 |
 | `src/i18n/locales/*.js` | 鍵盤上的文字（`keyboard.*`：注音／ABC／符號／空白／下一項…） |
 
@@ -235,6 +236,21 @@ node scripts/build-zhuyin-dict.mjs   # 需連網
 
 [App.vue](../src/App.vue) 裡 `<VirtualKeyboard />` 放在 `<template v-if="isVisitor">` 中，移到外面即可。注意：櫃台的系統設定是 Ant Design `a-drawer`，目前避讓規則只處理對話框；抽屜被擋住的話要在 `global.css` 補 `.ant-drawer` 的規則。
 
+### 3.12 關閉內建鍵盤、改用 Windows 觸控鍵盤
+
+開關為 `.env` 的 `VITE_VIRTUAL_KEYBOARD`（預設 `true`），可在櫃台「系統設定 → 訪客機 → 螢幕鍵盤（內建注音）」切換，訪客畫面回到首頁重新整理後生效（`apply: 'reload'`）。
+
+串接方式：
+- `server/envSettings.js`：`SCHEMA` 的 `kiosk` 群組定義欄位；`getClientConfig` 轉成 `virtualKeyboard` 注入 index.html。
+- `src/config.js`：`appConfig.virtualKeyboard`（開發模式讀 `import.meta.env`，未設定視為開啟）。
+- `src/App.vue`：`<VirtualKeyboard v-if="appConfig.virtualKeyboard" />`。
+
+關閉時元件不會掛載，所以 `suppressNativeKeyboard` 不會執行，輸入框不會被設成 `inputmode="none"`，Windows 觸控鍵盤可以正常跳出。注意：
+- `data-keyboard` 只對內建鍵盤有效。要讓 Windows 鍵盤顯示對應配列，請在輸入框另外加 `inputmode`（手機 `tel`、Email `email`；`FormView.vue` 已加）。內建鍵盤開啟時以 `data-keyboard` 為準，`inputmode` 會先存到 `data-inputmode`，不衝突。
+- Windows 鍵盤不會通知網頁自己的高度，`body.kb-open` 的版面避讓與自動捲動都不會作用；輸入框被擋住時要靠 Windows 或瀏覽器自己處理。
+- Windows 觸控鍵盤是否自動跳出，取決於 Windows 設定（平板模式、「未連接鍵盤時顯示觸控鍵盤」），網頁無法強制叫出。
+- Windows 鍵盤上有設定、語言切換等按鈕，kiosk 環境請評估訪客是否可能藉此離開畫面。
+
 ---
 
 ## 4. 注意事項
@@ -261,6 +277,7 @@ node scripts/build-zhuyin-dict.mjs   # 需連網
 3. **證件手動輸入對話框**：證件號碼預設大寫；對話框位於鍵盤上方，「確認」按得到。
 4. **切換英文／日文介面**：文字鍵盤預設改為 ABC。
 5. **櫃台螢幕 `/staff`**：不應出現鍵盤。
+6. **開關**：系統設定關閉「螢幕鍵盤（內建注音）」→ 訪客畫面回首頁後，點輸入框不出現內建鍵盤、Windows 觸控鍵盤可跳出（手機欄位為數字配列）；再打開後恢復內建鍵盤。
 
 ### 自動化（Playwright）
 

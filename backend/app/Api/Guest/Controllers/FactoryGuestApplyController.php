@@ -238,15 +238,19 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-description
      * query string 必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
      * @api-query-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
-     * @api-query-field name string 門禁卡編號前綴
-     * @api-response-field data.id int 門禁卡ID
-     * @api-response-field data.card_number string 門禁卡號
-     * @api-response-field data.person_id string 訪客卡編號
+     * @api-query-field name string 門禁卡編號前綴，必填
+     * @api-query-field page int optional 頁碼（預設 1）
+     * @api-query-field per_page int optional 每頁筆數，-1 代表全部（預設 10）
+     * @api-response-field data.items[].id int 門禁卡ID
+     * @api-response-field data.items[].card_number string 門禁卡號
+     * @api-response-field data.items[].person_id string 訪客卡編號
      */
     public function card(Request $request, GuestApplyService $service)
     {
         $data = $this->validateInput($request, [
             'name' => 'required|string|max:20',
+            'page' => 'nullable|int|min:1',
+            'per_page' => 'nullable|int|min:-1|max:200',
         ]);
 
         $perPage = (int) ($data['per_page'] ?? 10);
@@ -273,20 +277,29 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-description
      * query string 必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
      * @api-query-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
-     * @api-response-field data.id int 預約單ID
-     * @api-response-field data.reservation_id string 預約單號
-     * @api-response-field data.host_name string 受訪人
-     * @api-response-field data.host_company_name string 受訪公司名稱，門牌不存在時為 null
-     * @api-response-field data.guest_count int 訪客人數
-     * @api-response-field data.fast_pass_code string 速通碼
-     * @api-response-field data.visitor array 來訪者明細
-     * @api-response-field data.visitor[].id int 來訪者ID
-     * @api-response-field data.visitor[].guest_name string 來訪者姓名
-     * @api-response-field data.visitor[].guest_company_name string 公司名稱，未填為 null
-     * @api-response-field data.visitor[].guest_phone string 手機號碼
+     * @api-query-field page int optional 頁碼（預設 1）
+     * @api-query-field per_page int optional 每頁筆數，-1 代表全部（預設 10）
+     * @api-response-field data.items[].id int 預約單ID
+     * @api-response-field data.items[].reservation_id string 預約單號
+     * @api-response-field data.items[].host_name string 受訪人
+     * @api-response-field data.items[].host_company_name string 受訪公司名稱，門牌不存在時為 null
+     * @api-response-field data.items[].doorplate_id int 受訪公司（門牌）ID
+     * @api-response-field data.items[].floor string 受訪公司樓層，門牌不存在時為 null
+     * @api-response-field data.items[].guest_count int 訪客人數
+     * @api-response-field data.items[].fast_pass_code string 速通碼
+     * @api-response-field data.items[].visitor array 來訪者明細
+     * @api-response-field data.items[].visitor[].id int 來訪者ID
+     * @api-response-field data.items[].visitor[].guest_name string 來訪者姓名
+     * @api-response-field data.items[].visitor[].guest_company_name string 公司名稱，未填為 null
+     * @api-response-field data.items[].visitor[].guest_phone string 手機號碼
      */
     public function data(Request $request, GuestApplyService $service)
     {
+        $data = $this->validateInput($request, [
+            'page' => 'nullable|int|min:1',
+            'per_page' => 'nullable|int|min:-1|max:200',
+        ]);
+
         $today = Carbon::today();
 
         $perPage = (int) ($data['per_page'] ?? 10);
@@ -487,6 +500,8 @@ class FactoryGuestApplyController extends BaseApiController
             'reservation_id' => $apply->reservation_id,
             'host_name' => $apply->host_name,
             'host_company_name' => $apply->doorplate?->company_name,
+            'doorplate_id' => $apply->doorplate_id,
+            'floor' => $apply->doorplate?->floor !== null ? (string) $apply->doorplate->floor : null,
             'guest_count' => $apply->guest_count,
             'fast_pass_code' => $apply->fast_pass_code,
             'visitor' => $apply->guests->map(fn (Guest $g) => [

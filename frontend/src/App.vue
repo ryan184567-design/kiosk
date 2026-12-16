@@ -38,8 +38,9 @@ useIdleReset(appConfig.idleSeconds)
       </transition>
     </router-view>
     <template v-if="isVisitor">
-      <!-- 觸控螢幕不接實體鍵盤：輸入框取得焦點時顯示螢幕鍵盤 -->
-      <VirtualKeyboard />
+      <!-- 觸控螢幕不接實體鍵盤：輸入框取得焦點時顯示螢幕鍵盤
+           .env VITE_VIRTUAL_KEYBOARD=false 時不掛載，改由 Windows 觸控鍵盤輸入 -->
+      <VirtualKeyboard v-if="appConfig.virtualKeyboard" />
       <!-- 網路中斷時暫停所有作業（src/composables/useConnectivity.js） -->
       <OfflineOverlay />
       <!-- 首頁閒置時播放廣告（.env VITE_AD_IDLE_SECONDS） -->

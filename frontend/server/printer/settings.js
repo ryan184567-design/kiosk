@@ -24,6 +24,8 @@ export function getPrinterSettings() {
     qrSize: int(1, 16, 8)(env.PRINTER_QR_SIZE),
     qrMode: oneOf(['image', 'native'], 'image')(env.PRINTER_QR_MODE || 'image'),
     title: (env.PRINTER_TITLE || '').trim() || '訪客證',
+    // 發證的訪客機編號：離線時各台資料不互通，離場需回到發證的訪客機
+    kioskId: (env.FACTORY_KIOSK_ID || '').trim(),
   }
 }
 

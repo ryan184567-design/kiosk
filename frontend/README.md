@@ -201,11 +201,20 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 
 本機服務持續偵測後端連線（`server/network.js`：呼叫後端的結果＋定時探測 `FACTORY_API_BASE/up`，連線正常時每 30 秒、離線時每 5 秒）。
 
-- **訪客螢幕**：後端連不上、或瀏覽器與本機服務斷線超過 3 秒時，顯示「網路連線中斷」畫面並**暫停所有作業**（`src/components/OfflineOverlay.vue`）；連線恢復後自動消失，訪客可繼續原本的步驟
-- **櫃台螢幕**：狀態列顯示「後端：正常／中斷」與離線暫存筆數
-- **離線暫存**（`server/offlineQueue.js`）：送出途中剛好斷線的「無預約登記」（`guest/create`）與「離場」（`guest/leave`）會先存到 `data/offline-queue.json`，畫面顯示「已暫存，網路恢復後自動送出」；連線恢復後依序補送
+- **訪客螢幕**（`src/components/OfflineOverlay.vue`，斷線超過 3 秒才顯示，恢復後自動消失）
+  - 連不到**後端**：進入**離線模式**，畫面上方顯示提示條，報到、無預約登記照常操作；離場不受理，提示洽櫃台
+  - 連不到**本機服務**（瀏覽器與本機服務斷線）：顯示「網路連線中斷」畫面並暫停所有作業
+- **櫃台螢幕**：狀態列顯示「後端：正常／中斷（離線模式）」、離線暫存筆數、離線資料（當日預約筆數與下載時間）；點「離線資料」或「離線暫存」開啟明細視窗（`src/components/OfflineDataModal.vue`）：各項資料下載時間、待同步／同步失敗筆數、離線樓層卡清單與缺卡樓層、今日離線報到明細（單號、受訪公司、訪客、樓層卡、證件櫃），可按「立即更新」重新下載。暫存筆數等明細不在訪客畫面顯示
+- **離線資料**（`server/offlineData.js`）：連線時每 5 分鐘、服務啟動時、連線恢復並補送後，下載當日預約單（`guest/data`）、證件櫃（`guest/slot`）、樓層與公司（`data_setting/index`）、離線樓層卡（`guest/card`；每層一張、已預先設定權限，訪客卡編號為「前綴 + 樓層」例 `VTOR15`，前綴 `FACTORY_SPECIAL_CARD_PREFIX` 預設 `VTOR`）到 `data/offline-cache.json`。離線時由本機服務以這些資料回應：
+  - 有預約：以速通碼查本機的當日預約單 → 選證件櫃 → 報到時配發受訪樓層的樓層卡並列印訪客證，暫存 `guest/done/offline`
+  - 無預約：無法等受訪公司審核，本機以離線單號（訪客機代號 `FACTORY_KIOSK_CODE` + 日期 + 流水號，例 `GB202612150001`）建單（狀態 20 已通知），暫存 `guest/create/offline`，訪客接著直接報到
+  - **離場一律由後台手動處理**：網路中斷期間的離場不受理也不暫存，畫面提示「請洽櫃台人員」；樓層卡多人共用、無法辨識訪客，連線恢復後感應樓層卡辦離場同樣提示洽櫃台（不送後端）
+  - 訪客證每張都印有發證的訪客機編號（`FACTORY_KIOSK_ID`），方便櫃台查找
+  - 離線期間的報到、占用的證件櫃記在 `data/offline-local.json`，同一張單不會重複報到、同一格證件櫃不會重複使用（占用的證件櫃保留到後端資料顯示為使用中為止）
+  - 沒有樓層卡的樓層離線時無法報到（櫃台狀態列顯示缺少的樓層）。App 需授權 `guest.apply.card`
+- **離線暫存**（`server/offlineQueue.js`）：上述離線新增／報到存到 `data/offline-queue.json`；連線恢復後依存入順序補送（同一張單的新增一定在進場之前）
   - 補送時後端回 4xx（資料錯誤）的請求移到 `data/offline-failed.json`，需人工處理
-  - 報到（`guest/done`）需要後端回傳門禁卡號才能列印訪客證，無法離線完成，不暫存
+  - 報到逾時（後端可能已完成報到）不改走離線，避免發出兩張卡
 - `data/` 放在專案根目錄，更新 `dist/` 時不會被刪除
 
 ### 螢幕鍵盤（觸控輸入）
@@ -226,6 +235,10 @@ npm run idcard:test -- --now # 立即掃描已放入的證件
 - 「下一項」跳到同一表單的下一個輸入框；最後一欄顯示「完成」並收起鍵盤
 - 鍵盤開啟時頁面內容改在鍵盤上方排版，輸入框被擋住時自動捲到可見位置；對話框（例如證件手動輸入）移到鍵盤上方置中
 - 輸入框會設為 `inputmode="none"`，避免 Windows 觸控鍵盤同時跳出
+- **開關**：櫃台「系統設定 → 訪客機 → 螢幕鍵盤（內建注音）」或 `.env` 的 `VITE_VIRTUAL_KEYBOARD`（預設 `true`）。設為 `false` 時不顯示內建鍵盤、也不再阻止 Windows 觸控鍵盤，訪客畫面回到首頁時重新整理生效。改用 Windows 觸控鍵盤時需：
+  - Windows 設定開啟自動顯示觸控鍵盤（Win10：設定 → 裝置 → 輸入 →「不在平板模式且未連接鍵盤時顯示觸控鍵盤」；Win11：設定 → 時間與語言 → 輸入 → 觸控式鍵盤）
+  - 中文輸入需安裝「中文（繁體，台灣）」語言與微軟注音
+  - 手機、Email 欄位已設 `inputmode`，Windows 會顯示數字／Email 配列
 - 有預約的速通碼使用頁面內建的數字鍵盤（`NumericKeypad.vue`），不使用螢幕鍵盤
 - 注音字庫 `src/keyboard/zhuyinDict.js` 由 `node scripts/build-zhuyin-dict.mjs` 產生（資料來源：[小麥注音 McBopomofo](https://github.com/openvanilla/McBopomofo)，MIT License；約 13,000 字，打包後約 70 kB gzip），已納入版控，平常不需重跑
 - 特殊字（字庫沒有的異體字、人名用字）或要提前的字，寫在 `src/keyboard/zhuyinCustom.js`（手動維護，排在候選字最前面）
@@ -444,6 +457,15 @@ Add-LocalGroupMember -SID 'S-1-5-32-545' -Member kiosk
    ```
 2. **Windows Update**：設定「使用時段」涵蓋營業時間，避免營業中自動重新開機。
 3. **雙螢幕**：「設定 → 系統 → 顯示器」選擇 **延伸這些顯示器**，並依實際擺放位置排列螢幕（螢幕編號依此排列由左到右算）。
+4. **觸控螢幕：關閉邊緣撥動**：避免訪客從螢幕下緣上滑叫出工作列，或從左右邊緣滑出小工具 / 通知中心而離開 kiosk 畫面。以系統管理員 PowerShell 執行，**重新開機後生效**：
+   ```powershell
+   $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EdgeUI'
+   if (-not (Test-Path $key)) { New-Item -Path $key | Out-Null }
+   New-ItemProperty -Path $key -Name AllowEdgeSwipe -Value 0 -PropertyType DWord -Force | Out-Null
+   ```
+   > 專業版 / 企業版也可用 `gpedit.msc`：「電腦設定 → 系統管理範本 → Windows 元件 → Edge UI」→「允許邊緣撥動」設為 **已停用**（與上面指令設定的是同一個值）。
+   > 恢復：`Remove-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EdgeUI' -Name AllowEdgeSwipe` 後重新開機。
+   > 不要開啟「自動隱藏工作列」：kiosk 瀏覽器全螢幕時本來就會蓋住工作列，自動隱藏反而容易被滑出來。
 
 **1-3 kiosk 帳號的個人設定**（登出，改以 `kiosk` 登入一次）
 
@@ -452,6 +474,7 @@ Add-LocalGroupMember -SID 'S-1-5-32-545' -Member kiosk
 1. **顯示器縮放**：「設定 → 系統 → 顯示器」兩個螢幕的縮放建議都設為 100%～125%，避免畫面過大；確認螢幕排列與管理員帳號相同。
 2. **關閉通知**：「設定 → 系統 → 通知」關閉，避免彈出視窗蓋住訪客畫面；也可開啟「勿打擾」。
 3. 關閉「設定 → 個人化 → 鎖定畫面」上的提示與建議（選用）。
+4. **觸控螢幕：關閉多指手勢**：「設定 → 藍牙與裝置 → 觸控」關閉 **三指和四指觸控手勢**（邊緣撥動原則管不到多指手勢，不關的話訪客可用多指滑動切換視窗或回到桌面）。
 
 設定完成後登出，**改回管理員帳號**繼續步驟 2～5。
 
@@ -576,6 +599,7 @@ Remove-ItemProperty $wl AutoLogonCount -ErrorAction SilentlyContinue
   - 畫面放反：系統設定中對調「訪客畫面」「櫃台畫面」的螢幕編號，再執行 `Start-ScheduledTask -TaskName visitor-front-kiosk` 或重新開機
   - 只開一個畫面：查看 `logs\kiosk.log` 偵測到幾個螢幕；只偵測到一個螢幕時只開訪客畫面
 - [ ] 櫃台螢幕上方：訪客螢幕在線、掃描器已連線
+- [ ] 觸控螢幕：從下緣上滑、左右邊緣滑入、三指 / 四指滑動，都不會叫出工作列或離開訪客畫面
 - [ ] 有預約：掃描 QR Code（或輸入速通碼）→ 顯示訪客資料 → 插入證件自動辨識 → 選證件櫃 → 同意 → 印出訪客證
 - [ ] 無預約：選樓層 → 選公司 → 填寫資料送出成功
 - [ ] 離場：感應 / 掃描訪客證，顯示離場成功

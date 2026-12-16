@@ -16,6 +16,7 @@ import { logger, writeLog } from './logger.js'
 import { ENV_FILE, PUBLIC_DIR } from './paths.js'
 import { getNetworkStatus, isOnline, onNetworkChange, probe, startNetworkMonitor, stopNetworkMonitor } from './network.js'
 import { createOfflineQueue } from './offlineQueue.js'
+import { createOfflineData } from './offlineData.js'
 import { ADS_FILES_DIR, createAdsSync } from './ads.js'
 
 // 以專案根目錄的 .env 為準（不受啟動時所在目錄影響；打包後同樣讀 dist/ 上一層的 .env）
@@ -110,12 +111,22 @@ app.post('/api/log', express.json({ limit: '512kb' }), (req, res) => {
 // 離線暫存佇列：連不到後端時，無預約登記、離場先存本機，連線恢復後補送（見 server/offlineQueue.js）
 const offlineQueue = createOfflineQueue({ send: callFactory, isNetworkError, isOnline })
 
-// 後端連線狀態＋離線暫存數量（畫面據此顯示離線提示，見 src/components/OfflineOverlay.vue）
-const networkPayload = () => ({ ...getNetworkStatus(), queue: offlineQueue.getStatus() })
+// 離線資料：連線時下載當日預約單、證件櫃、樓層與公司；離線時以本機資料報到 / 登記（見 server/offlineData.js）
+const offlineData = createOfflineData({ send: callFactory, queue: offlineQueue, isOnline })
+
+/** 先補送暫存資料，再重新下載離線資料（離線期間的報到同步後，下載的資料才會是最新） */
+const syncAfterOnline = () =>
+  offlineQueue
+    .flush()
+    .catch(() => {})
+    .then(() => offlineData.refresh())
+
+// 後端連線狀態＋離線暫存數量＋離線資料（畫面據此切換離線模式，見 src/components/OfflineOverlay.vue）
+const networkPayload = () => ({ ...getNetworkStatus(), queue: offlineQueue.getStatus(), offlineData: offlineData.getStatus() })
 app.get('/api/network/status', (req, res) => res.json({ ok: true, ...networkPayload() }))
 app.post('/api/network/check', async (req, res) => {
   await probe()
-  if (isOnline()) offlineQueue.flush()
+  if (isOnline()) syncAfterOnline()
   res.json({ ok: true, ...networkPayload() })
 })
 
@@ -129,7 +140,7 @@ app.get('/api/ads/playlist', (req, res) => {
 app.use('/ads-media', express.static(ADS_FILES_DIR, { immutable: true, maxAge: '30d', fallthrough: false, index: false }))
 
 // 後端訪客機 API 代理（本機保管 App 密鑰並換取 token，見 server/factoryApi.js）
-app.use('/api/factory', express.json(), createFactoryRouter({ offlineQueue }))
+app.use('/api/factory', express.json(), createFactoryRouter({ offlineQueue, offlineData }))
 
 // 不存在的 API 回傳 JSON 404（不要落到 SPA fallback 回傳 index.html）
 app.use('/api', (req, res) => res.status(404).json({ ok: false, message: `API 不存在：${req.method} ${req.originalUrl}` }))
@@ -189,13 +200,15 @@ io = attachRealtime(server, { getNetworkStatus: networkPayload })
 onNetworkChange((status) => {
   io.emit('network:status', networkPayload())
   if (status.online) {
-    offlineQueue.flush()
+    syncAfterOnline()
     adsSync.sync()
   }
 })
 offlineQueue.onChange(() => io.emit('network:status', networkPayload()))
+offlineData.onChange(() => io.emit('network:status', networkPayload()))
 startNetworkMonitor()
 offlineQueue.start()
+offlineData.start()
 adsSync.start()
 
 // 證件掃描器：狀態廣播給所有畫面，掃描過程與結果送到訪客螢幕（個資只含遮罩後證號）
@@ -231,6 +244,7 @@ const shutdown = (signal) => {
   kioskReporter.stop()
   stopNetworkMonitor()
   offlineQueue.stop()
+  offlineData.stop()
   adsSync.stop()
   server.close(() => process.exit(0))
   setTimeout(() => process.exit(0), 5000).unref()

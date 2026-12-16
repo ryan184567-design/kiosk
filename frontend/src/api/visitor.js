@@ -77,6 +77,11 @@ const listOf = (data) => (Array.isArray(data) ? data : Array.isArray(data?.items
  */
 async function verifyAppointmentImpl({ passCode }) {
   const d = await factoryRequest('GET', '/guest/applies', { query: { fast_pass_code: passCode } })
+  return toReservation(d, passCode)
+}
+
+/** 後端預約單（guest/applies、guest/data 格式）轉為畫面使用的預約資料 */
+function toReservation(d, passCode = '') {
   const visitors = (d.visitor || []).map((v) => ({
     id: v.id,
     name: v.guest_name,
@@ -96,6 +101,7 @@ async function verifyAppointmentImpl({ passCode }) {
     phone: first.phone || '',
     company: first.company || '',
     hostDept: d.host_company_name || '',
+    offline: !!d.offline, // 離線新增的預約（本機產生的離線單號，見 server/offlineData.js）
   }
 }
 
@@ -187,9 +193,17 @@ async function issueBadgeImpl(visit) {
   if (!visit.identity?.idCard?.name) {
     logWarning('API', `無證件姓名（人臉辨識），guest_name 以預約訪客姓名「${guestName}」代替`)
   }
+  // reservation_id：後端不使用；離線時本機以它找預約單（離線新增的預約沒有後端 ID）
   const d = await factoryRequest('POST', '/guest/done', {
-    body: { id: visit.reservation?.id, slot: visit.locker?.id, consent_form: visit.agreed ? 1 : 0, guest_name: visit.identity.idCard?.name },
+    body: {
+      id: visit.reservation?.id,
+      reservation_id: visit.reservation?.reservationId,
+      slot: visit.locker?.id,
+      consent_form: visit.agreed ? 1 : 0,
+      guest_name: visit.identity.idCard?.name,
+    },
   })
+  if (d.offline) logWarning('API', `離線報到 ${d.reservation_id}，卡號 ${d.access_card_no}，待連線恢復後同步`)
   const guestCount = toGuestCount(d.guest_count ?? visit.reservation?.guestCount)
   const cards = cardNumbersOf(d)
   if (!cards.length) {
@@ -317,6 +331,8 @@ async function getVisitReasonsImpl() {
  * 無預約訪客送出登記（guest/create，建立一筆現場預約）
  * @param {{ company: { id }, visitor: { name, phone, email, company, purpose } }} data
  *   company.id 為門牌 ID；visitor.purpose 為拜訪事由 ID
+ * @returns {{ id: null, status: 'pending'|'queued'|'offline', reservation?: object }}
+ *   offline：連不到後端，本機以離線單號建立預約（狀態為已通知），reservation 為預約資料，訪客接著直接報到
  */
 async function registerWalkInImpl({ company, visitor }) {
   const d = await factoryRequest('POST', '/guest/create', {
@@ -334,7 +350,12 @@ async function registerWalkInImpl({ company, visitor }) {
     },
   })
   // 後端不回傳資料（單號、速通碼由系統產生並通知）
-  // 連不到後端時本機服務會先暫存（d.queued），連線恢復後自動補送（見 server/offlineQueue.js）
+  // 連不到後端時本機服務以離線單號建立預約（d.offline，見 server/offlineData.js），連線恢復後補送
+  if (d?.offline) {
+    logWarning('API', `離線新增無預約登記 ${d.reservation_id}，訪客直接報到，待連線恢復後同步`)
+    return { id: null, status: 'offline', reservation: toReservation(d) }
+  }
+  // 沒有離線資料時本機服務只暫存請求（d.queued，見 server/offlineQueue.js）
   if (d?.queued) logWarning('API', `無預約登記已暫存於本機，待連線恢復後送出（${d.queue_id}）`)
   return { id: null, status: d?.queued ? 'queued' : 'pending' }
 }
@@ -344,9 +365,9 @@ async function registerWalkInImpl({ company, visitor }) {
 /**
  * 訪客離場（guest/leave）：以門禁卡號比對已報到的預約單，清除門禁卡號、速通碼與證件櫃
  * 後端不回傳資料，訪客姓名與證件櫃無法顯示
+ * 網路中斷期間、或感應網路中斷期間發出的樓層卡，本機服務直接回錯誤請訪客洽櫃台，由後台手動離場（見 server/offlineData.js）
  * @param {{ code: string }} data  掃描到的門禁卡號
- * @returns {{ visitorName: null, company: null, checkOutAt: string, locker: null, queued: boolean }}
- *   queued：連不到後端，已暫存於本機待連線後同步
+ * @returns {{ visitorName: null, company: null, checkOutAt: string, locker: null }}
  * @throws {Error} 查無已報到的預約單時 err.code 為 NOT_FOUND
  */
 async function checkOutImpl({ code }) {
@@ -357,10 +378,8 @@ async function checkOutImpl({ code }) {
     err.code = 'NOT_FOUND'
     throw err
   }
-  const d = await factoryRequest('POST', '/guest/leave', { body: { card_no: cardNo } })
-  // 連不到後端時本機服務會先暫存（d.queued），連線恢復後自動補送（見 server/offlineQueue.js）
-  if (d?.queued) logWarning('API', `離場已暫存於本機，待連線恢復後送出（${d.queue_id}）`)
-  return { visitorName: null, company: null, checkOutAt: new Date().toISOString(), locker: null, queued: !!d?.queued }
+  await factoryRequest('POST', '/guest/leave', { body: { card_no: cardNo } })
+  return { visitorName: null, company: null, checkOutAt: new Date().toISOString(), locker: null }
 }
 
 // ── 對外提供（含 debug 記錄） ─────────────────────────

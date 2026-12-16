@@ -1,9 +1,13 @@
 <script setup>
-// 網路連線中斷：蓋住整個訪客畫面，暫停所有作業（報到、無預約登記、離場皆無法操作）
+// 連線狀態提示（src/composables/useConnectivity.js）：
+//   'local'   訪客機服務中斷：蓋住整個訪客畫面，暫停所有作業（畫面無法呼叫任何 API）
+//   'backend' 連不到後端：進入離線模式，只在畫面上方顯示提示條，不擋操作；
+//             報到、無預約登記、離場改由本機服務以預先下載的當日資料處理，連線恢復後自動同步（server/offlineData.js）
 // 連線恢復後自動消失，訪客可繼續原本的步驟；長時間未操作仍會由閒置重置回到首頁
+// 暫存筆數、離線資料等明細只在櫃台螢幕顯示（StaffView「離線資料」視窗），不給訪客看
 import { ref } from 'vue'
-import { DisconnectOutlined, ReloadOutlined } from '@ant-design/icons-vue'
-import { checkConnectivity, offlineReason, pendingSync } from '@/composables/useConnectivity'
+import { CloudSyncOutlined, DisconnectOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { offlineReason } from '@/composables/useConnectivity'
 
 const checking = ref(false)
 
@@ -12,8 +16,7 @@ const recheck = async () => {
   checking.value = true
   try {
     // 本機服務中斷時只能等 socket 自動重連，重新整理頁面也打不開
-    if (offlineReason.value === 'backend') await checkConnectivity()
-    else await new Promise((r) => setTimeout(r, 1500))
+    await new Promise((r) => setTimeout(r, 1500))
   } finally {
     checking.value = false
   }
@@ -22,15 +25,21 @@ const recheck = async () => {
 
 <template>
   <transition name="offline">
-    <div v-if="offlineReason" class="offline" role="alertdialog" aria-live="assertive">
+    <div v-if="offlineReason === 'backend'" class="offline-bar" role="status" aria-live="polite">
+      <CloudSyncOutlined class="offline-bar__icon" />
+      <strong>{{ $t('offline.modeTitle') }}</strong>
+      <span class="offline-bar__hint">{{ $t('offline.modeHint') }}</span>
+    </div>
+  </transition>
+  <transition name="offline">
+    <div v-if="offlineReason === 'local'" class="offline" role="alertdialog" aria-live="assertive">
       <div class="offline__card">
         <div class="offline__icon">
           <DisconnectOutlined />
         </div>
         <h1 class="offline__title">{{ $t('offline.title') }}</h1>
         <p class="offline__hint">{{ $t('offline.hint') }}</p>
-        <p v-if="offlineReason === 'local'" class="offline__detail">{{ $t('offline.local') }}</p>
-        <p v-if="pendingSync" class="offline__pending">{{ $t('offline.pending', { n: pendingSync }) }}</p>
+        <p class="offline__detail">{{ $t('offline.local') }}</p>
         <a-button size="large" class="offline__btn" :loading="checking" @click="recheck">
           <template #icon><ReloadOutlined /></template>
           {{ checking ? $t('offline.checking') : $t('offline.retry') }}
@@ -91,15 +100,6 @@ const recheck = async () => {
   font-size: 16px;
   color: var(--muted);
 }
-.offline__pending {
-  display: inline-block;
-  margin: 20px 0 0;
-  padding: 8px 18px;
-  font-size: 16px;
-  color: var(--brand-dark);
-  background: var(--brand-light);
-  border-radius: 999px;
-}
 .offline__btn {
   display: flex;
   align-items: center;
@@ -110,6 +110,36 @@ const recheck = async () => {
   margin: 32px auto 0;
   font-size: 20px;
   border-radius: 12px;
+}
+/* 離線模式提示條：固定在畫面上方中央，不攔截點擊（不影響下方按鈕操作） */
+.offline-bar {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 900;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  max-width: calc(100% - 32px);
+  padding: 8px 20px;
+  font-size: 16px;
+  color: #873800;
+  background: #fff7e6;
+  border: 1px solid #ffd591;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(16, 41, 90, 0.12);
+  transform: translateX(-50%);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.offline-bar__icon {
+  font-size: 20px;
+  color: #d46b08;
+}
+.offline-bar__hint {
+  color: #ad4e00;
 }
 @keyframes offline-pulse {
   0%,
