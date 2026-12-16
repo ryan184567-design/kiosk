@@ -41,8 +41,6 @@ const routes = [
       // 廣告管理模組（路徑對應後端 app/Api/Advertisement/module.json 的選單 path；選單掛在訪客管理分類底下）。
       { path: 'guest/advertisements', name: 'guest-advertisements', meta: { title: '廣告管理' }, component: () => import('../pages/guest/AdvertisementList.vue') },
       // 基本資料設定模組：路徑對應後端 app/Api/DataSetting/module.json 的選單 path。
-      { path: 'data-setting/building', name: 'data-setting-building', meta: { title: '棟別設定' }, component: () => import('../pages/data-setting/BuildingList.vue') },
-      { path: 'data-setting/floor', name: 'data-setting-floor', meta: { title: '樓別設定' }, component: () => import('../pages/data-setting/FloorList.vue') },
       { path: 'data-setting/doorplate', name: 'data-setting-doorplate', meta: { title: '門牌設定' }, component: () => import('../pages/data-setting/DoorplateList.vue') },
       // 門禁管理模組：路徑對應後端 app/Api/Access/module.json 的選單 path。
       { path: 'access/floor', name: 'access-floor', meta: { title: '訪客樓層權限設定' }, component: () => import('../pages/access/FloorAccessList.vue') },

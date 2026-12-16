@@ -1,4 +1,4 @@
-/* 基本資料設定三頁共用的版面（棟別、樓別、門牌）。 */
+/* 基本資料設定（門牌）與門禁設定各頁共用的版面。 */
 .ds__card {
   padding: 16px;
   background: #fff;
@@ -32,7 +32,7 @@
   font-size: 13px;
   color: #6b7280;
 }
-/* 整列可點的表格（棟別列表：點一列查看樓層） */
+/* 整列可點的表格（點一列查看詳細） */
 .ds__table--clickable :deep(.el-table__row) {
   cursor: pointer;
 }
