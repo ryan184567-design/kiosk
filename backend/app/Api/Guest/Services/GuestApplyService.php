@@ -561,6 +561,22 @@ class GuestApplyService
     }
 
     /**
+     * 訪客機拿取特殊門禁卡
+     */
+    public function spCard(string $name): Builder
+    {
+        if ($name === 'access_sp') {
+            // 純數字的 person_id（樓層卡等特殊訪客卡）；空值與有文字的都排除
+            return AccessCard::query()->whereRaw('person_id REGEXP ?', ['^[0-9]+$']);
+        }
+
+        // 逸出 % 與 _，避免輸入的字被當成萬用字元
+        $keyword = addcslashes($name, '%_\\');
+
+        return AccessCard::query()->where('person_id', 'like', $keyword.'%');
+    }
+
+    /**
      * 訪客機離線後資料紀錄
      */
     public function offline(string $kioskId, string $reservation_id, int $event_type, string  $event_time, array $item)
