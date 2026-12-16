@@ -4,11 +4,13 @@ namespace App\Api\Access\Services;
 
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use App\Api\Access\Models\AccessCard;
+use App\Api\Access\Services\AccessService;
 
 use RuntimeException;
 
 class AccessCardService
 {
+    public function __construct(private readonly AccessService $accessService) {}
 
     // 8H10D（32 位元卡號以 10 碼十進位表示）→ 4H10D（高 16 位元、低 16 位元各自轉十進位，各補滿 5 碼後相接）
     public function convert_four_h10d_card(string|int $card_no): string
@@ -123,14 +125,16 @@ class AccessCardService
 
         $reserve = null;
 
-        if($status == 1){
+        if($status == AccessCard::STATUS_USED){
             $reserve = $date;
+            $card->update([
+                'status' => $status,
+                'reserve_date' => $reserve
+            ]);
+        }else if($status == AccessCard::STATUS_FREE){
+            // 釋放訪客卡時也移除門禁卡權限
+            $this->accessService->DeleteAccess($card->card_number);
         }
-
-        $card->update([
-            'status' => $status,
-            'reserve_date' => $reserve
-        ]);
 
         return $card;
     }

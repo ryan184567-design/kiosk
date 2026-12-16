@@ -13,7 +13,7 @@ class DataSettingService
 {
     public function doorplate(): Builder
     {
-        return Doorplate::query();
+        return Doorplate::query()->orderBy('floor')->orderBy('doorplate')->orderBy('household');
     }
 
     public function addDoorplate(int $doorplate, int $floor, int $household, string $company_name): Doorplate
