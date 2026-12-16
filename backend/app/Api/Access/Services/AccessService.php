@@ -400,7 +400,7 @@ class AccessService
     }
 
     //人員新增權限 AddAccess
-    public function AddAccess(int $card_number, int $door_floor, int $insert_card_id, string $PersonId)
+    public function AddAccess(int $card_number, int $door_floor, int $insert_card_id, string $PersonId, string $start_time, string $end_time)
     {
         $access_number = $card_number;   // 預設卡片編碼就是卡號本身
         $access_card_type = config('access.access_card_type');
@@ -425,8 +425,8 @@ class AccessService
             "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
             "PersonId" => $PersonId,//人員ID(先暫時用寫入訪可卡號的唯一ID)
             "ValidEnable" => true,//啟用有效時間
-            "ValidBeginTime" => $reserve_date." 00:00",//有效開始時間 例:(2021/03/01 00:00)
-            "ValidEndTime" => $reserve_date." 23:59",//有效結束時間 例:(2031/03/01 23:59)
+            "ValidBeginTime" => $reserve_date." ".$start_time, //有效開始時間 例:(2021/03/01 00:00)
+            "ValidEndTime" => $reserve_date." ".$end_time, //有效結束時間 例:(2031/03/01 23:59)
             "AccessType" => 0,//設定通行門禁方式
                                 // 0為手動設定，則DeviceSetting將為必填
                                 // 1為套用預設門禁
@@ -551,8 +551,8 @@ class AccessService
             throw new RuntimeException(__('api.access.card_not_found'), 404);
         }
 
-        // 如果非一般訪客卡，不做權限移除
-        if(!str_contains((string)$card->person_id, "Guest")){
+        // 如果為純數字代表，非一般訪客卡，不做權限移除
+        if (ctype_digit($card->person_id)) {
             return true;
         }
 

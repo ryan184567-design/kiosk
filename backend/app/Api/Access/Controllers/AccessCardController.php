@@ -65,12 +65,13 @@ class AccessCardController extends BaseApiController
      * 新增可使用的訪客卡片
      * 新增後狀態固定為 0（未使用）
      * @api-dict access_card_status 0:未使用，1:使用中
-     * @api-request-field card_number int 感應卡號
+     * @api-request-field card_number string 感應卡號
+     * @api-request-field person_id string 訪客卡編號，未輸入則使用預設'VTOR' + 感應卡ID
      * @api-request-example {"card_number": 1211123200}
      * @api-response-field data.id int 感應卡ID
      * @api-response-field data.card_number int 訪客卡號
      * @api-response-field data.starus int 使用狀態
-     * @api-response-field data.person_id string 訪客卡ID
+     * @api-response-field data.person_id string 訪客卡編號
      * @api-response-field data.reserve_date string 啟用日期
      * @api-response-field data.reservation_id string 使用中的訪客預約單號
      */
@@ -78,9 +79,13 @@ class AccessCardController extends BaseApiController
     {
         $data = $this->validateInput($request, [
             'card_number' => ['required', 'string', 'regex:/^\d{1,10}$/'],
+            'person_id' => ['nullable', 'string'],
         ]);
 
-        $result = $access->add($data['card_number']);
+        $result = $access->add(
+            $data['card_number'],
+            $data['person_id'] ?? '',
+        );
 
         return $this->success($this->present($result));
     }

@@ -59,9 +59,9 @@ class AccessCardService
      * @throws RuntimeException
      * @return AccessCard
      */
-    public function add(string $card_number)
+    public function add(string $card_number, string $person_id)
     {
-        return (new AccessCard)->getConnection()->transaction(function () use ($card_number) {
+        return (new AccessCard)->getConnection()->transaction(function () use ($card_number, $person_id) {
             // 含軟刪除一起找：已刪除的卡片要還原，不能重新新增（卡號的唯一索引仍佔著）
             $card = AccessCard::withTrashed()->where('card_number', $card_number)->first();
 
@@ -70,11 +70,15 @@ class AccessCardService
                     throw new RuntimeException(__('api.access.has_card'), 409);   // 卡號已存在
                 }
 
+                if($person_id == ''){
+                    $person_id = 'VTOR'. $card->id;
+                }
+
                 // 還原後重設為空閒，並清掉上次使用留下的資料
                 $card->restore();
                 $card->update([
                     'status' => AccessCard::STATUS_FREE,
-                    'person_id' => 'VTOR'. $card->id,
+                    'person_id' => $person_id,
                     'reserve_date' => null,
                 ]);
 
@@ -95,8 +99,11 @@ class AccessCardService
                 'status' => AccessCard::STATUS_FREE,
             ]);
 
-            // person_id 要用到自動產生的 id，所以建立後再補（同一個交易內）
-            $card->update(['person_id' => 'VTOR'.$card->id]);
+            if($person_id == ''){
+                $person_id = 'VTOR'. $card->id;
+            }
+
+            $card->update(['person_id' => $person_id]);
 
             return $card;
         });

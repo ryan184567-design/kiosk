@@ -31,8 +31,8 @@ export function fetchCards(){
   return request('/api/access/cards?per_page=-1', GET);
 }
 // POST：{ card_number: '1～10 位數字' }。
-export function createCard(cardNumber){
-  return postJson('/api/access/cards', { card_number: cardNumber });
+export function createCard(cardNumber, personId){
+  return postJson('/api/access/cards', { card_number: cardNumber, person_id: personId });
 }
 // PUT：{ status, reserve_date }。改成未使用時後端會清掉啟用日期。
 export function updateCard(id, payload){

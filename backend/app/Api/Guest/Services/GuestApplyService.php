@@ -400,7 +400,9 @@ class GuestApplyService
             }
 
             // 將訪客卡資訊傳到門禁
-            $this->accessService->AddAccess($card->card_number, $doorplate->floor, $card->id, $card->person_id);
+            $visit_start_time = date('H:i', strtotime($apply->visit_start_time));
+            $visit_end_time = date('H:i', strtotime($apply->visit_end_time));
+            $this->accessService->AddAccess($card->card_number, $doorplate->floor, $card->id, $card->person_id, $visit_start_time, $visit_end_time);
 
             // 更新證件櫃
             $cardSlot->update([
@@ -557,15 +559,6 @@ class GuestApplyService
 
         return $apply;
     }
-
-    /**
-     * 訪客機拿取特殊門禁卡
-     */
-    public function spCard(string $name): Builder
-    {
-        return AccessCard::query()->where('person_id', 'like', '%'.$name.'%');
-    }
-
 
     /**
      * 訪客機離線後資料紀錄

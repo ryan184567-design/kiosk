@@ -78,6 +78,10 @@
           <el-input ref="cardInput" v-model.trim="addForm.card_number" maxlength="10" inputmode="numeric" placeholder="1～10 位數字" @keyup.enter="handleAdd" />
           <p class="ds__hint">可以直接用讀卡機感應帶入。</p>
         </el-form-item>
+        <el-form-item label="訪客卡ID" prop="person_id">
+          <el-input v-model.trim="addForm.person_id" maxlength="10" placeholder="未輸入則使用預設，VTOR + 門禁卡ID" @keyup.enter="handleAdd" />
+          <p class="ds__hint">純數字則為特殊門禁卡的預設使用樓層</p>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="addVisible = false">取消</el-button>
@@ -196,7 +200,7 @@ const saving = ref(false);
 const addVisible = ref(false);
 const addRef = ref(null);
 const cardInput = ref(null);
-const addForm = reactive({ card_number: '' });
+const addForm = reactive({ card_number: '', person_id: '' });
 // 後端用整數處理卡號，開頭的 0 會被去掉，所以比對重複時用數值比。
 const sameCard = (a, b) => Number(a) === Number(b);
 const addRules = {
@@ -212,9 +216,14 @@ const addRules = {
       trigger: 'blur',
     },
   ],
+  person_id: [
+    { required: false, message: '請輸入訪客卡ID', trigger: 'blur' },
+    { pattern: /^[a-zA-Z0-9]+$/, message: '訪客卡ID只能包含英文和數字', trigger: 'blur' },
+  ],
 };
 async function openAdd(){
   addForm.card_number = '';
+  addForm.person_id = '';
   addVisible.value = true;
   await nextTick();
   addRef.value?.clearValidate();
@@ -229,7 +238,7 @@ async function handleAdd(){
       return;
     }
     if(!(await addRef.value.validate().catch(() => false))) return;
-    const result = await createCard(addForm.card_number);
+    const result = await createCard(addForm.card_number, addForm.person_id);
     if(!result.ok){
       ElMessage.error(result.message);
       return;
