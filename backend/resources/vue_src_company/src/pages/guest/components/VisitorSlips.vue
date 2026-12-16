@@ -29,7 +29,7 @@
 File: VisitorSlips.vue
 Author: Callum
 Date: 2026-11-26
-Description: 訪客單列印版面(A4 直式、每位訪客一張)。給定一筆訪客記錄詳情就開啟瀏覽器的列印視窗，關閉後通知父層。
+Description: 訪客單列印版面(A4 直式、每位訪客一張)。給定一筆訪客記錄詳細資料就開啟瀏覽器的列印視窗，關閉後通知父層。
 ***************************************** */
 // 用瀏覽器列印，不需要後端 API。依個資考量，訪客單不印手機與 Email。
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
@@ -37,7 +37,7 @@ import { siteBranding } from '../../../stores/auth';
 import { formatClock, formatDate, toDateString } from '../format';
 import { useVisitReasons } from '../useVisitReasons';
 const props = defineProps({
-  // 要列印的訪客記錄詳情(fetchVisitRecordDetail 的結果)；null＝不列印。
+  // 要列印的訪客記錄詳細資料(fetchVisitRecordDetail 的結果)；null＝不列印。
   record: { type: Object, default: null },
 });
 const emit = defineEmits(['done']);

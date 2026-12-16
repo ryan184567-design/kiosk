@@ -2,7 +2,7 @@
 File: useAdThumbs.js
 Author: Callum
 Date: 2026-12-04
-Description: 廣告列表的影像縮圖。素材要帶登入 Token 才能下載，所以抓成 blob: 網址；後端沒有小圖接口，下載的是原檔，
+Description: 廣告列表的影像縮圖。素材要帶登入 Token 才能下載，所以抓成 blob: 網址；後端沒有小圖介面，下載的是原檔，
 因此一次最多抓兩個。影音檔可能很大，不下載(列表顯示圖示)。
 ***************************************** */
 import { onBeforeUnmount, reactive, watch } from 'vue';

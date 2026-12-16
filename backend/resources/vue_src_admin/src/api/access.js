@@ -2,7 +2,7 @@
 File: access.js
 Author: Callum
 Date: 2026-11-27
-Description: 門禁管理模塊的 API 呼叫封裝（訪客卡、樓層門禁權限、門禁 API 網址）。
+Description: 門禁管理模組的 API 呼叫封裝（訪客卡、樓層門禁權限、門禁 API 網址）。
 ***************************************** */
 import { authFetch } from '../stores/auth';
 import { failureMessage, postJson, putJson, request } from './http';

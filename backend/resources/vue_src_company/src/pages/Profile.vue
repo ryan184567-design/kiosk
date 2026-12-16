@@ -2,8 +2,8 @@
   <div class="profile">
     <el-card class="profile__card">
       <template #header>個人資料</template>
-      <el-alert v-if="profileLoadError" :title="profileLoadError" type="error" :closable="false" style="margin-bottom: 16px" />
-      <el-form label-width="90px" style="max-width: 420px">
+      <el-alert v-if="profileLoadError" :title="profileLoadError" type="error" :closable="false" class="profile__alert" />
+      <el-form label-width="90px">
         <el-form-item label="帳號">
           <el-input :model-value="username" disabled />
         </el-form-item>
@@ -14,13 +14,15 @@
           <el-input v-model="profileForm.email" />
         </el-form-item>
       </el-form>
-      <el-alert v-if="profileError" :title="profileError" type="error" :closable="false" style="margin-bottom: 16px" />
-      <el-button type="primary" :loading="savingProfile" @click="handleSaveProfile">儲存</el-button>
+      <el-alert v-if="profileError" :title="profileError" type="error" :closable="false" class="profile__alert" />
+      <div class="profile__actions">
+        <el-button type="primary" :loading="savingProfile" @click="handleSaveProfile">儲存</el-button>
+      </div>
     </el-card>
 
     <el-card class="profile__card">
       <template #header>修改密碼</template>
-      <el-form label-width="90px" style="max-width: 420px">
+      <el-form label-width="90px">
         <el-form-item label="目前密碼">
           <el-input v-model="passwordForm.current_password" type="password" show-password />
         </el-form-item>
@@ -31,8 +33,10 @@
           <el-input v-model="passwordForm.password_confirm" type="password" show-password />
         </el-form-item>
       </el-form>
-      <el-alert v-if="passwordError" :title="passwordError" type="error" :closable="false" style="margin-bottom: 16px" />
-      <el-button type="primary" :loading="savingPassword" @click="handleChangePassword">修改密碼</el-button>
+      <el-alert v-if="passwordError" :title="passwordError" type="error" :closable="false" class="profile__alert" />
+      <div class="profile__actions">
+        <el-button type="primary" :loading="savingPassword" @click="handleChangePassword">修改密碼</el-button>
+      </div>
     </el-card>
   </div>
 </template>
@@ -143,5 +147,15 @@ onMounted(loadProfile);
   flex-direction: column;
   gap: 16px;
   max-width: 500px;
+}
+
+/* 提示訊息與按鈕列：按鈕靠右下，跟表單欄位右緣對齊；不用 inline style（嚴格 CSP） */
+.profile__alert {
+  margin-bottom: 16px;
+}
+
+.profile__actions {
+  display: flex;
+  justify-content: flex-end;
 }
 </style>

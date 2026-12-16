@@ -125,7 +125,7 @@ const route = useRoute();
 const router = useRouter();
 const sidebarMenu = ref([]);
 // 待審核預約的提醒（2026-11-25 起）：鈴鐺的紅色數字與側邊欄「訪客審核」旁的數字，都是真實的待審核筆數
-// （待審核＋修改待審核，見 stores/pendingApprovals.js，每分鐘更新）。選單裡沒有「訪客審核」的人（沒有權限或模塊未開通）
+// （待審核＋修改待審核，見 stores/pendingApprovals.js，每分鐘更新）。選單裡沒有「訪客審核」的人（沒有權限或模組未開通）
 // 不會去查，也不顯示。路徑對應後端 app/Api/Guest/module.json 的選單 path。
 const APPROVALS_PATH = '/guest/approvals';
 const hasApprovals = computed(() => sidebarMenu.value.some((item) => item.path === APPROVALS_PATH || item.children?.some((child) => child.path === APPROVALS_PATH)));
@@ -163,7 +163,7 @@ function toggleCollapsed(){
     // 無法寫入就算了，只是下次重新整理不會記住。
   }
 }
-// 站名來自「頁面設置」；沒設定時用設計稿的品牌文字。
+// 站名來自「頁面設定」；沒設定時用設計稿的品牌文字。
 const brandName = computed(() => siteBranding.siteName || 'NSST 新保科技');
 // 見 stores/auth.js 的 authFetch：401 時只會清空本地 token（clearSession），
 // 不會主動導頁——頁面各自呼叫 API 的時機不同，交給這裡統一監看 token
@@ -177,7 +177,16 @@ watch(
   },
 );
 const activeMenu = computed(() => route.path);
-const pageTitle = computed(() => (route.meta.title ? route.meta.title : String(route.name || '')));
+// 頁面標題與麵包屑一律以側邊欄(後端選單)的名稱為準，兩邊才不會不一致；選單裡找不到這一頁(例如個人資料)才用路由的標題。
+const menuTitle = computed(() => {
+  for(const item of sidebarMenu.value){
+    if(item.path === route.path && item.title) return item.title;
+    const child = item.children?.find((c) => c.path === route.path);
+    if(child?.title) return child.title;
+  }
+  return '';
+});
+const pageTitle = computed(() => menuTitle.value || (route.meta.title ? route.meta.title : String(route.name || '')));
 // 目前頁面所屬的分類(用在麵包屑「訪客管理 › 訪客記錄」)；最上層項目沒有分類就不顯示。
 const activeGroup = computed(() => sidebarMenu.value.find((item) => item.children?.some((child) => child.path === route.path)) || null);
 // 分組選單預設只展開「目前頁面所在的分類」，其他收合（2026-11-25 起；原本是全部展開，

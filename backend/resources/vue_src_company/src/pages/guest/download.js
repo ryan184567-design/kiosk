@@ -24,7 +24,7 @@ export async function confirmExportLimit(total) {
   }
 }
 
-// 建立暫時的下載連結並自動點擊；用完立刻釋放，避免佔用記憶體。
+// 建立暫時的下載連結並自動點選；用完立刻釋放，避免佔用記憶體。
 export function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

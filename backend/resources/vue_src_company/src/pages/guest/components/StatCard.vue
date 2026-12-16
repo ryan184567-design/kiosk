@@ -39,7 +39,7 @@ const props = defineProps({
   // 圖示底色：blue、green、red、purple。
   tone: { type: String, default: 'blue' },
   active: { type: Boolean, default: false },
-  // 可點擊（例如點卡片切換頁籤）；不可點擊的卡片不顯示手指游標。
+  // 可點選（例如點卡片切換頁籤）；不可點選的卡片不顯示手指游標。
   clickable: { type: Boolean, default: false },
 });
 const emit = defineEmits(['click']);

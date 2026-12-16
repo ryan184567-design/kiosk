@@ -29,12 +29,12 @@
         <el-form-item label="權限">
           <div class="perm-picker">
             <div class="perm-picker__toolbar">
-              <el-input v-model="permFilterText" placeholder="搜尋權限（模塊、說明、權限碼）" clearable size="small" style="width: 280px" />
+              <el-input v-model="permFilterText" placeholder="搜尋權限（模組、說明、權限碼）" clearable size="small" style="width: 280px" />
               <span class="perm-picker__count">已選 {{ form.permission_codes.length }} 筆</span>
             </div>
-            <!-- 三層勾選樹：端口（根節點）－模塊－接口，勾選父節點會連帶勾選整個
+            <!-- 三層勾選樹：端口（根節點）－模組－介面，勾選父節點會連帶勾選整個
                  分支（el-tree 預設 check-strictly=false 的行為），對應「按端口
-                 全給／按模塊全給／單個接口給」三種顆粒度，不用另外寫全選邏輯。 -->
+                 全給／按模組全給／單個介面給」三種粒度，不用另外寫全選邏輯。 -->
             <el-tree
               ref="permTreeRef"
               :data="permissionTree"
@@ -71,24 +71,24 @@ File: RoleList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-12
 Description: 角色管理頁面（列表、新增、編輯、刪除），見 README 7.2、7.4。
-權限挑選改成「端口－模塊－接口」三層勾選樹（見 GET /api/roles/permission-catalog
+權限挑選改成「端口－模組－介面」三層勾選樹（見 GET /api/roles/permission-catalog
 的說明），取代舊版扁平的權限碼多選下拉——那種列法要在幾十筆權限碼裡逐一
-找碼很不直覺，也沒辦法一次「整個模塊全給」。
+找碼很不直覺，也沒辦法一次「整個模組全給」。
 ***************************************** */
 
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../../stores/auth';
 
-// 模塊代碼目前沒有站點層級的「模塊名稱」API 可查（見 MenuList.vue 同一個
-// 限制），先用跟後台側邊欄一致的中文名稱對照；沒對照到的模塊代碼原樣顯示。
+// 模組代碼目前沒有站臺層級的「模組名稱」API 可查（見 MenuList.vue 同一個
+// 限制），先用跟後臺側邊欄一致的中文名稱對照；沒對照到的模組代碼原樣顯示。
 const MODULE_LABELS = {
   auth: '登入／個人資料',
   dictionary: '資料字典',
   menu: '選單管理',
   role: '角色管理',
-  site: '站點設定',
-  system_config: '系統環境配置',
+  site: '站臺設定',
+  system_config: '系統環境設定',
   user: '使用者管理',
 };
 
@@ -109,7 +109,7 @@ watch(permFilterText, (val) => {
   permTreeRef.value?.filter(val);
 });
 
-// 依權限碼最後一段推斷增/刪/改/查，讓同一個模塊底下的接口能依 CRUD
+// 依權限碼最後一段推斷增/刪/改/查，讓同一個模組底下的介面能依 CRUD
 // 意義排在一起、貼上顏色標籤，而不是照代碼字母序雜亂排列。
 function classifyVerb(code) {
   const last = code.split('.').pop().toLowerCase();
@@ -122,8 +122,8 @@ function classifyVerb(code) {
   return { label: '其他', order: 4, type: 'info' };
 }
 
-// 三層樹：根節點＝目前端口（勾選＝端口全給）－模塊（勾選＝模塊全給）－
-// 個別接口（單接口給）。el-tree 預設父子勾選會連動，不用自己刻全選邏輯。
+// 三層樹：根節點＝目前端口（勾選＝端口全給）－模組（勾選＝模組全給）－
+// 個別介面（單介面給）。el-tree 預設父子勾選會連動，不用自己刻全選邏輯。
 const permissionTree = computed(() => {
   const modules = {};
 

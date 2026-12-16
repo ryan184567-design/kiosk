@@ -9,13 +9,13 @@ Description: 訪客預約列表的轉接層：把後端回傳的欄位轉成頁�
 // 後端列表每筆 → 頁面欄位。
 // - host_company_name／host_floor → company_name／floor(頁面沿用假資料時的名稱)
 // - 列表的來訪者明細叫 visitor，且欄位是 guest_name／guest_company_name／guest_phone
-//   (詳情 API 的 visitor 則是 name／company_name／phone，兩邊不一樣)，這裡統一成
+//   (詳細資料 API 的 visitor 則是 name／company_name／phone，兩邊不一樣)，這裡統一成
 //   guests: [{ name, company_name, phone, title, email, plate_number }]
 // - 後端列表現在有 created_at(申請時間)，但格式是 UTC 的 ISO 字串，這裡轉成本地時間(見 normalizeDateTime)。
-// - 詳情 API(GET /api/guest/applies/{id})實際回傳的來訪者欄位是 guest_name、guest_company_name、
+// - 詳細資料 API(GET /api/guest/applies/{id})實際回傳的來訪者欄位是 guest_name、guest_company_name、
 //   guest_job_title、guest_phone、guest_email、guest_plate_number(與 Swagger 文件寫的 name／
 //   company_name／phone 不同，2026-11-20 實測看程式碼)，所以兩種命名這裡都接。
-//   詳情有 doorplate_id(後端 2026-11-25 `2e9d019` 起)，編輯預約時直接用它選回受訪公司(見 ReservationDialog)。
+//   詳細資料有 doorplate_id(後端 2026-11-25 `2e9d019` 起)，編輯預約時直接用它選回受訪公司(見 ReservationDialog)。
 export function adaptListItem(row){
   return {
     ...row,
@@ -25,9 +25,9 @@ export function adaptListItem(row){
     guests: adaptGuests(row.visitor),
   };
 }
-// 後端列表的 created_at 是直接輸出的 Carbon('2026-11-24T02:05:54.000000Z'，UTC)，詳情才是 'YYYY-MM-DD HH:mm:ss'(臺北時間)。
+// 後端列表的 created_at 是直接輸出的 Carbon('2026-11-24T02:05:54.000000Z'，UTC)，詳細資料才是 'YYYY-MM-DD HH:mm:ss'(臺北時間)。
 // 頁面用字串切片顯示時間，不轉換的話會少 8 小時(甚至差一天)，所以 ISO 格式的一律轉成本地時間的 'YYYY-MM-DD HH:mm:ss'；
-// 已經是 'YYYY-MM-DD HH:mm:ss' 的(詳情、或後端日後改掉)原樣不動。
+// 已經是 'YYYY-MM-DD HH:mm:ss' 的(詳細資料、或後端日後改掉)原樣不動。
 export function normalizeDateTime(value){
   if(typeof value !== 'string' || !/T.*(Z|[+-]\d\d:?\d\d)$/.test(value)){
     return value;
@@ -39,7 +39,7 @@ export function normalizeDateTime(value){
   const pad = (n) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
-// 來訪者明細：列表與詳情的欄位命名不同，兩種都接，統一成頁面用的欄位。
+// 來訪者明細：列表與詳細資料的欄位命名不同，兩種都接，統一成頁面用的欄位。
 function adaptGuests(visitors){
   return (visitors || []).map((v) => ({
     id: v.id,
@@ -81,11 +81,17 @@ export function filterByVisitReason(items, reason){
 }
 // 在前端算符合條件的筆數(審核頁統計卡片用)：status(數字或陣列，不帶＝不限)、date_from／date_to(來訪日期，含頭尾)，
 // 規則同預約列表 API 的同名參數。
-export function countMatching(items, { status, date_from, date_to } = {}){
+// 第三個參數 byGuests 為 true 時，算的是來訪人數（各筆 guest_count 相加），不是預約筆數。
+export function countMatching(items, { status, date_from, date_to } = {}, byGuests = false){
   const statuses = normalizeStatuses(status);
-  return items.filter((item) => (!statuses.length || statuses.includes(Number(item.reservation_status)))
+  const matched = items.filter((item) => (!statuses.length || statuses.includes(Number(item.reservation_status)))
     && (!date_from || item.visit_date >= date_from)
-    && (!date_to || item.visit_date <= date_to)).length;
+    && (!date_to || item.visit_date <= date_to));
+  return byGuests ? sumGuestCount(matched) : matched.length;
+}
+// 來訪人數合計：各筆預約的 guest_count 相加（缺值當 0）。
+export function sumGuestCount(items){
+  return items.reduce((total, item) => total + (Number(item.guest_count) || 0), 0);
 }
 // 多個狀態分次查詢(各自不分頁)後合併：依預約日期＋開始時間排序，再自己分頁。
 // 後端一次只能查一個狀態，審核頁的「待審核」(0、1)與訪客記錄(40、50)要靠這個。
@@ -114,7 +120,7 @@ export function mergeStatusResults(itemLists, params = {}){
 // 訪客記錄(GET /api/guest/records、/records/stats、/records/{id}，2026-11-23 後端完成)
 // 來源：GuestRecordController。與預約列表是不同的 API，回傳欄位也不同：
 // - 沒有 visit_date／visit_start_time，只有 visit_at('YYYY-MM-DD HH:mm')，這裡拆回兩個欄位。
-// - 詳情另外有 created_at(登記時間)、remark、access_card_no、health_declaration(是否同意健康聲明)。
+// - 詳細資料另外有 created_at(登記時間)、remark、access_card_no、health_declaration(是否同意健康聲明)。
 // ─────────────────────────────────────────────────────────────
 // 記錄列表每筆 → 頁面欄位(沿用預約列表的 company_name、floor、guests 命名)。
 export function adaptRecordItem(row){
@@ -128,7 +134,7 @@ export function adaptRecordItem(row){
     guests: adaptGuests(row.visitor),
   };
 }
-// 記錄詳情：多了健康聲明(頁面欄位叫 health_declared)。
+// 記錄詳細資料：多了健康聲明(頁面欄位叫 health_declared)。
 export function adaptRecordDetail(row){
   return{ ...adaptRecordItem(row), health_declared: Boolean(row.health_declaration) };
 }

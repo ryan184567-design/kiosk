@@ -115,7 +115,7 @@ File: CardList.vue
 Author: Callum
 Date: 2026-11-27
 Description: 門禁設定「訪客卡號設定」：訪客卡的統計、篩選、新增、修改使用狀態（點列表任一列）、刪除。沒有設計稿，依現有 API 規劃。
-             2026-11-30 加上持有人。2026-12-01 改用卡片 API 的 reservation_id 對照在場訪客紀錄(不用再逐筆查詳情)。
+             2026-11-30 加上持有人。2026-12-01 改用卡片 API 的 reservation_id 對照在場訪客紀錄(不用再逐筆查詳細資料)。
 ***************************************** */
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';

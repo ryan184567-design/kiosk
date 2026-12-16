@@ -2,7 +2,7 @@
   <aside class="apd">
     <h3 class="apd__title">
       <LineIcon name="document" class="apd__glyph" />
-      預約申請詳情
+      預約申請詳細資料
     </h3>
     <div v-if="!row" class="apd__empty">請從左側列表選擇一筆預約，這裡會顯示詳細資料。</div>
     <template v-else>
@@ -60,7 +60,7 @@
 File: ApprovalDetail.vue
 Author: Callum
 Date: 2026-11-19
-Description: 訪客審核頁右側的「預約申請詳情」面板，核准／拒絕由父層處理。
+Description: 訪客審核頁右側的「預約申請詳細資料」面板，核准／拒絕由父層處理。
 ***************************************** */
 import { computed } from 'vue';
 import { PENDING_STATUSES } from '../constants';
@@ -75,7 +75,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
 });
 const emit = defineEmits(['back', 'approve', 'reject']);
-// 詳情只顯示第一位來訪者，同行的其他人以「另有 N 位」提示。
+// 詳細資料只顯示第一位來訪者，同行的其他人以「另有 N 位」提示。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const extraCount = computed(() => Math.max((props.row?.guests?.length || 0) - 1, 0));
 // 只有待審核的預約可以核准或拒絕。
