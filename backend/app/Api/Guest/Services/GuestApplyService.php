@@ -393,7 +393,15 @@ class GuestApplyService
             }
 
             $doorplate = Doorplate::query()->find($apply->doorplate_id);
-            $card = AccessCard::query()->where('status', 0)->lockForUpdate()->first();
+            $card = AccessCard::query()->where('status', AccessCard::STATUS_FREE)
+                                    ->where(function ($q) {
+                                        // 排除純數字 person_id 的特殊卡（樓層卡等）
+                                        $q->whereNull('person_id')->orWhereRaw('person_id NOT REGEXP ?', ['^[0-9]+$']);
+                                    })
+                                    ->inRandomOrder()      // ORDER BY RAND()
+                                    ->lockForUpdate()
+                                    ->skipLocked()         // 跳過被別的交易鎖住的卡，不用排隊等
+                                    ->first();
 
             if(!$card){
                 throw new RuntimeException(__('api.access.not_card_empty'), 404);

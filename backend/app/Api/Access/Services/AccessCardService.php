@@ -52,7 +52,7 @@ class AccessCardService
 
     public function list():Builder
     {
-        return AccessCard::query();
+        return AccessCard::query()->orderBy('status', 'DESC')->orderBy('card_number');
     }
 
     /**
