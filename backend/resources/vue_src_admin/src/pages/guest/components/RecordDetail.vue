@@ -22,7 +22,7 @@
       <dl class="rcd__list">
         <div class="rcd__item"><dt><LineIcon name="calendar-grid" />登記時間</dt><dd>{{ formatDateTime(row.created_at) }}</dd></div>
         <div class="rcd__item"><dt><LineIcon name="office" />接待樓層</dt><dd>{{ row.floor ? `${row.floor}F` : '—' }}</dd></div>
-        <!-- 卡號只有詳情 API 有。 -->
+        <!-- 卡號只有詳細資料 API 有。 -->
         <div v-if="row.access_card_no !== undefined" class="rcd__item">
           <dt><LineIcon name="id-card" />門禁卡號</dt>
           <dd>{{ row.access_card_no || '—' }}</dd>
@@ -70,7 +70,7 @@ const props = defineProps({
   leaving: { type: Boolean, default: false },
 });
 const emit = defineEmits(['close', 'print', 'leave']);
-// 詳情顯示第一位來訪者。
+// 詳細資料顯示第一位來訪者。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
 // 已選取且尚未離場時才可按離場（若你的業務規則是「在場中」才可離場，可再依 status 調整）。

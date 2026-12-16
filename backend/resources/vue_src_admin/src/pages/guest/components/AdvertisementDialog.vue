@@ -16,7 +16,7 @@
           </div>
           <el-upload ref="uploadRef" drag class="advd__upload" :accept="ACCEPT" :auto-upload="false" :show-file-list="false" :disabled="saving" :on-change="pickFile">
             <i class="fa-solid fa-cloud-arrow-up advd__upload-icon" aria-hidden="true"></i>
-            <div>把檔案拖到這裡，或<em>點擊{{ form.file || ad ? '更換素材' : '選擇檔案' }}</em></div>
+            <div>把檔案拖到這裡，或<em>點選{{ form.file || ad ? '更換素材' : '選擇檔案' }}</em></div>
           </el-upload>
           <p class="advd__hint">影像 jpg、png、gif、webp({{ MAX_IMAGE_MB }} MB 內)；影音 mp4、webm({{ MAX_VIDEO_MB }} MB 內)。</p>
         </div>

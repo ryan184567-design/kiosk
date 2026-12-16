@@ -192,7 +192,7 @@ import LineIcon from './LineIcon.vue';
 import { BLANK_DATE_ICON } from './dateIcon';
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  // 有帶值＝編輯模式（傳入單筆預約詳情，欄位格式同 fetchReservationDetail 的回傳）；沒帶＝新增。
+  // 有帶值＝編輯模式（傳入單筆預約詳細資料，欄位格式同 fetchReservationDetail 的回傳）；沒帶＝新增。
   reservation: { type: Object, default: null },
   // 新增時預設的預約日期（YYYY-MM-DD），從行事曆按「新增預約」時帶入；過去的日期會被忽略。
   defaultDate: { type: String, default: '' },
@@ -319,7 +319,7 @@ function resetAll(){
   baseFormRef.value?.clearValidate();
   visitorFormRef.value?.clearValidate();
 }
-// 編輯：用預約詳情的 doorplate_id（後端 2026-11-25 `2e9d019` 起有回傳）選回原本的受訪公司。
+// 編輯：用預約詳細資料的 doorplate_id（後端 2026-11-25 `2e9d019` 起有回傳）選回原本的受訪公司。
 // 要確認它在目前的受訪公司清單裡：不在（門牌已被刪掉、或清單沒載入）就留空，請使用者重選，下拉才不會顯示一個裸數字。
 function matchDoorplateId(r){
   const doorplate = doorplateOptions.value.find((d) => d.id === Number(r.doorplate_id));

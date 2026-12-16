@@ -194,7 +194,7 @@ const quickRange = computed(() => {
   }) || null;
 });
 const currentRow = computed(() => rows.value.find((r) => r.id === currentId.value) || null);
-// 右側面板：先用列表那一筆立刻顯示，詳情(登記時間、備註、車牌、健康聲明)回來後再補上。
+// 右側面板：先用列表那一筆立刻顯示，詳細資料(登記時間、備註、車牌、健康聲明)回來後再補上。
 const detailRow = computed(() => {
   if (!currentRow.value) return null;
   return detail.value?.id === currentRow.value.id ?{ ...currentRow.value, ...detail.value } : currentRow.value;
@@ -241,7 +241,7 @@ async function loadList(){
   }
   rows.value = result.data.items || [];
   total.value = result.data.total ?? rows.value.length;
-  // 保留原本選取的那一筆；它不在這一頁了就改選第一筆，右側詳情才不會是空的。
+  // 保留原本選取的那一筆；它不在這一頁了就改選第一筆，右側詳細資料才不會是空的。
   if (!rows.value.some((r) => r.id === currentId.value)){
     currentId.value = rows.value[0]?.id ?? null;
   }
@@ -300,7 +300,7 @@ async function handleExport(kind){
   }
   saveBlob(result.data.blob, result.data.filename);
 }
-// 列印訪客單：用瀏覽器列印(版面見 components/VisitorSlips.vue)。列表那一筆沒有車牌，先抓詳情；每次都重抓，印的是目前的資料。
+// 列印訪客單：用瀏覽器列印(版面見 components/VisitorSlips.vue)。列表那一筆沒有車牌，先抓詳細資料；每次都重抓，印的是目前的資料。
 const printRecord = ref(null);
 const printingId = ref(null);
 async function handlePrint(row){
@@ -348,14 +348,14 @@ async function handleLeave(row) {
       if (result.ok && currentId.value === row.id) {
         detail.value = result.data;
       } else if (!result.ok) {
-        ElMessage.error(`訪客詳情更新失敗：${result.message}`);
+        ElMessage.error(`訪客詳細資料更新失敗：${result.message}`);
       }
     }
   } finally {
     isLeaving.value = false;
   }
 }
-// 選到另一筆就抓它的詳情；回應回來時如果又換了一筆，丟掉舊的回應。
+// 選到另一筆就抓它的詳細資料；回應回來時如果又換了一筆，丟掉舊的回應。
 watch(currentId, async (id) => {
   detail.value = null;
   if(id === null)return;

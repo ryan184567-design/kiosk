@@ -252,11 +252,11 @@ function openView(item){
   viewingId.value = item.id;
   viewVisible.value = true;
 }
-// 編輯要用詳情資料(列表／行事曆的資料沒有備註與通知設定)，先取詳情再開對話框。
+// 編輯要用詳細資料資料(列表／行事曆的資料沒有備註與通知設定)，先取詳細資料再開對話框。
 async function openEdit(item){
   const result = await fetchReservationDetail(item.id);
   if (!result.ok){
-    ElMessage.error(`預約詳情載入失敗：${result.message}`);
+    ElMessage.error(`預約詳細資料載入失敗：${result.message}`);
     return;
   }
   editing.value = result.data;
@@ -331,7 +331,7 @@ onMounted(() => {
 .rsv-page__notice{
   margin-bottom: 14px;
 }
-/* 點整列就能看詳情，滑過時顯示手指游標。 */
+/* 點整列就能看詳細資料，滑過時顯示手指游標。 */
 .rsv-table :deep(.el-table__row){
   cursor: pointer;
 }

@@ -40,7 +40,7 @@
       <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon style="margin-bottom: 16px" />
       <el-alert type="info" :closable="false" show-icon class="menu-list__hint">
         <template #title>
-          選單固定兩層：第一層可以是<strong>功能選單</strong>（直接點擊開頁）或<strong>分組選單</strong>（無功能、只用來展開第二層，側邊欄可見性由子選單決定）；拖曳節點可調整排序／改掛父節點，已有子節點的項目不能再掛到別的節點底下，子節點也不能再掛子節點。
+          選單固定兩層：第一層可以是<strong>功能選單</strong>（直接點選開頁）或<strong>分組選單</strong>（無功能、只用來展開第二層，側邊欄可見性由子選單決定）；拖曳節點可調整排序／改掛父節點，已有子節點的項目不能再掛到別的節點底下，子節點也不能再掛子節點。
         </template>
       </el-alert>
 
@@ -85,7 +85,7 @@
               <el-tag v-if="data.login_only" size="small" round type="warning" effect="plain">僅需登入</el-tag>
               <el-tooltip
                 v-if="isHiddenLeaf(data)"
-                content="此節點沒有模塊代碼也沒有權限碼，又不是分組父節點，依權限過濾規則（7.3）側邊欄一律不顯示；請改成分組選單（掛上子選單）或補上功能權限來源。"
+                content="此節點沒有模組代碼也沒有權限碼，又不是分組父節點，依權限過濾規則（7.3）側邊欄一律不顯示；請改成分組選單（掛上子選單）或補上功能權限來源。"
                 placement="top"
               >
                 <el-tag size="small" round type="danger">側邊欄不顯示</el-tag>
@@ -116,7 +116,7 @@
       </el-tree>
       <el-empty
         v-else-if="!loading"
-        description="目前端口尚無任何選單——第一層可放「功能選單」（綁模塊、有實際頁面），或「分組選單」（無功能，只用來展開第二層）"
+        description="目前端口尚無任何選單——第一層可放「功能選單」（綁模組、有實際頁面），或「分組選單」（無功能，只用來展開第二層）"
       />
     </el-card>
 
@@ -153,13 +153,13 @@
           <div v-if="editing && editingHasChildren" class="menu-form__hint">此節點底下已有子選單，只能維持頂層。</div>
         </el-form-item>
         <template v-if="nodeKind === 'function'">
-          <el-form-item label="模塊代碼">
+          <el-form-item label="模組代碼">
             <el-select
               v-model="form.module_code"
               clearable
               filterable
               style="width: 100%"
-              placeholder="請選擇已登記的模塊（未登記會被拒絕）"
+              placeholder="請選擇已登記的模組（未登記會被拒絕）"
             >
               <el-option v-for="m in modules" :key="m.code" :label="`${m.name}（${m.code}）`" :value="m.code" />
             </el-select>
@@ -169,7 +169,7 @@
           </el-form-item>
           <el-form-item label="僅需登入即可見">
             <el-switch v-model="form.login_only" />
-            <span class="menu-form__hint">開啟後跳過模塊代碼／權限碼判斷，只要登入這個端口就看得到（例如儀表板）</span>
+            <span class="menu-form__hint">開啟後跳過模組代碼／權限碼判斷，只要登入這個端口就看得到（例如儀表板）</span>
           </el-form-item>
           <el-form-item label="前端路徑">
             <el-input v-model="form.path" placeholder="例如 /admin/users" />
@@ -214,7 +214,7 @@ File: MenuList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-13
 Description: 選單管理頁面（列表、新增、編輯、刪除、拖曳排序），見 README 7.3。
-支援切換端口管理各端口自己的選單（含後台自己的 admin 端口，見
+支援切換端口管理各端口自己的選單（含後臺自己的 admin 端口，見
 AdminLayout.vue 已改成從這裡讀出的資料動態渲染側邊欄），選單固定兩層、
 可拖曳調整排序與父子關係、可設定開啟方式（目前視窗／新視窗）。
 節點分「功能選單」（綁 module_code／permission_code，有實際頁面）與
@@ -238,7 +238,7 @@ const editing = ref(null);
 const saving = ref(false);
 const formError = ref('');
 const keyword = ref('');
-// 模塊代碼下拉選項（GET /api/menus/modules），見 MenuController::modules。
+// 模組代碼下拉選項（GET /api/menus/modules），見 MenuController::modules。
 const modules = ref([]);
 // 樹的展開／收合：el-tree 沒有一鍵收合的公開 API，這裡用動態
 // default-expand-all + 遞增 key 強制重建整棵樹來實現（見 toggleExpand）。
@@ -280,7 +280,7 @@ function iconComponent(name) {
 // 分組節點＝module_code 與 permission_code 都沒填、也不是 login_only
 // （7.3：側邊欄可見性由子選單決定）。login_only=true 的節點（例如儀表板）
 // 雖然也沒填 module_code/permission_code，但它是「只要登入即可見」的
-// 功能選單，不是分組——分組本身不能點擊，login_only 節點是真的能點進去
+// 功能選單，不是分組——分組本身不能點選，login_only 節點是真的能點進去
 // 的頁面，兩者語意不同。
 function isGroupNode(row) {
   return !row.module_code && !row.permission_code && !row.login_only;
@@ -363,7 +363,7 @@ async function loadPortals() {
   }
 }
 
-// 模塊代碼下拉選項（見 MenuController::modules：modules 主表啟用中的模塊）。
+// 模組代碼下拉選項（見 MenuController::modules：modules 主表啟用中的模組）。
 async function loadModules() {
   const res = await authFetch('/api/menus/modules');
   const body = await res.json();

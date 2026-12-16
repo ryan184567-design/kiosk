@@ -120,11 +120,11 @@
 File: SystemConfigEditor.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-13
-Description: 系統環境配置的可複用編輯區塊，見 README 17.4。只吃一個
+Description: 系統環境設定的可複用編輯區塊，見 README 17.4。只吃一個
 `module`（cfg_module）prop，自己抓資料、自己存檔，不依賴外層怎麼安排
-版面——核心系統設定頁（SystemConfigList.vue）用它拼出橫向分頁，插件
+版面——核心系統設定頁（SystemConfigList.vue）用它拼出橫向分頁，外掛
 設定畫面（見 README 6.10）也直接掛一個實例、換一個 module 就能用同一套
-型別渲染／驗證邏輯，不用為插件另外刻一份表單。
+型別渲染／驗證邏輯，不用為外掛另外刻一份表單。
 ***************************************** */
 
 import { onMounted, reactive, ref, watch } from 'vue';
@@ -143,7 +143,7 @@ const saving = ref(false);
 
 // 類型中文名（顯示欄位）。清單與後端 SystemConfig::TYPE_TITLES／
 // system_cfg_type 字典同步；介面固定渲染這 17 種（見 17.1），未知類型
-// 一律 fallback 成文字輸入框，不會白屏。
+// 一律 fallback 成文字輸入欄位，不會白屏。
 const TYPE_LABELS = {
   string: '單行文字',
   textarea: '多行文字',
@@ -237,7 +237,7 @@ async function loadConfigs() {
 
     // password 類型後端一律回空字串＋has_value 旗標（見
     // SystemConfigController::present），不把已存的密碼／金鑰明文吐回
-    // 前端；has_value 讓輸入框顯示「已設定」提示，使用者留白送出＝不更動
+    // 前端；has_value 讓輸入欄位顯示「已設定」提示，使用者留白送出＝不更動
     // 既有值，不是把它清空（見 handleSaveAll 過濾邏輯）。
     items.value = body.data.items.map((item) => ({
       ...item,
@@ -340,7 +340,7 @@ function handleCropped(newValue, newSpec) {
   }
 }
 
-// 這個模組自己的整批保存，不影響其他分頁／其他插件的設定模組，見上方
+// 這個模組自己的整批儲存，不影響其他分頁／其他外掛的設定模組，見上方
 // 說明——每個 SystemConfigEditor 實例都是獨立、自給自足的儲存單位。
 async function handleSaveAll() {
   saving.value = true;

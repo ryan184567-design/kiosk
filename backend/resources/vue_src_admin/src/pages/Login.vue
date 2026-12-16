@@ -21,7 +21,7 @@
 File: Login.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-12
-Description: 管理後台登入頁，固定登入 admin 端口，見 README 7.2。
+Description: 管理後臺登入頁，固定登入 admin 端口，見 README 7.2。
 ***************************************** */
 
 import { ref } from 'vue';

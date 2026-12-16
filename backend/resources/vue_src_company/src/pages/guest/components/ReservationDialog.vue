@@ -188,7 +188,7 @@ import LineIcon from './LineIcon.vue';
 import { BLANK_DATE_ICON } from './dateIcon';
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  // 有帶值＝編輯模式（傳入單筆預約詳情，欄位格式同 fetchReservationDetail 的回傳）；沒帶＝新增。
+  // 有帶值＝編輯模式（傳入單筆預約詳細資料，欄位格式同 fetchReservationDetail 的回傳）；沒帶＝新增。
   reservation: { type: Object, default: null },
   // 新增時預設的預約日期（YYYY-MM-DD），從行事曆按「新增預約」時帶入；過去的日期會被忽略。
   defaultDate: { type: String, default: '' },

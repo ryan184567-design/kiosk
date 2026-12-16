@@ -2,11 +2,11 @@
 File: guest.js
 Author: Callum
 Date: 2026-11-19
-Description: 訪客管理模塊的 API 呼叫封裝（預約、審核、門牌選項），頁面不直接寫 fetch。
+Description: 訪客管理模組的 API 呼叫封裝（預約、審核、門牌選項），頁面不直接寫 fetch。
 ***************************************** */
 import { authFetch } from '../stores/auth';
 import { failureMessage, postJson, putJson, request } from './http';
-import { adaptListItem, adaptRecordDetail, adaptReportDay, adaptReportOverview, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, countMatching, filterByVisitReason, hasVisitReason, mergeStatusResults, normalizeStatuses } from './guestAdapter';
+import { adaptListItem, adaptRecordDetail, adaptReportDay, adaptReportOverview, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, countMatching, filterByVisitReason, hasVisitReason, mergeStatusResults, normalizeStatuses, sumGuestCount } from './guestAdapter';
 import { PENDING_STATUSES, REJECTED_STATUS } from '../pages/guest/constants';
 import { todayString, weekRange } from '../pages/guest/format';
 // 把查詢參數轉成網址：略過空值，陣列用 key[]=a&key[]=b 的寫法。
@@ -29,11 +29,11 @@ function toQuery(params){
 export function fetchDoorplates(){
   return request('/api/data-setting/doorplate?per_page=-1', { headers: { Accept: 'application/json' } });
 }
-// POST /api/guest/applies：新增訪客預約，成功回傳 { reservation_id }（2026-11-24 起後端不再回傳 qr_code、fast_pass_code，要看速通碼請抓詳情）。
+// POST /api/guest/applies：新增訪客預約，成功回傳 { reservation_id }（2026-11-24 起後端不再回傳 qr_code、fast_pass_code，要看速通碼請抓詳細資料）。
 export function createReservation(payload){
   return postJson('/api/guest/applies', payload);
 }
-// GET /api/guest/applies/{id}：單筆預約詳情（含來訪者、備註、通知設定）。轉成與列表相同的頁面欄位。
+// GET /api/guest/applies/{id}：單筆預約詳細資料（含來訪者、備註、通知設定）。轉成與列表相同的頁面欄位。
 export async function fetchReservationDetail(id){
   const result = await request(`/api/guest/applies/${id}`, { headers: { Accept: 'application/json' } });
   if(!result.ok){
@@ -93,6 +93,15 @@ export function testUploadConnection(url){
 // 上傳紀錄（新到舊，後端分頁）：notify_type、success（1／0）、is_test（1／0）、date_from、date_to、page、per_page。
 export function fetchUploadLogs(params = {}){
   return request(`/api/guest/dashboard-logs?${toQuery(params)}`, { headers: { Accept: 'application/json' } });
+}
+// ── 資料清除設定（GuestClearController）──
+// GET：目前設定 { id, time_type(0日／1月／2年), time_value }；第一次讀取時後端自動建立預設值（180 日）。
+export function fetchClearSetting(){
+  return request('/api/guest/clear', { headers: { Accept: 'application/json' } });
+}
+// PUT：time_type 0／1／2、time_value 至少 1；id 用讀取時拿到的 id。
+export function saveClearSetting(id, payload){
+  return putJson(`/api/guest/clear/${id}`, payload);
 }
 // 待審核（狀態 0 待審核、1 修改待審核）的總筆數，給預約管理「待審核」頁籤、右上角鈴鐺與側邊欄「訪客審核」的紅色數字用。
 // 用列表 API 各查一次（每頁只要 1 筆，看 total），依序查不併發。後端的 GET /api/guest/approvals/data 也有這個數字，但權限碼不同（api.guest.approvalStatus），能看列表的人不一定有它的權限，所以不改用它。
@@ -182,7 +191,7 @@ export async function fetchVisitRecords(params = {}){
     },
   };
 }
-// 單筆訪客記錄詳情（右側面板用）：多了登記時間、備註、車牌、健康聲明。
+// 單筆訪客記錄詳細資料（右側面板用）：多了登記時間、備註、車牌、健康聲明。
 export async function fetchVisitRecordDetail(id){
   const result = await request(`/api/guest/records/${id}`, { headers: { Accept: 'application/json' } });
   if(!result.ok)return result;
@@ -261,7 +270,13 @@ export async function exportApprovals(kind, params = {}){
 // 某些狀態、日期、關鍵字條件下的預約總筆數：後端沒有能套用這些條件的統計 API（/approvals/data 不吃篩選條件），用列表 API 每個狀態各查一次（每頁 1 筆，只看 total）再相加。
 // 有填申請日期時，只有審核 API 能篩，改成對它查一次（每頁 1 筆，看 total）。
 // 依序查詢、不併發（本機併發請求偶發 500）。
-async function countReservations(params){
+// byGuests 為 true（今日訪客、本週訪客卡片）時算來訪人數：總筆數看不到每筆的人數，改抓全部預約把 guest_count 相加。
+async function countReservations(params, byGuests = false){
+  if(byGuests){
+    const result = await fetchReservationsReal({ ...params, page: 1, per_page: -1 });
+    if(!result.ok)return result;
+    return{ ok: true, data: sumGuestCount(result.data.items), message: '' };
+  }
   if(params.created_from || params.created_to){
     const { supported, group } = approvalStatusGroup(params.status);
     if(!supported)return{ ok: false, data: null, message: APPROVAL_GROUP_UNSUPPORTED };
@@ -278,6 +293,8 @@ async function countReservations(params){
   }
   return{ ok: true, data: count, message: '' };
 }
+// 統計卡片中算「來訪人數」的（今日訪客、本週訪客），其餘算預約筆數。
+const GUEST_COUNT_CARDS = ['today', 'week'];
 // 有選來訪事由時的統計卡片：兩支 API 都不能篩事由，逐張卡片查會重複抓好幾次全部資料，
 // 改成把符合共同條件（關鍵字、申請日期、事由）的預約一次抓回來，各張卡片的狀態與來訪日期在前端算。
 async function summarizeLocally(params, cards){
@@ -285,7 +302,7 @@ async function summarizeLocally(params, cards){
   if(!result.ok)return result;
   const summary = {};
   for(const [key, card] of Object.entries(cards)){
-    summary[key] = countMatching(result.data.items, card);
+    summary[key] = countMatching(result.data.items, card, GUEST_COUNT_CARDS.includes(key));
   }
   return{ ok: true, data: summary, message: '' };
 }
@@ -306,13 +323,13 @@ export async function fetchApprovalSummary(params = {}){
   if(hasVisitReason(params.visit_reason))return summarizeLocally(params, cards);
   const summary = {};
   for(const [key, cardParams] of Object.entries(cards)){
-    const result = await countReservations(cardParams);
+    const result = await countReservations(cardParams, GUEST_COUNT_CARDS.includes(key));
     if(!result.ok)return result;
     summary[key] = result.data;
   }
   return{ ok: true, data: summary, message: '' };
 }
-// ── 統計報表（cliffdean，2026-11-23）：資料來自每日統計緩存表，只統計已報到（已到、已離場）的預約 ──
+// ── 統計報表（cliffdean，2026-11-23）：資料來自每日統計快取表，只統計已報到（已到、已離場）的預約 ──
 // 查詢參數：date_from、date_to（必填，統計期間，最長 731 天）、floor、doorplate_id（公司）、visit_reason（字典數值）。
 // 總覽 GET /api/guest/reports → { summary, trend, reasons, floors }（轉換見 guestAdapter.adaptReportOverview）。
 export async function fetchReportOverview(params = {}){

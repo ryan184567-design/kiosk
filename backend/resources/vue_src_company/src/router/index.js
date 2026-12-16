@@ -2,11 +2,11 @@
 File: index.js
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-27
-Description: 公司端口（company）路由設定，含登入守衛；由管理後台 router/index.js 複製精簡。
+Description: 公司端口（company）路由設定，含登入守衛；由管理後臺 router/index.js 複製精簡。
 ***************************************** */
 import { createRouter, createWebHistory } from 'vue-router';
 import { isLoggedIn, portalConfig } from '../stores/auth';
-// 路徑前綴（/{site}/company/...）的判斷方式與管理後台相同，見 main.js 的 resolveBase。
+// 路徑前綴（/{site}/company/...）的判斷方式與管理後臺相同，見 main.js 的 resolveBase。
 // 頁面路徑對應後端 app/Api/Guest/module.json 裡 portal=company 的選單 path；
 // 側邊欄由後端依角色權限過濾（一般員工看不到審核、員工管理、審核設定）。
 const routes = [

@@ -66,7 +66,7 @@ Date: 2026-11-26
 Description: 右上角的通知鈴鐺：紅色數字是待審核預約的筆數，點了展開最新幾筆待審核，再點一筆或「查看全部」前往訪客審核。
 ***************************************** */
 // 鈴鐺的數字是「還沒處理的筆數」（審核完才會變少），不是「還沒看過的通知」：後端沒有通知資料表，也沒有已讀／未讀的 API。
-// 面板每次打開才查（不跟著每分鐘的數字一起查），只顯示申請時間最新的 MAX_ITEMS 筆；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
+// 面板每次打開才查（不跟著每分鐘的數字一起查），只顯示申請時間最新的 MAX_ITEMS 筆(面板沒有捲軸，高度隨筆數增加)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
 // 點一筆＝前往審核頁並選取它（網址帶 ?tab=pending&id=…，審核頁的處理見 ApprovalList 的 takeRouteRequest）。
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -76,12 +76,12 @@ import { formatClock, formatDate, formatTimeAgo, formatVisitSlot } from '../page
 import { pendingApprovals, setPendingApprovals } from '../stores/pendingApprovals';
 import LineIcon from '../pages/guest/components/LineIcon.vue';
 const props = defineProps({
-  // 選單裡有沒有「訪客審核」（沒有權限或模塊未開通就沒有）；沒有時面板只顯示「目前沒有通知」。
+  // 選單裡有沒有「訪客審核」（沒有權限或模組未開通就沒有）；沒有時面板只顯示「目前沒有通知」。
   enabled: { type: Boolean, default: false },
   // 訪客審核頁的路徑（對應後端 module.json 的選單 path）。
   approvalsPath: { type: String, required: true },
 });
-const MAX_ITEMS = 5;
+const MAX_ITEMS = 10;
 const EDITED_STATUS = 1; // 修改待審核
 const router = useRouter();
 const popoverRef = ref(null);
@@ -94,7 +94,7 @@ const error = ref('');
 const badge = computed(() => (pendingApprovals.value > 99 ? '99+' : String(pendingApprovals.value)));
 const buttonLabel = computed(() => {
   if(!props.enabled) return '通知';
-  return pendingApprovals.value > 0 ? `${pendingApprovals.value} 筆待審核預約，點擊查看` : '待審核預約';
+  return pendingApprovals.value > 0 ? `${pendingApprovals.value} 筆待審核預約，點選查看` : '待審核預約';
 });
 function isEdited(item){
   return item.reservation_status === EDITED_STATUS;
@@ -192,8 +192,6 @@ function openAll(){
 }
 .bell__body{
   min-height: 88px;
-  max-height: 400px;
-  overflow-y: auto;
 }
 .bell__empty,
 .bell__error{

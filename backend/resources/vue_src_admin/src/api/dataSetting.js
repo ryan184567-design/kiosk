@@ -2,7 +2,7 @@
 File: dataSetting.js
 Author: Callum
 Date: 2026-11-26
-Description: 基本資料設定模塊（棟別、樓層、門牌）的 API 呼叫封裝。
+Description: 基本資料設定模組（棟別、樓層、門牌）的 API 呼叫封裝。
 ***************************************** */
 // 後端 DataSettingController。目前的能力：棟別只能查詢與新增、樓層只能查詢、門牌可查詢／新增／修改／刪除。
 import { postJson, request } from './http';

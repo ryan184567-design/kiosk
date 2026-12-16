@@ -43,7 +43,7 @@
           <el-button size="small" @click="openScopes(row)">授權</el-button>
           <el-button size="small" @click="openEdit(row)">編輯</el-button>
           <el-button size="small" @click="handleToggle(row)">{{ row.status ? '停用' : '啟用' }}</el-button>
-          <el-button size="small" type="warning" @click="handleResetKey(row)">重置 key</el-button>
+          <el-button size="small" type="warning" @click="handleResetKey(row)">重設 key</el-button>
           <el-button size="small" type="danger" @click="handleDelete(row)">刪除</el-button>
         </template>
       </el-table-column>
@@ -89,15 +89,15 @@
     </el-dialog>
 
     <!-- app_secret 只顯示一次 -->
-    <el-dialog v-model="keyVisible" title="請立即保存 app_secret" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
-      <el-alert type="warning" :closable="false" title="app_secret 只會顯示這一次，關閉後無法再查看，遺失只能重置。" style="margin-bottom: 16px" />
+    <el-dialog v-model="keyVisible" title="請立即儲存 app_secret" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
+      <el-alert type="warning" :closable="false" title="app_secret 只會顯示這一次，關閉後無法再查看，遺失只能重設。" style="margin-bottom: 16px" />
       <el-descriptions :column="1" border>
         <el-descriptions-item label="app_id">{{ issued.app_id }}</el-descriptions-item>
         <el-descriptions-item label="app_secret"><code>{{ issued.app_secret }}</code></el-descriptions-item>
       </el-descriptions>
       <template #footer>
         <el-button @click="copyKey">複製 app_secret</el-button>
-        <el-checkbox v-model="keySaved" style="margin: 0 12px">我已保存</el-checkbox>
+        <el-checkbox v-model="keySaved" style="margin: 0 12px">我已儲存</el-checkbox>
         <el-button type="primary" :disabled="!keySaved" @click="closeKey">關閉</el-button>
       </template>
     </el-dialog>
@@ -105,7 +105,7 @@
     <!-- 授權 -->
     <el-dialog v-model="scopeVisible" :title="`授權：${activeApp?.name || ''}`" width="640px">
       <el-alert type="info" :closable="false" style="margin-bottom: 12px"
-        title="勾選模塊代表整個模塊（模塊.*），包含之後新增的接口；也可只勾單個接口。變更最多 60 秒內生效。" />
+        title="勾選模組代表整個模組（模組.*），包含之後新增的介面；也可只勾單個介面。變更最多 60 秒內生效。" />
       <div v-loading="scopeLoading">
         <el-checkbox :model-value="selected.has('*')" @change="toggleAll">
           <strong class="factory-apps__danger">全部權限（*）</strong>
@@ -113,7 +113,7 @@
         <el-empty v-if="!scopeGroups.length && !scopeLoading" description="尚無已登記的 scope，請先執行 php artisan factory:sync-scopes" />
         <div v-for="g in scopeGroups" :key="g.module" class="factory-apps__group">
           <el-checkbox :model-value="selected.has(`${g.module}.*`)" :disabled="selected.has('*')" @change="(v) => toggle(`${g.module}.*`, v)">
-            <strong>{{ g.module }}</strong>（整個模塊）
+            <strong>{{ g.module }}</strong>（整個模組）
           </el-checkbox>
           <div class="factory-apps__scopes">
             <el-checkbox
@@ -142,8 +142,8 @@
 File: FactoryAppList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-19
-Description: 廠商 App 管理：列表、新增／編輯、重置 app_secret（只顯示一次）、scope 授權、停用／刪除。
-             這頁同時是「後台管理頁」的樣本：呼叫封裝放 api/factory.js，頁面不直接寫 fetch。
+Description: 廠商 App 管理：列表、新增／編輯、重設 app_secret（只顯示一次）、scope 授權、停用／刪除。
+             這頁同時是「後臺管理頁」的樣本：呼叫封裝放 api/factory.js，頁面不直接寫 fetch。
 ***************************************** */
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -314,7 +314,7 @@ function closeKey() {
 
 async function handleResetKey(row) {
   try {
-    await ElMessageBox.confirm(`重置後舊 app_secret 立即失效，該機器需更新設定才能繼續使用。確定重置「${row.name}」？`, '重置 app_secret', { type: 'warning' });
+    await ElMessageBox.confirm(`重設後舊 app_secret 立即失效，該機器需更新設定才能繼續使用。確定重設「${row.name}」？`, '重設 app_secret', { type: 'warning' });
   } catch {
     return;
   }
@@ -338,7 +338,7 @@ const scopeGroups = ref([]);
 const activeApp = ref(null);
 const selected = ref(new Set());
 
-// 已被 `模塊.*` 或 `*` 涵蓋的單項，畫面上視為已勾選（但不可取消，需先取消上層）
+// 已被 `模組.*` 或 `*` 涵蓋的單項，畫面上視為已勾選（但不可取消，需先取消上層）
 const covered = computed(() => (code) => selected.value.has(code) || selected.value.has('*') || selected.value.has(`${code.split('.')[0]}.*`));
 
 async function openScopes(row) {
@@ -367,7 +367,7 @@ function toggle(code, on) {
   if (on) {
     next.add(code);
 
-    // 勾整個模塊時，單項授權變成多餘，移除避免混淆
+    // 勾整個模組時，單項授權變成多餘，移除避免混淆
     if (code.endsWith('.*')) {
       [...next].filter((c) => c !== code && c.startsWith(code.slice(0, -1))).forEach((c) => next.delete(c));
     }
@@ -381,7 +381,7 @@ function toggle(code, on) {
 async function toggleAll(on) {
   if (on) {
     try {
-      await ElMessageBox.confirm('「全部權限（*）」會讓這個 App 能呼叫所有現有與未來的機器接口，僅限特殊場景。確定要授予？', '高風險授權', { type: 'error' });
+      await ElMessageBox.confirm('「全部權限（*）」會讓這個 App 能呼叫所有現有與未來的機器介面，僅限特殊場景。確定要授予？', '高風險授權', { type: 'error' });
     } catch {
       return;
     }

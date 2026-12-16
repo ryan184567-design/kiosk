@@ -12,7 +12,7 @@
     <template #header>
       <div class="rsv-dialog__header">
         <LineIcon name="eye" class="rsv-dialog__header-icon" />
-        <span class="rsv-dialog__title">預約詳情</span>
+        <span class="rsv-dialog__title">預約詳細資料</span>
         <button type="button" class="rsv-dialog__close" aria-label="關閉" @click="close">
           <LineIcon name="cross" />
         </button>
@@ -91,7 +91,7 @@
 File: ReservationViewDialog.vue
 Author: Callum
 Date: 2026-11-20
-Description: 預約「檢視」對話框（唯讀），開啟時用 GET /api/guest/applies/{id} 取得單筆詳情。
+Description: 預約「檢視」對話框（唯讀），開啟時用 GET /api/guest/applies/{id} 取得單筆詳細資料。
 ***************************************** */
 import { computed, ref } from 'vue';
 import { fetchReservationDetail } from '../../../api/guest';
@@ -118,7 +118,7 @@ async function loadDetail(){
   const result = await fetchReservationDetail(props.reservationId);
   loading.value = false;
   if (!result.ok) {
-    error.value = `預約詳情載入失敗：${result.message}`;
+    error.value = `預約詳細資料載入失敗：${result.message}`;
     return;
   }
   detail.value = result.data;

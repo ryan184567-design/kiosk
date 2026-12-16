@@ -2,7 +2,7 @@
 File: main.js
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-12
-Description: 子站管理後台 SPA 進入點，見 README 7.2。
+Description: 子站管理後臺 SPA 進入點，見 README 7.2。
 ***************************************** */
 
 import { createApp } from 'vue';
@@ -24,7 +24,7 @@ import { fetchPortalConfig, fetchSiteCode } from './stores/auth';
 // 見 router/index.js 開頭說明：只有網址第一段真的等於後端解析出的
 // site_code，才算是路徑前綴進站，Vue Router 的 base 才要帶上這段前綴＋
 // 固定的 /admin；網域已綁定的子站、或前綴打錯字，base 一律是 `/admin/`，
-// 讓打錯字的網址落入 404 路由，不是被誤判成登入頁或站點首頁。
+// 讓打錯字的網址落入 404 路由，不是被誤判成登入頁或站臺首頁。
 function resolveBase(siteCode) {
   const first = window.location.pathname.split('/').filter(Boolean)[0];
 
