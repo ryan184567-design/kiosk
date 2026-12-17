@@ -350,9 +350,9 @@ export const SCHEMA = [
         default: 'VTOR',
         apply: 'live',
         max: 20,
-        pattern: '^[0-9A-Za-z_-]{1,20}$',
+        pattern: '^[0-9A-Za-z_-]{0,20}$',
         placeholder: 'VTOR',
-        help: '離線用的樓層卡每層一張、已預先設定權限，訪客卡編號（person_id）為「前綴 + 樓層」（例 VTOR15）。連線時以此前綴向後端查詢（guest/card）並存在本機，離線報到時依受訪樓層配發；App 需授權 guest.apply.card。修改後於下次下載離線資料時生效',
+        help: '離線用的樓層卡每層一張、已預先設定權限，訪客卡編號（person_id）為「前綴 + 樓層」（例 VTOR15）。連線時以此前綴向後端查詢（guest/card）並存在本機，離線報到時依受訪樓層配發。留空 = 不用前綴，訪客卡編號直接是樓層（例 15），改為逐層以樓層查詢。App 需授權 guest.apply.card。修改後於下次下載離線資料時生效',
       },
       {
         key: 'FACTORY_APP_SECRET',

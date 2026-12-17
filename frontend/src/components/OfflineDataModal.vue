@@ -79,7 +79,7 @@ const refresh = async () => {
       <a-descriptions-item label="證件櫃">{{ fmt(data.slotsAt) }}</a-descriptions-item>
       <a-descriptions-item label="樓層與公司">{{ fmt(data.optionsAt) }}</a-descriptions-item>
       <a-descriptions-item label="離線樓層卡">
-        {{ data.cards || 0 }} 張（前綴 {{ data.cardPrefix || '—' }}，{{ fmt(data.cardsAt) }}）
+        {{ data.cards || 0 }} 張（{{ data.cardPrefix ? `前綴 ${data.cardPrefix}` : '無前綴，以樓層為編號' }}，{{ fmt(data.cardsAt) }}）
       </a-descriptions-item>
       <a-descriptions-item label="待同步">
         <a-tag :color="queue.pending ? 'orange' : 'default'">{{ queue.pending || 0 }} 筆</a-tag>

@@ -141,7 +141,7 @@ export default {
     title: '已通知被拜訪員工',
     hint: '系統已發送到訪通知。',
     host: '受訪人',
-    badgeNo: '訪客證號',
+    badgeNo: '預約單號',
     countdown: '{n} 秒後自動返回首頁',
     finish: '完成',
   },

@@ -5,7 +5,8 @@
 //   GET /guest/slot          證件櫃與目前狀態
 //   GET /data_setting/index  樓層 / 公司 / 拜訪事由（無預約登記用）
 //   GET /guest/card          離線用的樓層門禁卡（每層一張、已預先設定權限；訪客卡編號 person_id = 前綴 + 樓層，
-//                            例 VTOR15，前綴為 FACTORY_SPECIAL_CARD_PREFIX，預設 VTOR）
+//                            例 VTOR15，前綴為 FACTORY_SPECIAL_CARD_PREFIX，預設 VTOR；
+//                            設定為空白時 person_id 直接是樓層（例 15），改為逐層以樓層查詢並只留 person_id 完全相符的卡）
 // 存在 data/offline-cache.json（更新 dist/ 不會刪除）。
 //
 // 離線時由這裡代替後端回應（server/factoryApi.js 呼叫 handle()），畫面不需區分線上 / 離線：
@@ -107,12 +108,17 @@ export function createOfflineData({ send, queue, isOnline }) {
     saveLocal()
   }
 
-  const cardPrefix = () => String(process.env.FACTORY_SPECIAL_CARD_PREFIX || 'VTOR').trim() || 'VTOR'
+  /** 樓層卡前綴：沒有這個設定時預設 VTOR；設定為空白 = 不用前綴，person_id 直接是樓層 */
+  const cardPrefix = () => {
+    const v = process.env.FACTORY_SPECIAL_CARD_PREFIX
+    return v === undefined ? 'VTOR' : String(v).trim()
+  }
 
-  /** 樓層卡的樓層：person_id 去掉前綴（例 VTOR15 → 15） */
+  /** 樓層卡的樓層：person_id 去掉前綴（例 VTOR15 → 15；無前綴時 15 → 15） */
   function cardFloor(card) {
     const pid = String(card?.person_id ?? '').trim()
-    const prefix = String(cache.cardPrefix || cardPrefix()).toUpperCase()
+    const prefix = String(cache.cardPrefix ?? cardPrefix()).toUpperCase()
+    if (!prefix) return normFloor(pid)
     const i = pid.toUpperCase().indexOf(prefix)
     return normFloor(i >= 0 ? pid.slice(i + prefix.length) : pid)
   }
@@ -169,7 +175,7 @@ export function createOfflineData({ send, queue, isOnline }) {
       slotsAt: cache.slotsAt || null,
       optionsAt: cache.optionsAt || null,
       cardsAt: cache.cardsAt || null,
-      cardPrefix: cache.cardPrefix || null,
+      cardPrefix: cache.cardPrefix ?? null, // '' = 未設定前綴，以樓層為編號
       cards: (cache.cards || []).length,
       floorsWithoutCard: floorsWithoutCard(),
       offlineCreated: local.date === today ? local.created.length : 0,
@@ -228,14 +234,34 @@ export function createOfflineData({ send, queue, isOnline }) {
   const downloadApplies = () =>
     downloadList('當日預約單', '/guest/data', {}, (a) => (a?.reservation_id ? String(a.id ?? a.reservation_id) : null))
 
-  /** 特殊門禁卡（離線報到配發用） */
-  const downloadCards = (prefix) =>
-    downloadList('特殊門禁卡', '/guest/card', { name: prefix }, (c) => (c?.card_number ? String(c.card_number) : null))
+  /** 特殊門禁卡（離線報到配發用）；name 為後端以 person_id 模糊比對的字串 */
+  const downloadCards = (name) =>
+    downloadList(`特殊門禁卡（${name}）`, '/guest/card', { name }, (c) => (c?.card_number ? String(c.card_number) : null))
+
+  /**
+   * 未設定前綴：person_id 直接是樓層（例 15、15F）。後端 guest/card 只能模糊比對，
+   * 所以逐層以樓層查詢，只留下 person_id 正好是該樓層的卡（避免撈到 person_id 含有該數字的其他卡）
+   */
+  async function downloadCardsByFloor(floors) {
+    const byCard = new Map()
+    for (const floor of floors) {
+      const want = normFloor(floor)
+      if (!want) continue
+      for (const c of await downloadCards(String(floor))) {
+        if (normFloor(c.person_id) === want) byCard.set(String(c.card_number), c)
+      }
+    }
+    return [...byCard.values()]
+  }
 
   /** 從後端下載離線所需的資料；各項分開，一項失敗不影響其他項 */
   async function refreshNow() {
     const today = dateOf()
     const errors = []
+    const optionsTask = getOk('/data_setting/index').then((data) => {
+      cache.options = data
+      cache.optionsAt = new Date().toISOString()
+    })
     const tasks = [
       downloadApplies().then((applies) => {
         cache.date = today
@@ -246,17 +272,25 @@ export function createOfflineData({ send, queue, isOnline }) {
         cache.slots = listOf(data)
         cache.slotsAt = new Date().toISOString()
       }),
-      getOk('/data_setting/index').then((data) => {
-        cache.options = data
-        cache.optionsAt = new Date().toISOString()
-      }),
+      optionsTask,
       (async () => {
         const prefix = cardPrefix()
-        const cards = await downloadCards(prefix)
+        let cards
+        if (prefix) {
+          cards = await downloadCards(prefix)
+        } else {
+          // 未設定前綴：依樓層查詢，需要樓層清單（本次下載失敗時用上次的）
+          await optionsTask.catch(() => {})
+          const floors = [...new Set(listOf(cache.options).map((f) => String(f.floor ?? '')).filter(Boolean))]
+          if (!floors.length) throw new Error('未設定離線特殊卡前綴，且沒有樓層資料，無法查詢樓層卡')
+          cards = await downloadCardsByFloor(floors)
+        }
         cache.cards = cards.map((c) => ({ id: c.id, card_number: String(c.card_number), person_id: c.person_id ?? null }))
         cache.cardPrefix = prefix
         cache.cardsAt = new Date().toISOString()
-        if (!cards.length) logger.warning('OfflineData', `查無前綴「${prefix}」的離線樓層卡，離線時將無法報到`)
+        if (!cards.length) {
+          logger.warning('OfflineData', `查無${prefix ? `前綴「${prefix}」` : '以樓層為編號'}的離線樓層卡，離線時將無法報到`)
+        }
       })(),
     ]
     const results = await Promise.allSettled(tasks)
@@ -450,7 +484,7 @@ export function createOfflineData({ send, queue, isOnline }) {
       logger.error(
         'OfflineData',
         floor
-          ? `${apply.reservation_id}：受訪樓層「${floor}」沒有離線樓層卡（前綴 ${cache.cardPrefix || cardPrefix()}）`
+          ? `${apply.reservation_id}：受訪樓層「${floor}」沒有離線樓層卡（${(cache.cardPrefix ?? cardPrefix()) ? `前綴 ${cache.cardPrefix ?? cardPrefix()}` : '未設定前綴，以樓層為編號'}）`
           : `${apply.reservation_id}：無法判斷受訪樓層（後端 guest/data 未回傳 floor / doorplate_id，受訪公司「${apply.host_company_name ?? ''}」在樓層與公司資料中找不到或不只一層）`,
         { floor: apply.floor, doorplate_id: apply.doorplate_id, host_company_name: apply.host_company_name },
       )
