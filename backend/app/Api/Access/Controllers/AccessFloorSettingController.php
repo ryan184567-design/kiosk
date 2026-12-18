@@ -3,14 +3,17 @@
 namespace App\Api\Access\Controllers;
 
 use App\Support\Http\Controllers\BaseApiController;
+use App\Support\Api\Concerns\MapsServiceExceptions;
 use Illuminate\Http\Request;
 
 use App\Api\Access\Services\AccessFloorService;
 use App\Api\Access\Services\AccessService;
 use App\Api\Access\Models\AccessFloor;
+use RuntimeException;
 
 class AccessFloorSettingController extends BaseApiController
 {
+    use MapsServiceExceptions;
     /**
      * @api-method GET
      * @api-path /api/access/floor/
@@ -58,15 +61,19 @@ class AccessFloorSettingController extends BaseApiController
      */
     public function indexFloorAccess(Request $request, AccessFloorService $accessFloorService, AccessService $accessSerivce)
     {
-        $items = collect($accessFloorService->getFloorAccessList())
-            ->map(fn (AccessFloor $item) => $this->presentListItem($item))
-            ->all();
+        try {
+            $items = collect($accessFloorService->getFloorAccessList())
+                ->map(fn (AccessFloor $item) => $this->presentListItem($item))
+                ->all();
 
-        $elevatorList = $accessFloorService->elevatorList();
-        $schedule = $accessSerivce->GetSchedule();
-        $scheduleList = $accessSerivce->buildScheduleWeekSummaries($schedule);
-        $deviceList = $accessSerivce->GetDevice();
-        $organizeList = $accessSerivce->GetOrganizeList();
+            $elevatorList = $accessFloorService->elevatorList();
+            $schedule = $accessSerivce->GetSchedule();
+            $scheduleList = $accessSerivce->buildScheduleWeekSummaries($schedule);
+            $deviceList = $accessSerivce->GetDevice();
+            $organizeList = $accessSerivce->GetOrganizeList();
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
 
         return $this->success(['floor' => $items, 'elevator'=> $elevatorList, 'schedule' => $scheduleList, 'device' => $deviceList, 'organizeList' => $organizeList]);
     }
@@ -101,12 +108,16 @@ class AccessFloorSettingController extends BaseApiController
             'remark' => ['required', 'string', 'max:200'],
         ]);
 
-        $result = $access->addFloorAccess(
-            $data['floor'],
-            $data['control_list'],
-            $data['floor_list'],
-            $data['remark'],
-        );
+        try {
+            $access->addFloorAccess(
+                $data['floor'],
+                $data['control_list'],
+                $data['floor_list'],
+                $data['remark'],
+            );
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
 
         return $this->success();
     }
@@ -137,7 +148,11 @@ class AccessFloorSettingController extends BaseApiController
      */
     public function showFloorAccess(int $id, AccessFloorService $access)
     {
-        $result = $access->getFloorAccessId($id);
+        try {
+            $result = $access->getFloorAccessId($id);
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
 
         return $result;
     }
@@ -172,13 +187,18 @@ class AccessFloorSettingController extends BaseApiController
             'remark' => ['required', 'string', 'max:200'],
         ]);
 
-        $result = $access->editFloorAccess(
-            $id,
-            $data['floor'],
-            $data['control_list'],
-            $data['floor_list'],
-            $data['remark'],
-        );
+        try {
+            $access->editFloorAccess(
+                $id,
+                $data['floor'],
+                $data['control_list'],
+                $data['floor_list'],
+                $data['remark'],
+            );
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
+
 
         return $this->success();
     }
@@ -196,7 +216,11 @@ class AccessFloorSettingController extends BaseApiController
      */
     public function destroyFloorAccess(Request $request, int $id, AccessFloorService $access)
     {
-        $access->delFloorAccess($id);
+        try {
+            $access->delFloorAccess($id);
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
 
         return $this->success();
     }

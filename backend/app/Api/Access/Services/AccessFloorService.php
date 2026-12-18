@@ -5,6 +5,7 @@ namespace App\Api\Access\Services;
 use Illuminate\Support\Carbon;
 use App\Api\Access\Models\AccessFloor;
 use App\Api\Access\Services\AccessService;
+use App\Api\Guest\Models\GuestApply;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -109,6 +110,10 @@ class AccessFloorService
             throw new RuntimeException(__('api.access.cannot_edit_access_floor'), 404);
         }
 
+        if ($this->floorHasCheckedInGuests($access->floor)) {
+            throw new RuntimeException(__('api.access.access_floor_has_guest'), 409);
+        }
+
         $floorList = $this->buildFloorList($floor_list, $access_control_list);
         $accessControlList = json_decode($access_control_list, true); // 驗證 JSON 格式正確性
 
@@ -132,6 +137,15 @@ class AccessFloorService
         ]);
 
         return $result;
+    }
+
+    // 該樓層是否還有已入場的訪客
+    private function floorHasCheckedInGuests(int $floor): bool
+    {
+        return GuestApply::query()
+            ->where('reservation_status', GuestApply::STATUS_CHECKED_IN)
+            ->whereHas('doorplate', fn ($q) => $q->where('floor', $floor))
+            ->exists();
     }
 
     // 整理表單送來的梯控樓層，有使用的卡機與有填樓層的才組進 FloorList(格式同 AddPerson 的 FloorList)
@@ -241,6 +255,10 @@ class AccessFloorService
         $access = AccessFloor::query()->find($id);
         if (! $access) {
             throw new RuntimeException(__('api.access.access_floor_not_found'), 404);
+        }
+
+        if ($this->floorHasCheckedInGuests($access->floor)) {
+            throw new RuntimeException(__('api.access.access_floor_has_guest'), 409);
         }
 
         // 每台卡機一列，多台卡機共用同一個梯控群組，要先去重；

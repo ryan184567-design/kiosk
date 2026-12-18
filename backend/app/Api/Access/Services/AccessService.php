@@ -449,7 +449,7 @@ class AccessService
         Log::info('新增門禁', $jsonData);
         try {
             $client = new Client();
-            $response = $client->post($apiUrl, [
+            $response = $client->put($apiUrl, [
                 'headers' => [
                     'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
                 ],
@@ -582,7 +582,7 @@ class AccessService
 
         try {
             $client = new Client();
-            $response = $client->post($apiUrl, [
+            $response = $client->put($apiUrl, [
                 'headers' => [
                     'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
                 ],
@@ -631,7 +631,7 @@ class AccessService
             "OrganizeId" => $OrganizeId,
             "Name" => $groupName, //群組名稱
             "ScheduleId" => $scheduleId, //通行時段ID
-            "Floor" => $floorList, //樓層清單
+            "Floors" => $floorList, //樓層清單
         ];
 
         Log::info('新增電梯群組', $jsonData);
@@ -651,13 +651,37 @@ class AccessService
             throw new RuntimeException(__('api.access.url_connection_failed'), 404);
         }
 
+        // 因新增API電梯群組成功也會返回錯誤訊息，所以直接忽略返回值
+        // 直接用`Name`去搜尋取得電梯群組ID
+        $apiUrl2 = $this->get_building_plus_url("GetEleGroup");
+
+        $jsonData2 = [
+            "Name" => $groupName, //群組名稱
+        ];
+
+        try {
+            $client = new Client();
+            $response = $client->post($apiUrl2, [
+                'headers' => [
+                    'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
+                ],
+                'json' => $jsonData2,
+            ]);
+
+            // 处理响应结果
+            $result = $response->getBody()->getContents();
+        } catch (\Exception $e) {
+            throw new RuntimeException(__('api.access.url_connection_failed'), 404);
+        }
+
         $data = json_decode($result, true);
 
         if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
-            throw new RuntimeException(__('api.access.del_card_api_failed'), 404);
+            throw new RuntimeException(__('api.access.add_card_api_failed'), 404);
         }
 
-        return $data['Id'];
+        // return $data['Id'];
+        return $data['Data'][0]['EleGroupId'];
     }
 
     //刪除電梯群組
@@ -694,10 +718,6 @@ class AccessService
         }
 
         $data = json_decode($result, true);
-
-        if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
-            throw new RuntimeException(__('api.access.del_card_api_failed'), 404);
-        }
 
         return true;
     }
