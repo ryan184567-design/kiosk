@@ -87,7 +87,7 @@ export function buildBadge(data, config = getConfig()) {
     .line(sep)
     .align('left')
     .bold(true)
-    .line(`訪客證號：${data.badgeNo}`)
+    .line(`預約單號：${data.badgeNo}`)
     .bold(false)
   if (config.kioskId) p.line(`訪客機：${config.kioskId}`)
   p.line(`列印時間：${time}`)
@@ -114,7 +114,7 @@ export function buildBadge(data, config = getConfig()) {
     config.title,
     `[QR] ${data.qrContent}`,
     sep,
-    `訪客證號：${data.badgeNo}`,
+    `預約單號：${data.badgeNo}`,
     ...(config.kioskId ? [`訪客機：${config.kioskId}`] : []),
     `列印時間：${time}`,
     ...(copyText ? [copyText] : []),

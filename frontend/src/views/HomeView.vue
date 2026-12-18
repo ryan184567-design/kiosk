@@ -9,6 +9,9 @@ import { debug } from '@/utils/logger'
 
 const router = useRouter()
 
+// 離場按鈕暫時隱藏（離場統一由後台手動處理）；要恢復改為 true 即可，/check-out 路由仍保留
+const SHOW_CHECK_OUT = false
+
 const MODES = {
   appointment: { label: '有預約', path: '/appointment' },
   walkIn: { label: '無預約', path: '/walk-in' },
@@ -40,7 +43,7 @@ const start = (mode) => {
           <span class="option__title">{{ $t('home.walkIn') }}</span>
           <span class="option__desc">{{ $t('home.walkInDesc') }}</span>
         </button>
-        <button class="option option--secondary" @click="start('checkOut')">
+        <button v-if="SHOW_CHECK_OUT" class="option option--secondary" @click="start('checkOut')">
           <LogoutOutlined class="option__icon" />
           <span class="option__title">{{ $t('home.checkOut') }}</span>
           <span class="option__desc">{{ $t('home.checkOutDesc') }}</span>

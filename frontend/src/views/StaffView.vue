@@ -48,21 +48,20 @@ const backendTag = computed(() => {
   if (!n.online) return { color: 'red', text: '中斷（離線模式）', title: n.lastError || '' }
   return { color: 'green', text: '正常', title: '' }
 })
-// 離線資料（server/offlineData.js）：最後下載時間與筆數、離線期間的報到
+// 離線資料（server/offlineData.js）：狀態列只顯示狀態與更新時間（現場螢幕小），明細點擊後在視窗查看
 const offlineDataTag = computed(() => {
   const d = realtime.network?.offlineData
   if (!d || !realtime.network?.configured) return null
   const at = d.appliesAt ? new Date(d.appliesAt).toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' }) : ''
-  const parts = [at ? `當日預約 ${d.applies} 筆（${at}）` : '尚未下載']
-  // 離線樓層卡：每層一張，離線報到時依受訪樓層配發
   const missing = d.floorsWithoutCard || []
-  if (d.cardsAt) parts.push(missing.length ? `樓層卡 ${d.cards} 張（缺 ${missing.length} 層）` : `樓層卡 ${d.cards} 張`)
-  if (d.offlineCheckedIn) parts.push(`離線報到 ${d.offlineCheckedIn} 筆`)
+  // 狀態：尚未下載 / 下載失敗 / 缺樓層卡（離線時部分樓層無法報到）/ 正常
+  const state = !at ? '尚未下載' : d.lastError ? '下載失敗' : missing.length ? '缺樓層卡' : ''
   return {
-    color: !at || missing.length ? 'orange' : 'default',
-    text: parts.join('、'),
+    color: !at || d.lastError ? 'red' : missing.length ? 'orange' : 'default',
+    text: at ? `${at} 更新${state ? `（${state}）` : ''}` : state,
     title: [
-      d.cardsAt && `離線樓層卡前綴：${d.cardPrefix}（系統設定 → 後端 API → 離線特殊卡前綴）`,
+      at && `當日預約 ${d.applies} 筆、樓層卡 ${d.cards} 張${d.offlineCheckedIn ? `、離線報到 ${d.offlineCheckedIn} 筆` : ''}`,
+      d.cardsAt && `離線樓層卡前綴：${d.cardPrefix || '未設定（以樓層為編號）'}（系統設定 → 後端 API → 離線特殊卡前綴）`,
       missing.length && `以下樓層沒有離線樓層卡，離線時無法報到：${missing.join('、')}`,
       d.offlineCheckedIn && '離線報到的訪客（樓層卡）與網路中斷期間的離場，請至後台手動辦理離場',
       d.lastError && `最近下載錯誤：${d.lastError}`,
@@ -269,7 +268,7 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
                 <CheckCircleFilled v-if="visit.agreed" class="info__ok" />
                 <template v-else>—</template>
               </a-descriptions-item>
-              <a-descriptions-item label="訪客證號">{{ visit.badge?.badgeNo || '—' }}</a-descriptions-item>
+              <a-descriptions-item label="預約單號">{{ visit.badge?.badgeNo || '—' }}</a-descriptions-item>
               <a-descriptions-item label="卡號">{{ visit.badge?.cardNo || '—' }}</a-descriptions-item>
             </template>
 
@@ -338,8 +337,10 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
   display: flex;
   align-items: center;
   gap: 16px;
+  flex-shrink: 0; /* 螢幕窄時不要被狀態列擠成直排 */
 }
 .staff__title {
+  white-space: nowrap;
   padding-left: 16px;
   border-left: 2px solid var(--line);
   font-size: 22px;
@@ -349,14 +350,20 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
 .staff__status .clickable {
   cursor: pointer;
 }
+/* 狀態列：螢幕窄時換行（靠右），不產生橫向捲軸 */
 .staff__status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  min-width: 0;
 }
 .staff__status :deep(.ant-tag) {
+  margin-inline-end: 0;
   font-size: 14px;
   padding: 4px 10px;
+  white-space: nowrap;
 }
 .staff__settings {
   margin-left: 4px;
@@ -487,6 +494,30 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
 @media (max-width: 1000px) {
   .staff__body {
     grid-template-columns: 1fr;
+  }
+}
+/* 小螢幕：縮小頁首留白與字級 */
+@media (max-width: 1400px) {
+  .staff__header {
+    padding: 10px 16px;
+  }
+  .staff__brand {
+    gap: 10px;
+  }
+  .staff__title {
+    padding-left: 10px;
+    font-size: 18px;
+  }
+  .staff__status :deep(.ant-tag) {
+    font-size: 13px;
+    padding: 2px 8px;
+  }
+  .staff__clock {
+    font-size: 15px;
+  }
+  .staff__body {
+    padding: 16px;
+    gap: 16px;
   }
 }
 </style>

@@ -1,5 +1,5 @@
 // 印表機測試：依 .env 的 PRINTER_* 設定列印一張範例訪客證
-// 用法：npm run print:test [-- QR內容 訪客證號 證件櫃位]（櫃位傳 - 表示不列印）
+// 用法：npm run print:test [-- QR內容 預約單號 證件櫃位]（櫃位傳 - 表示不列印）
 import dotenv from 'dotenv'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

@@ -1,7 +1,7 @@
 <script setup>
 // ⑦ 發行並列印訪客證 → 完成後通知被拜訪員工
-//   1. issueBadge：向後端完成報到（guest/done），取回門禁卡號（QR Code 內容）與預約單號（訪客證號）
-//   2. printBadge：由本機服務送到 POS 印表機（QR Code、訪客證號、證件存放格位、列印時間）
+//   1. issueBadge：向後端完成報到（guest/done），取回門禁卡號（QR Code 內容）與預約單號（預約單號）
+//   2. printBadge：由本機服務送到 POS 印表機（QR Code、預約單號、證件存放格位、列印時間）
 //      來訪幾人印幾張；證件只收一人，證件存放格位只印在第 1 張
 //   3. notifyHost：通知被拜訪員工
 // 重試時不重複發卡；已印出的張數不重印，從失敗的那一張接續
