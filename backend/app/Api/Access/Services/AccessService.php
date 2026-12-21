@@ -412,7 +412,7 @@ class AccessService
 
         $OrganizeId = $this->get_guest_organize_id();
         // 获取 API 地址
-        $apiUrl = $this->get_building_plus_url("SetPersonOnlyAccess");
+        $apiUrl = $this->get_building_plus_url("SetPerson");
         //先獲取訪客唯一值組織ID
         $credentials = $this->get_building_plus_credentials();
 
@@ -424,6 +424,7 @@ class AccessService
         $jsonData = [
             "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
             "PersonId" => $PersonId,//人員ID(先暫時用寫入訪可卡號的唯一ID)
+            "PersonName" => $PersonName, //人員名稱
             "ValidEnable" => true,//啟用有效時間
             "ValidBeginTime" => $reserve_date." ".$start_time, //有效開始時間 例:(2021/03/01 00:00)
             "ValidEndTime" => $reserve_date." ".$end_time, //有效結束時間 例:(2031/03/01 23:59)
@@ -603,7 +604,7 @@ class AccessService
 
         $updated = $card->update([
                 'reserve_date' => null,
-                'status' => 0,
+                'status' => AccessCard::STATUS_FREE,
                 'updated_at' => Carbon::now(),
                 'guest_applies_id' => 0,
                 'reservation_id' => null

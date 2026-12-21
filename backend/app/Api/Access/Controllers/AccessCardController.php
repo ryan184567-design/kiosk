@@ -3,16 +3,19 @@
 namespace App\Api\Access\Controllers;
 
 use App\Support\Http\Controllers\BaseApiController;
+use App\Support\Api\Concerns\MapsServiceExceptions;
 use App\Support\Api\Concerns\PaginationHelper;
 use Illuminate\Http\Request;
 
 use App\Api\Access\Services\AccessCardService;
-
 use App\Api\Access\Models\AccessCard;
+
+use RuntimeException;
 
 class AccessCardController extends BaseApiController
 {
     use PaginationHelper;
+    use MapsServiceExceptions;
 
     /**
      * @api-method GET
@@ -82,10 +85,14 @@ class AccessCardController extends BaseApiController
             'person_id' => ['nullable', 'string'],
         ]);
 
-        $result = $access->add(
-            $data['card_number'],
-            $data['person_id'] ?? '',
-        );
+        try {
+            $result = $access->add(
+                $data['card_number'],
+                $data['person_id'] ?? '',
+            );
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
 
         return $this->success($this->present($result));
     }
@@ -117,11 +124,15 @@ class AccessCardController extends BaseApiController
             'reserve_date' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        $result = $access->update(
-            $id,
-            $data['status'],
-            $data['reserve_date'] ?? '',
-        );
+        try {
+            $result = $access->update(
+                $id,
+                $data['status'],
+                $data['reserve_date'] ?? '',
+            );
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
 
         return $this->success($this->present($result));
     }
