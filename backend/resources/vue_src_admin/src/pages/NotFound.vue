@@ -11,7 +11,7 @@
 File: NotFound.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-12
-Description: 管理後台 404 頁面，見 README 7.2。
+Description: 管理後臺 404 頁面，見 README 7.2。
 ***************************************** */
 </script>
 

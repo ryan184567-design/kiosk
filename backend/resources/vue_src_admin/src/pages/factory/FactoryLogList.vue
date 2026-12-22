@@ -2,7 +2,7 @@
   <div class="factory-logs">
     <div class="factory-logs__toolbar">
       <el-input v-model="filters.app_id" placeholder="app_id" clearable style="width: 190px" @keyup.enter="search" @clear="search" />
-      <el-input v-model="filters.module" placeholder="業務模塊，如 guest" clearable style="width: 160px" @keyup.enter="search" @clear="search" />
+      <el-input v-model="filters.module" placeholder="業務模組，如 guest" clearable style="width: 160px" @keyup.enter="search" @clear="search" />
       <el-input v-model="filters.action" placeholder="具體方法，如 FactoryGuestApplyController@index" clearable style="width: 320px" @keyup.enter="search" @clear="search" />
       <el-select v-model="filters.type" placeholder="類型" clearable style="width: 130px" @change="search">
         <el-option v-for="(label, value) in typeLabels" :key="value" :label="label" :value="value" />
@@ -33,7 +33,7 @@
       <el-table-column label="類型" width="100">
         <template #default="{ row }">{{ typeLabels[row.type] || row.type }}</template>
       </el-table-column>
-      <el-table-column prop="module" label="業務模塊" width="110">
+      <el-table-column prop="module" label="業務模組" width="110">
         <template #default="{ row }">{{ row.module || '—' }}</template>
       </el-table-column>
       <el-table-column prop="action" label="具體方法" min-width="240">
@@ -55,9 +55,9 @@
       </el-table-column>
       <el-table-column prop="ip" label="來源 IP" width="130" />
       <el-table-column prop="reason" label="原因／操作" min-width="170" />
-      <el-table-column label="詳情" width="80" fixed="right">
+      <el-table-column label="詳細" width="80" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="row.type === 'call'" size="small" @click="openDetail(row)">詳情</el-button>
+          <el-button v-if="row.type === 'call'" size="small" @click="openDetail(row)">詳細</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -71,7 +71,7 @@
       @current-change="load"
     />
 
-    <el-dialog v-model="detailVisible" title="API 呼叫詳情" width="900px">
+    <el-dialog v-model="detailVisible" title="API 呼叫詳細資料" width="900px">
       <div v-loading="detailLoading">
         <el-alert v-if="detailError" :title="detailError" type="error" :closable="false" />
         <template v-if="detail">
@@ -85,7 +85,7 @@
             <el-descriptions-item label="處理耗時">{{ detail.duration_ms ?? '—' }} ms</el-descriptions-item>
             <el-descriptions-item label="記錄寫入時間">{{ detail.created_at }}</el-descriptions-item>
             <el-descriptions-item label="來源 IP">{{ detail.ip }}</el-descriptions-item>
-            <el-descriptions-item label="業務模塊">{{ detail.module || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="業務模組">{{ detail.module || '—' }}</el-descriptions-item>
             <el-descriptions-item label="具體方法">{{ detail.action || '—' }}</el-descriptions-item>
             <el-descriptions-item label="請求">{{ detail.method }} {{ detail.path }}</el-descriptions-item>
             <el-descriptions-item label="路由樣式">{{ detail.route || '—' }}</el-descriptions-item>
@@ -118,7 +118,7 @@
 File: FactoryLogList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-19
-Description: App 記錄搜尋（依 app_id、業務模塊、具體方法、結果、時間）與 API 呼叫詳情（傳入參數、完整回應）。
+Description: App 記錄搜尋（依 app_id、業務模組、具體方法、結果、時間）與 API 呼叫詳細資料（傳入參數、完整回應）。
 ***************************************** */
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -170,7 +170,7 @@ async function load() {
   total.value = r.data.total;
 }
 
-// ── 詳情：傳入參數與完整回應 ─────────────────
+// ── 詳細資料：傳入參數與完整回應 ─────────────────
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detailError = ref('');

@@ -2,24 +2,24 @@
 File: auth.js
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-12
-Description: 公司端口（company）登入狀態管理與帶身份驗證的 API 呼叫封裝；2026-11-27 由管理後台 stores/auth.js 複製，差別只在端口代碼、token 儲存鍵與網址前綴。
+Description: 公司端口（company）登入狀態管理與帶身份驗證的 API 呼叫封裝；2026-11-27 由管理後臺 stores/auth.js 複製，差別只在端口代碼、token 儲存鍵與網址前綴。
 ***************************************** */
 
 import { reactive } from 'vue';
 
-// 公司端口固定登入 company 端口（管理後台是 admin）（見 README 7.2），JWT 存 localStorage、
+// 公司端口固定登入 company 端口（管理後臺是 admin）（見 README 7.2），JWT 存 localStorage、
 // 每次 API 呼叫主動帶 Authorization: Bearer header，理由與寫法比照
-// 主站後台的 stores/auth.js，兩者是完全獨立的 SPA、各自的 token 不通用
+// 主站後臺的 stores/auth.js，兩者是完全獨立的 SPA、各自的 token 不通用
 // （子站 JWT 用 jwt.site_secret 簽章，主站用 jwt.hq_secret，見 README 11.1）。
 const STORAGE_KEY = 'company_access_token';
 const PORTAL_KEY = 'company';
 
 // 見 App\Support\Site\SiteResolver 開頭「已實測踩過的坑」說明：這支 SPA
 // 用 /{sitePrefix}/admin/... 這種網址結構（見 router/index.js），但
-// fetch('/api/xxx') 是絕對路徑，請求本身不會帶著瀏覽器網址列上的站點
+// fetch('/api/xxx') 是絕對路徑，請求本身不會帶著瀏覽器網址列上的站臺
 // 前綴，害後端 SiteResolver 對每一支 API 呼叫都判斷成預設站——已實測
 // 發現這個問題（在 /vendora/admin 建立角色，資料卻寫進 1 號站）。修法：
-// 從目前網址路徑自己算出站點前綴，每次 API 呼叫都用 X-Site-Path-Prefix
+// 從目前網址路徑自己算出站臺前綴，每次 API 呼叫都用 X-Site-Path-Prefix
 // header 明確告訴後端；沒有前綴時（網域已綁定的子站，或就是預設站）回傳
 // 空物件，不影響原本網域/預設站的判斷。
 function sitePrefixHeaders() {
@@ -28,15 +28,15 @@ function sitePrefixHeaders() {
   return first && first !== 'company' ? { 'X-Site-Path-Prefix': first } : {};
 }
 
-// 見 README 17.4：頁面設置（cfg_module=site_basic）套用到管理後台自己
+// 見 README 17.4：頁面設定（cfg_module=site_basic）套用到管理後臺自己
 // 的外觀——站名（側邊欄 logo 文字、瀏覽器分頁標題）、主題色（Element Plus
 // 主色 CSS 變數）、站徽（favicon）。三套 SPA 各自獨立建置（見 README 8
-// 節），這裡跟前台 stores/site.js 是各自維護一份同樣邏輯，不跨專案 import。
+// 節），這裡跟前臺 stores/site.js 是各自維護一份同樣邏輯，不跨專案 import。
 export const siteBranding = reactive({
   siteName: '',
   logo: null,
   themeColor: null,
-  // 見 README 17.4：頁尾文案在管理後台也顯示（AdminLayout 的 el-footer）。
+  // 見 README 17.4：頁尾文案在管理後臺也顯示（AdminLayout 的 el-footer）。
   footerText: '',
 });
 
@@ -62,7 +62,7 @@ function applyRuntimeBranding() {
   }
 }
 
-// 見 main.js：app 掛載前用同一支端點問後端這次請求實際落在哪個站點
+// 見 main.js：app 掛載前用同一支端點問後端這次請求實際落在哪個站臺
 // （site_code），藉此決定 Vue Router 的 base；沒有 token 也能呼叫（見
 // SiteConfigController 說明：這支端點不需要登入）。順便把站名/主題色/
 // 站徽套用起來，不用等登入後才有正確的品牌外觀。
@@ -122,7 +122,7 @@ export function isLoggedIn() {
 }
 
 // 走錯登入入口時可以自動切換過去的端口：端口代碼 → 該端口 SPA 的網址片段與 token 儲存鍵
-// （要與該端口自己的 stores/auth.js 一致，管理後台見 resources/vue_src_admin/src/stores/auth.js）。
+// （要與該端口自己的 stores/auth.js 一致，管理後臺見 resources/vue_src_admin/src/stores/auth.js）。
 const SWITCHABLE_PORTALS = {
   admin: { label: '管理後臺', path: 'admin', storageKey: 'admin_access_token' },
 };
@@ -139,7 +139,7 @@ async function requestLogin(username, password, portalKey) {
   return res.json();
 }
 
-// 改登入另一個端口，把 token 存到該端口 SPA 讀取的位置後整頁跳過去（保留路徑前綴進站的站點代碼）。
+// 改登入另一個端口，把 token 存到該端口 SPA 讀取的位置後整頁跳過去（保留路徑前綴進站的站臺代碼）。
 async function switchToPortal(portalKey, username, password) {
   const target = SWITCHABLE_PORTALS[portalKey];
   const body = await requestLogin(username, password, portalKey);
@@ -156,8 +156,8 @@ async function switchToPortal(portalKey, username, password) {
   return { redirected: true, portalLabel: target.label };
 }
 
-// 帳號能登入公司端口、卻不是任何公司的成員（例如後台的超級管理員：系統身分可以登入任何端口）：
-// 依序嘗試改登入其他端口（目前是管理後台），成功就整頁跳轉並回傳 { redirected: true }；
+// 帳號能登入公司端口、卻不是任何公司的成員（例如後臺的超級管理員：系統身分可以登入任何端口）：
+// 依序嘗試改登入其他端口（目前是管理後臺），成功就整頁跳轉並回傳 { redirected: true }；
 // 都登入不了回傳 null，由呼叫端顯示原本的錯誤訊息。
 export async function switchToOtherPortal(username, password) {
   for (const portalKey of Object.keys(SWITCHABLE_PORTALS)) {
@@ -171,7 +171,7 @@ export async function switchToOtherPortal(username, password) {
   return null;
 }
 
-// 登入成功回傳後端 data；若帳號屬於其他端口（例如後台管理員），會自動改登入該端口並整頁跳轉，
+// 登入成功回傳後端 data；若帳號屬於其他端口（例如後臺管理員），會自動改登入該端口並整頁跳轉，
 // 此時回傳 { redirected: true }，呼叫端不要再做後續動作。
 export async function login(username, password) {
   const body = await requestLogin(username, password, PORTAL_KEY);

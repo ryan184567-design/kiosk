@@ -27,7 +27,7 @@
           <span v-if="!row.floors_by_device?.length">—</span>
         </template>
       </el-table-column>
-      <el-table-column label="梯控卡機數" prop="access_control_count" width="120" align="center" />
+      <el-table-column label="可通行卡機數" prop="access_control_count" width="120" align="center" />
       <el-table-column label="操作" column-key="actions" width="100" align="center" class-name="ds__control">
         <template #default="{ row }">
           <el-button link type="danger" :loading="busyId === row.id" @click="handleDelete(row)">

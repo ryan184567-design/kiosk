@@ -17,7 +17,7 @@ class FactoryDataSettingController extends BaseApiController
      * @api-summary 門牌列表
      * @api-portal *
      * @api-auth app
-     * @api-scope data_setting.doorplate.index
+     * @api-scope data_setting.doorplate.doorplate
      * @api-description
      * 訪客機畫面用的選項：依樓層分組的門牌（公司）清單，以及來訪事由清單。
      * 樓層依自然排序（2 排在 10 之前），同一樓層內依公司名稱排序。

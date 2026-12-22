@@ -2,7 +2,7 @@
   <div class="plugin-list">
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon style="margin-bottom: 16px" />
     <el-alert
-      title="每個功能分類同時只會有一個品牌/版本生效——啟用某一個會自動換掉同分類下原本啟用的其他項目。第一次啟用時會自動建立這個插件的設定項，填過的值往後停用/重新啟用都不會被清掉。"
+      title="每個功能分類同時只會有一個品牌/版本生效——啟用某一個會自動換掉同分類下原本啟用的其他項目。第一次啟用時會自動建立這個外掛的設定項，填過的值往後停用/重新啟用都不會被清掉。"
       type="info"
       :closable="false"
       show-icon
@@ -43,7 +43,7 @@
       </div>
     </el-card>
 
-    <el-empty v-if="!loading && catalog.length === 0" description="尚未發現任何插件（見 app/Plugins 目錄與 config/sso.php）" />
+    <el-empty v-if="!loading && catalog.length === 0" description="尚未發現任何外掛（見 app/Plugins 目錄與 config/sso.php）" />
 
     <el-dialog v-model="settingsVisible" :title="settingsTitle" width="720px">
       <SystemConfigEditor v-if="settingsModule" :module="settingsModule" />
@@ -56,11 +56,11 @@
 File: PluginList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-13
-Description: 插件管理頁面，見 README 6.10、17.4。列出從 app/Plugins 目錄
-與 config/sso.php 掃出來的插件目錄（見 App\Support\Plugin\PluginRegistry），
-可以啟用/停用、並在對話框裡掛一個 SystemConfigEditor 編輯該插件自己的
+Description: 外掛管理頁面，見 README 6.10、17.4。列出從 app/Plugins 目錄
+與 config/sso.php 掃出來的外掛目錄（見 App\Support\Plugin\PluginRegistry），
+可以啟用/停用、並在對話框裡掛一個 SystemConfigEditor 編輯該外掛自己的
 設定——跟核心系統環境設定（SystemConfigList.vue）共用同一個元件，只是
-scope 到不同的 cfg_module，不用為插件另外刻一份表單。
+scope 到不同的 cfg_module，不用為外掛另外刻一份表單。
 ***************************************** */
 
 import { onMounted, ref } from 'vue';
@@ -85,7 +85,7 @@ async function loadCatalog() {
     const body = await res.json();
 
     if (!body.status) {
-      loadError.value = body.error_message || '載入插件目錄失敗';
+      loadError.value = body.error_message || '載入外掛目錄失敗';
 
       return;
     }

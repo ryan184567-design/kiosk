@@ -3,7 +3,7 @@ File: guest.js
 Author: Callum
 Date: 2026-11-19
 Description: 公司端口的訪客 API 呼叫封裝（預約、審核、訪客記錄），頁面不直接寫 fetch。
-2026-11-27 由管理後台 vue_src_admin/src/api/guest.js 複製：API 路徑完全相同，後端依登入的
+2026-11-27 由管理後臺 vue_src_admin/src/api/guest.js 複製：API 路徑完全相同，後端依登入的
 company 端口自動只回傳自己公司的資料（見 App\Api\Guest\Middleware\EnsureGuestCompanyScope），
 這裡不用帶公司參數；拿掉公司端口用不到（也沒有權限）的門牌、證件櫃、上傳設定、報表、現場登記。
 ***************************************** */
@@ -12,11 +12,11 @@ import { failureMessage, postJson, putJson, request } from './http';
 import { adaptListItem, adaptRecordDetail, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, countMatching, filterByVisitReason, hasVisitReason, mergeStatusResults, normalizeStatuses } from './guestAdapter';
 import { PENDING_STATUSES, REJECTED_STATUS } from '../pages/guest/constants';
 import { todayString, weekRange } from '../pages/guest/format';
-// POST /api/guest/applies：新增訪客預約，成功回傳 { reservation_id }（2026-11-24 起後端不再回傳 qr_code、fast_pass_code，要看速通碼請抓詳情）。
+// POST /api/guest/applies：新增訪客預約，成功回傳 { reservation_id }（2026-11-24 起後端不再回傳 qr_code、fast_pass_code，要看速通碼請抓詳細資料）。
 export function createReservation(payload){
   return postJson('/api/guest/applies', payload);
 }
-// GET /api/guest/applies/{id}：單筆預約詳情（含來訪者、備註、通知設定）。轉成與列表相同的頁面欄位。
+// GET /api/guest/applies/{id}：單筆預約詳細資料（含來訪者、備註、通知設定）。轉成與列表相同的頁面欄位。
 export async function fetchReservationDetail(id){
   const result = await request(`/api/guest/applies/${id}`, { headers: { Accept: 'application/json' } });
   if(!result.ok){
@@ -130,7 +130,7 @@ export async function fetchVisitRecords(params = {}){
     },
   };
 }
-// 單筆訪客記錄詳情（右側面板用）：多了登記時間、備註、車牌、健康聲明。
+// 單筆訪客記錄詳細資料（右側面板用）：多了登記時間、備註、車牌、健康聲明。
 export async function fetchVisitRecordDetail(id){
   const result = await request(`/api/guest/records/${id}`, { headers: { Accept: 'application/json' } });
   if(!result.ok)return result;

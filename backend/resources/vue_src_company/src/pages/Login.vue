@@ -42,7 +42,7 @@ async function handleSubmit() {
 
   try {
     const loginResult = await login(username.value, password.value);
-    // 帳號屬於其他端口（例如後台管理員）：已自動改登入該端口並整頁跳轉，這裡不再往下做。
+    // 帳號屬於其他端口（例如後臺管理員）：已自動改登入該端口並整頁跳轉，這裡不再往下做。
     if (loginResult?.redirected) {
       ElMessage.info(`此帳號屬於${loginResult.portalLabel}，正在為您切換…`);
       return;
@@ -51,7 +51,7 @@ async function handleSubmit() {
     // 重新讀本公司資訊（換帳號登入時不能沿用上一個帳號的公司）；沒有隸屬公司的帳號後端會拒絕。
     const result = await loadCompany(true);
     if (!result.ok) {
-      // 不是公司成員（例如後台管理員）：先登出剛建立的公司端口登入，再試著改登入後台並跳轉。
+      // 不是公司成員（例如後臺管理員）：先登出剛建立的公司端口登入，再試著改登入後臺並跳轉。
       await logout();
       const switched = await switchToOtherPortal(username.value, password.value);
       if (switched?.redirected) {

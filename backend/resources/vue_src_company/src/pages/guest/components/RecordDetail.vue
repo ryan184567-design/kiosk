@@ -61,7 +61,7 @@ const props = defineProps({
   row: { type: Object, default: null },
 });
 const emit = defineEmits(['close', 'print']);
-// 詳情顯示第一位來訪者。
+// 詳細資料顯示第一位來訪者。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
 // '2026-11-08 15:32:00' → '2026/11/08 15:32'；沒有值（例如還沒離場）顯示 —。

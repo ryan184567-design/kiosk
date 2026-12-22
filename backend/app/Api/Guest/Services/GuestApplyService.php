@@ -10,6 +10,7 @@ use App\Api\Guest\Models\GuestApply;
 use App\Api\Guest\Models\GuestSlot;
 use App\Api\DataSetting\Models\Doorplate;
 use App\Api\Guest\Models\GuestCompanyMember;
+use App\Api\Guest\Models\GuestKioskReconnect;
 
 
 use App\Api\Access\Models\AccessCard;
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\Log;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Output\QROutputInterface;
-
+use PhpParser\Node\Stmt\TryCatch;
 use RuntimeException;
 class GuestApplyService
 {
@@ -278,7 +279,8 @@ class GuestApplyService
             'reservation_status' => GuestApply::STATUS_CANCELLED,
             'qr_code' => null,
             'fast_pass_code' => null,
-            'access_card_no' => null
+            'access_card_no' => null,
+            'complete_dtatus' => GuestApply::COMPLETED,
         ]);
 
         DashboardReporter::cancelled($apply);   // 上報儀錶板：取消
@@ -312,6 +314,7 @@ class GuestApplyService
             $updateData['qr_code'] = null;
             $updateData['fast_pass_code'] = null;
             $updateData['access_card_no'] = null;
+            $updateData['complete_status'] = GuestApply::COMPLETED;
         }
 
         // 後台手動改成已到／已離場：補上報到、離場時間（儀錶板通知要帶 check_in_at／check_out_at），已有值不覆蓋
@@ -390,14 +393,23 @@ class GuestApplyService
             }
 
             $doorplate = Doorplate::query()->find($apply->doorplate_id);
-            $card = AccessCard::query()->where('status', 0)->lockForUpdate()->first();
+            $card = AccessCard::query()->where('status', AccessCard::STATUS_FREE)
+                                    ->where(function ($q) {
+                                        // 排除純數字 person_id 的特殊卡（樓層卡等）
+                                        $q->whereNull('person_id')->orWhereRaw('person_id NOT REGEXP ?', ['^[0-9]+$']);
+                                    })
+                                    ->inRandomOrder()      // ORDER BY RAND(
+                                    ->lock('FOR UPDATE SKIP LOCKED')   // 取代 lockForUpdate()->skipLocked()
+                                    ->first();
 
             if(!$card){
                 throw new RuntimeException(__('api.access.not_card_empty'), 404);
             }
 
             // 將訪客卡資訊傳到門禁
-            $this->accessService->AddAccess($card->card_number, $doorplate->floor, $card->id, $card->person_id);
+            $visit_start_time = date('H:i', strtotime($apply->visit_start_time));
+            $visit_end_time = date('H:i', strtotime($apply->visit_end_time));
+            $this->accessService->AddAccess($card->card_number, $doorplate->floor, $card->id, $card->person_id, $visit_start_time, $visit_end_time);
 
             // 更新證件櫃
             $cardSlot->update([
@@ -482,6 +494,7 @@ class GuestApplyService
                 'fast_pass_code' => null,
                 'reservation_status' => GuestApply::STATUS_CHECKED_OUT,
                 'check_out_at' => now(),
+                'complete_status' => GuestApply::COMPLETED,
             ]);
 
             AccessCardLog::query()->create([
@@ -498,6 +511,380 @@ class GuestApplyService
         return $apply;
     }
 
+    public function leaveButton(int $id){
+        $apply = DB::connection('site_current')->transaction(function () use ($id) {
+
+            $apply = GuestApply::query()->find($id);
+            if (! $apply) {
+                throw new RuntimeException(__('api.guest_apply.not_found'), 404);
+            }
+
+            $card_number = $apply->access_card_no;
+            // 如有進場狀態，檢查證件櫃、移除訪客卡權限
+            if($apply->check_in_at){
+                $cardSlot = GuestSlot::query()->where('name', $apply->id_card_slot_no)->first();
+                if (!$cardSlot) {
+                    throw new RuntimeException(__('api.guest_slot.not_found'), 404);
+                }
+
+                // 將移除訪客卡資訊傳到門禁
+                $this->accessService->DeleteAccess($card_number);
+
+                // 更新證件櫃資訊
+                $cardSlot->update([
+                    'reservation_id' => null,
+                    'status' => GuestSlot::STATUS_FREE,
+                ]);
+            }else{
+                $card_number = "例外離場(暫無訪客卡紀錄)";
+            }
+
+            $update = [
+                'id_card_slot_no' => null,
+                'fast_pass_code' => null,
+                'reservation_status' => GuestApply::STATUS_CHECKED_OUT,
+                'check_out_at' => now(),
+            ];
+
+            // 檢查預約單是否已結案: 檢查是否有進場紀錄
+            if($apply->check_in_at){
+                $update['complete_status'] = GuestApply::COMPLETED;
+            }
+
+            $apply->update($update);
+
+            AccessCardLog::query()->create([
+                'card_number' => $card_number,
+                'guest_applies_id' => $apply->id,
+                'remark' => '離場'
+            ]);
+
+            return $apply;
+        });
+
+        DashboardReporter::checkout($apply);   // 上報儀錶板：離場（交易已提交）
+
+        return $apply;
+    }
+
+    /**
+     * 訪客機拿取特殊門禁卡
+     */
+    public function spCard(string $name): Builder
+    {
+        if ($name === 'access_sp') {
+            // 純數字的 person_id（樓層卡等特殊訪客卡）；空值與有文字的都排除
+            return AccessCard::query()->whereRaw('person_id REGEXP ?', ['^[0-9]+$']);
+        }
+
+        // 逸出 % 與 _，避免輸入的字被當成萬用字元
+        $keyword = addcslashes($name, '%_\\');
+
+        return AccessCard::query()->where('person_id', 'like', $keyword.'%');
+    }
+
+    /**
+     * 訪客機離線後資料紀錄
+     */
+    public function offline(string $kioskId, string $reservation_id, int $event_type, string  $event_time, array $item)
+    {
+        $apply = GuestKioskReconnect::query()->create([
+            'kiosk_id' => $kioskId,
+            'reservation_id' => $reservation_id,
+            'event_type' => $event_type,
+            'event_time' => $event_time,
+            'json_file' => is_array($item) ? json_encode($item, JSON_UNESCAPED_UNICODE) : $item,
+        ]);
+
+        return $apply;
+    }
+
+    /**
+     * 離線資料寫入作業
+     */
+    public function offlineDataInsert()
+    {
+        // 抓取未更新資料，並且按事件狀態排列處理順序，新增 > 入場 > 離場。
+        $items = GuestKioskReconnect::query()
+            ->where('status', GuestKioskReconnect::STATUS_WAIT)
+            ->whereIn('event_type', [GuestKioskReconnect::TYPE_CREATE, GuestKioskReconnect::TYPE_CHECK_IN]) // 離場(2)尚未實作，先不撈
+            ->orderBy('event_time') // 依事件時間排序
+            ->orderBy('id')
+            ->get();
+        $allUpdate = true;
+
+        foreach($items as $item){
+            try {
+                $p = json_decode((string) $item->json_file, true);
+                if (! is_array($p)) {
+                    throw new RuntimeException('invalid json_file');
+                }
+
+                if ((int) $item->event_type === GuestKioskReconnect::TYPE_CREATE) {
+                    $this->createoffline(
+                        (string) $p['reservation_id'],
+                        (int) $p['doorplate_id'],
+                        (string) ($p['fast_pass_code'] ?? ''),
+                        (string) $p['visit_date'],
+                        (string) $p['visit_start_time'],
+                        (string) $p['visit_end_time'],
+                        (int) $p['guest_count'],
+                        (string) ($p['host_name'] ?? ''),
+                        (int) ($p['visit_reason'] ?? 0),
+                        (string) ($p['remark'] ?? ''),
+                        (bool) ($p['is_email_notify'] ?? false),
+                        (bool) ($p['is_sms_notify'] ?? false),
+                        (bool) ($p['is_auto_remind'] ?? false),
+                        (int) ($p['remind_time'] ?? 0),
+                        (array) ($p['visitor'] ?? []),
+                        (int) ($p['reservation_type'] ?? 0),
+                        (int) $p['reservation_status'],
+                    );
+                } else if ((int) $item->event_type === GuestKioskReconnect::TYPE_CHECK_IN) {
+                    $this->checkDoneOffline(
+                        (string) $p['reservation_id'],
+                        (string) $p['card_number'],
+                        (int) $p['slot'],
+                        (int) ($p['consent_form'] ?? 0),
+                        (string) ($p['guest_name'] ?? ''),
+                        (string) $p['check_in_at'],
+                    );
+                }
+
+                $item->update(['status' => GuestKioskReconnect::STATUS_UPDATE]);
+            } catch (\Throwable $th) {
+                $item->update(['status' => GuestKioskReconnect::STATUS_FAILED]);
+                $allUpdate = false;
+
+                Log::warning('離線資料寫入失敗', [
+                    'id' => $item->id,
+                    'reservation_id' => $item->reservation_id,
+                    'event_type' => $item->event_type,
+                    'error' => get_class($th),
+                    'code' => $th->getCode(),
+                ]);
+            }
+        }
+
+        // 離線資料寫入作業完成後檢查是否有預約單只有離場資料
+        GuestApply::query()
+            ->where('reservation_status', GuestApply::STATUS_CHECKED_OUT)
+            ->whereNull('check_in_at')
+            ->whereNotNull('check_out_at')
+            ->pluck('reservation_id')
+            ->each(fn ($id) => Log::warning("錯誤資料，預約單號: {$id} 無入場資料。"));
+
+        return $allUpdate;
+    }
+
+    /**
+     * 訪客機離線期間新增預約單
+     */
+    public function createoffline(string $reservation_id,int $doorplate_id, string $fast_pass_code, string $date, string $start_time, string $end_time, int $visitor_count, string $host_name, int $purpose, string $notes, bool $email_notify, bool $sms_notify, bool $reminder_enabled, int $reminder_time, array $visitors, int $reservation_type, int $reservation_status, ?int $created_by = null): void
+    {
+        $existing = GuestApply::withTrashed()->where('reservation_id', $reservation_id)->first();
+        if ($existing) {
+            return;
+        }
+
+        $this->assertTimeRange($start_time, $end_time);
+        $this->assertVisitorCount((int) $visitor_count, $visitors);
+
+        if(empty($fast_pass_code)){
+            $fast_pass_code = $this->uniqueCode('fast_pass_code', fn () => (string) random_int(1000000000, 9999999999));
+        }
+
+        $apply = DB::connection('site_current')->transaction(function () use ($reservation_id, $doorplate_id, $date, $start_time, $end_time, $visitor_count, $host_name, $purpose, $notes, $email_notify, $sms_notify, $reminder_enabled, $reminder_time, $fast_pass_code, $reservation_type, $reservation_status, $created_by, $visitors) {
+            $apply = GuestApply::query()->create([
+                'reservation_id' => $reservation_id,
+                'doorplate_id' => $doorplate_id,
+                'visit_date' => $date,
+                'visit_start_time' => $start_time,
+                'visit_end_time' => $end_time,
+                'guest_count' => $visitor_count,
+                'host_name' => $host_name,
+                'visit_reason' => $purpose,
+                'remark' => $notes ?? '',
+                'is_email_notify' => (bool) ($email_notify ?? false),
+                'is_sms_notify' => (bool) ($sms_notify ?? false),
+                'is_auto_remind' => (bool) ($reminder_enabled ?? false),
+                // 沒開啟提醒時不保留分鐘數，避免殘留舊值
+                'remind_time' => ! empty($reminder_enabled) ? ($reminder_time ?? 0) : 0,
+                'qr_code' => $this->uniqueCode('qr_code', fn () => Str::random(40)),
+                'fast_pass_code' => $fast_pass_code,
+                'reservation_type' => $reservation_type,
+                'reservation_status' => $reservation_status,
+                'consent_form' => 0,
+                'created_by' => $created_by,
+            ]);
+
+            foreach ($visitors as $v) {
+                Guest::query()->create([
+                    'guest_applies_id' => $apply->id,
+                    'name' => $v['name'],
+                    'company_name' => $v['company_name'] ?? null,
+                    'title' => $v['title'] ?? null,
+                    'phone' => $v['phone'],
+                    'email' => $v['email'] ?? null,
+                    'plate_number' => $v['plate_number'] ?? null,
+                ]);
+            }
+
+            return $apply;
+        });
+
+
+        try {
+            if($email_notify){
+                $guest_first_name = $visitors[0]['name'];
+                $content = "您在" . $date . ' '.$start_time. '-'.$end_time.'有一件新的預約，來訪者:'. $guest_first_name. '('.$visitor_count.'人)';
+                $this->sendEmailToCompany($apply->id, "【訪客系統】預約通知", $content);
+            }
+
+            // 建立當下就是已核准（公司設定免審核）：跟人工審核通過一樣上報儀錶板，事前預約與現場預約都一樣。
+            if ($reservation_status === GuestApply::STATUS_APPROVED) {
+                DashboardReporter::approved($apply);
+            }
+
+        } catch (\Throwable $th) {
+            Log::warning('離線新增預約通知／上報失敗', [
+                'reservation_id' => $reservation_id,
+                'error' => get_class($th),
+            ]);
+        }
+    }
+
+    /**
+     * 訪客報到後資料寫入與回傳
+     */
+    public function checkDoneOffline(string $reservation_id, string $card_number, int $slot, int $consentForm, string $guest_name, string $check_in_at): void
+    {
+        $alreadyCheckedIn = false;
+
+        $apply = DB::connection('site_current')->transaction(function () use ($reservation_id, $slot, $consentForm, $guest_name, $check_in_at, $card_number, &$alreadyCheckedIn) {
+            // 先鎖預約單，避免同一筆被同時報到兩次
+            $apply = GuestApply::query()->lockForUpdate()->where("reservation_id", $reservation_id)->first();
+
+            if (! $apply) {
+                throw new RuntimeException(__('api.guest_apply.not_found'), 404);
+            }
+            if ($apply->check_in_at) {
+                $alreadyCheckedIn = true;
+                return $apply; // 已經入場過，重跑視為成功
+            }
+
+            // 已取消、尚未核准的單不能入場；其餘（核准、已通知、未到、已離場）都接受
+            if (in_array($apply->reservation_status, [
+                GuestApply::STATUS_CANCELLED,
+                GuestApply::STATUS_PENDING,
+                GuestApply::STATUS_EDIT_PENDING,
+            ], true)) {
+                throw new RuntimeException(__('api.guest_apply.not_checkable'), 404);
+            }
+
+            $cardSlot = GuestSlot::query()->lockForUpdate()->find($slot);
+            if (! $cardSlot) {
+                throw new RuntimeException(__('api.guest_slot.not_found'), 404);
+            }
+
+            // 如尚未離場，更新證件櫃
+            if(!$apply->check_out_at){
+                $cardSlot->update([
+                    'reservation_id' => $apply->reservation_id,
+                    'status' => GuestSlot::STATUS_USED,
+                ]);
+            }
+
+            $apply->loadMissing('guests');
+            $guest_check = 2;
+            foreach ($apply->guests as $guest) {
+                if (trim((string) $guest->name) === trim($guest_name)) {
+                    $guest_check = 1;
+                    break;
+                }
+            }
+
+            // 如果是已經離場的，不改變預約單狀態
+            $reservation_status = GuestApply::STATUS_CHECKED_IN;
+            if($apply->reservation_status == GuestApply::STATUS_CHECKED_OUT ){
+                $reservation_status = GuestApply::STATUS_CHECKED_OUT;
+            }
+
+            // 更新訪客預約單
+            $apply->update([
+                'id_card_slot_no' => $cardSlot->name,
+                'consent_form' => $consentForm,
+                'reservation_status' => $reservation_status,
+                'check_in_at' => $check_in_at,
+                'access_card_no' => $card_number,
+                'check_guest_name' => $guest_check
+            ]);
+
+            AccessCardLog::query()->create([
+                'card_number' => $card_number,
+                'guest_applies_id' => $apply->id,
+                'remark' => '進場'
+            ]);
+
+            return $apply;
+        });
+
+        //
+        if ($alreadyCheckedIn) {
+            return;
+        }
+
+        try {
+            $guest_first = $apply->guests->first();
+            $name        = $guest_first?->name;
+            $guest_count = $apply->guest_count;
+
+            $this->sendEmailToCompany($apply->id, "【訪客系統】訪客進場通知", '您的訪客 '.$name.'('.$guest_count.'人)已抵達。');
+
+            DashboardReporter::checkin($apply);   // 上報儀錶板：報到（交易已提交）
+        } catch (\Throwable $th) {
+            Log::warning('離線入場通知／上報失敗', [
+                'reservation_id' => $reservation_id,
+                'error' => get_class($th),
+            ]);
+        }
+    }
+
+    /**
+     * 把「已經完成」的預約單結案（complete_status 0 → 1），可重複執行。
+     * 三條規則各自獨立，用批次 update，不逐筆處理。
+     */
+    public function closeCompletedApplies(): array
+    {
+        $open = fn () => GuestApply::query()->where('complete_status', GuestApply::INCOMPLETE);
+
+        // 1. 已取消、已拒絕：直接結案
+        $cancelled = $open()
+            ->whereIn('reservation_status', [GuestApply::STATUS_CANCELLED, GuestApply::STATUS_REJECTED])
+            ->update(['complete_status' => GuestApply::COMPLETED]);
+
+        // 2. 已有入場與離場時間：結案
+        $visited = $open()
+            ->whereNotNull('check_in_at')
+            ->whereNotNull('check_out_at')
+            ->update(['complete_status' => GuestApply::COMPLETED]);
+
+        // 3. 預約結束時間已超過一天、仍沒有入場：視為未到，並結案
+        $noShow = $open()
+            ->whereIn('reservation_status', [
+                GuestApply::STATUS_APPROVED,
+                GuestApply::STATUS_EDIT_APPROVED,
+                GuestApply::STATUS_NOTIFIED,
+            ])
+            ->whereNull('check_in_at')
+            ->whereRaw('TIMESTAMP(visit_date, visit_end_time) < ?', [now()->subDay()])
+            ->update([
+                'reservation_status' => GuestApply::STATUS_NO_SHOW,
+                'complete_status' => GuestApply::COMPLETED,
+            ]);
+
+        return compact('cancelled', 'visited', 'noShow');
+    }
     /**
      * 寄信通知到訪者預約單已核准
      */
@@ -671,7 +1058,7 @@ class GuestApplyService
     private function nextAppliesNo(): string
     {
         $prefix = 'GA'.now()->format('Ymd');
-        $last = GuestApply::query()
+        $last = GuestApply::withTrashed()
             ->where('reservation_id', 'like', $prefix.'%')
             ->orderByDesc('reservation_id')
             ->value('reservation_id');

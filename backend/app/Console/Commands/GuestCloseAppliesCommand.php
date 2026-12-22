@@ -17,11 +17,11 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 
-class ApplyEmailCommand extends Command
+class GuestCloseAppliesCommand extends Command
 {
-    protected $signature = 'guest:apply-email {--site= : 只處理指定子站（多站模式）；不帶則遍歷全部啟用的子站}';
+    protected $signature = 'guest:close-applies {--site= : 只處理指定子站（多站模式）；不帶則遍歷全部啟用的子站}';
 
-    protected $description = '每分鐘給檢查有無已核准的預約單寄信通知';
+    protected $description = '檢查預約單是否已結案';
 
     public function handle(GuestApplyService $service): int
     {
@@ -52,8 +52,8 @@ class ApplyEmailCommand extends Command
 
     private function report(GuestApplyService $service, string $label): void
     {
-        $ok = $service->sendEmail();
-        $ok ? $this->info("[{$label}] 已全部寄信通知。") : $this->warn("[{$label}] 中途有寄信失敗（詳見 log）。");
+        $r = $service->closeCompletedApplies();
+        $this->info("已取消／拒絕 {$r['cancelled']}、已有進出 {$r['visited']}、未到 {$r['noShow']}");
     }
 
     private function bindConnection(array $connection): void

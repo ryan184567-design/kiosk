@@ -265,6 +265,7 @@ return [
         'card_not_found' => '此訪客卡不存在',
         'cannot_add_access_floor' => '此樓層已有門禁權限設定',
         'access_floor_not_found' => '此樓層無門禁權限設定',
+        'access_floor_has_guest' => '此樓層還有訪客，禁止修改/刪除',
         'cannot_edit_access_floor' => '無法編輯此樓層門禁權限',
         'not_found_url' => '無門禁API的URL',
         'url_connection_failed' => '門禁API的URL連線失敗',
@@ -275,7 +276,8 @@ return [
         'del_card_api_failed' => '刪除卡片權限(API)失敗',
         'invalid_card_no' => '卡號格式不正確',
         'card_in_use' => '卡片正在使用中',
-        'not_card_empty' => '目前無卡片可使用'
+        'not_card_empty' => '目前無卡片可使用',
+        'has_person_id' => '訪客卡ID已存在',
     ],
 
 ];

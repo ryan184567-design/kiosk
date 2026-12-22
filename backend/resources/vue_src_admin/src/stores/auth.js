@@ -2,24 +2,24 @@
 File: auth.js
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-12
-Description: 子站管理後台登入狀態管理與帶身份驗證的 API 呼叫封裝，見 README 7.2。
+Description: 子站管理後臺登入狀態管理與帶身份驗證的 API 呼叫封裝，見 README 7.2。
 ***************************************** */
 
 import { reactive } from 'vue';
 
-// 管理後台固定登入 admin 端口（見 README 7.2），JWT 存 localStorage、
+// 管理後臺固定登入 admin 端口（見 README 7.2），JWT 存 localStorage、
 // 每次 API 呼叫主動帶 Authorization: Bearer header，理由與寫法比照
-// 主站後台的 stores/auth.js，兩者是完全獨立的 SPA、各自的 token 不通用
+// 主站後臺的 stores/auth.js，兩者是完全獨立的 SPA、各自的 token 不通用
 // （子站 JWT 用 jwt.site_secret 簽章，主站用 jwt.hq_secret，見 README 11.1）。
 const STORAGE_KEY = 'admin_access_token';
 const PORTAL_KEY = 'admin';
 
 // 見 App\Support\Site\SiteResolver 開頭「已實測踩過的坑」說明：這支 SPA
 // 用 /{sitePrefix}/admin/... 這種網址結構（見 router/index.js），但
-// fetch('/api/xxx') 是絕對路徑，請求本身不會帶著瀏覽器網址列上的站點
+// fetch('/api/xxx') 是絕對路徑，請求本身不會帶著瀏覽器網址列上的站臺
 // 前綴，害後端 SiteResolver 對每一支 API 呼叫都判斷成預設站——已實測
 // 發現這個問題（在 /vendora/admin 建立角色，資料卻寫進 1 號站）。修法：
-// 從目前網址路徑自己算出站點前綴，每次 API 呼叫都用 X-Site-Path-Prefix
+// 從目前網址路徑自己算出站臺前綴，每次 API 呼叫都用 X-Site-Path-Prefix
 // header 明確告訴後端；沒有前綴時（網域已綁定的子站，或就是預設站）回傳
 // 空物件，不影響原本網域/預設站的判斷。
 function sitePrefixHeaders() {
@@ -28,15 +28,15 @@ function sitePrefixHeaders() {
   return first && first !== 'admin' ? { 'X-Site-Path-Prefix': first } : {};
 }
 
-// 見 README 17.4：頁面設置（cfg_module=site_basic）套用到管理後台自己
+// 見 README 17.4：頁面設定（cfg_module=site_basic）套用到管理後臺自己
 // 的外觀——站名（側邊欄 logo 文字、瀏覽器分頁標題）、主題色（Element Plus
 // 主色 CSS 變數）、站徽（favicon）。三套 SPA 各自獨立建置（見 README 8
-// 節），這裡跟前台 stores/site.js 是各自維護一份同樣邏輯，不跨專案 import。
+// 節），這裡跟前臺 stores/site.js 是各自維護一份同樣邏輯，不跨專案 import。
 export const siteBranding = reactive({
   siteName: '',
   logo: null,
   themeColor: null,
-  // 見 README 17.4：頁尾文案在管理後台也顯示（AdminLayout 的 el-footer）。
+  // 見 README 17.4：頁尾文案在管理後臺也顯示（AdminLayout 的 el-footer）。
   footerText: '',
 });
 
@@ -62,7 +62,7 @@ function applyRuntimeBranding() {
   }
 }
 
-// 見 main.js：app 掛載前用同一支端點問後端這次請求實際落在哪個站點
+// 見 main.js：app 掛載前用同一支端點問後端這次請求實際落在哪個站臺
 // （site_code），藉此決定 Vue Router 的 base；沒有 token 也能呼叫（見
 // SiteConfigController 說明：這支端點不需要登入）。順便把站名/主題色/
 // 站徽套用起來，不用等登入後才有正確的品牌外觀。
@@ -139,7 +139,7 @@ async function requestLogin(username, password, portalKey) {
   return res.json();
 }
 
-// 改登入另一個端口，把 token 存到該端口 SPA 讀取的位置後整頁跳過去（保留路徑前綴進站的站點代碼）。
+// 改登入另一個端口，把 token 存到該端口 SPA 讀取的位置後整頁跳過去（保留路徑前綴進站的站臺代碼）。
 async function switchToPortal(portalKey, username, password) {
   const target = SWITCHABLE_PORTALS[portalKey];
   const body = await requestLogin(username, password, portalKey);

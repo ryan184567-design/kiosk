@@ -24,7 +24,8 @@ clearStepsFrom('identity')
 // idle | processing | done | failed
 const idState = ref('idle')
 
-const backPath = '/appointment'
+// 離線新增的無預約登記沒有速通碼，返回時回首頁（不回到輸入速通碼）
+const backPath = visit.reservation?.offline ? '/' : '/appointment'
 const complete = computed(() => isIdentityComplete())
 
 /* 人臉辨識

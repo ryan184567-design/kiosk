@@ -17,17 +17,17 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 
-class ApplyRemindCommand extends Command
+class GuestReconnectDataCommand extends Command
 {
-    protected $signature = 'guest:apply-remind {--site= : 只處理指定子站（多站模式）；不帶則遍歷全部啟用的子站}';
+    protected $signature = 'guest:reconnect-data {--site= : 只處理指定子站（多站模式）；不帶則遍歷全部啟用的子站}';
 
-    protected $description = '每五分鐘檢查有無預約需要提前通知';
+    protected $description = '每分鐘檢查有無離線資料需寫入';
 
     public function handle(GuestApplyService $service): int
     {
         if (! HqPresence::available()) {
             $this->bindConnection(SiteDatabaseConfig::singleSiteConnection());
-            $this->report($service, (string) config('multisite.single_site.template_namespace', 'site'));
+            $this->active($service, (string) config('multisite.single_site.template_namespace', 'site'));
 
             return self::SUCCESS;
         }
@@ -44,16 +44,16 @@ class ApplyRemindCommand extends Command
 
         foreach ($sites as $site) {
             $this->bindConnection(SiteDatabaseConfig::connection($site->db_name));
-            $this->report($service, (string) $site->code);
+            $this->active($service, (string) $site->code);
         }
 
         return self::SUCCESS;
     }
 
-    private function report(GuestApplyService $service, string $label): void
+    private function active(GuestApplyService $service, string $label): void
     {
-        $ok = $service->sendRemindEmail();
-        $ok ? $this->info("[{$label}] 已全部寄信通知。") : $this->warn("[{$label}] 中途有寄信失敗（詳見 log）。");
+        $ok = $service->offlineDataInsert();
+        $ok ? $this->info("[{$label}] 離線資料已全部更新。") : $this->warn("[{$label}] 離線資料有部分更新失敗（詳見 log）。");
     }
 
     private function bindConnection(array $connection): void

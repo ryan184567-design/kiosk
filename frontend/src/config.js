@@ -17,6 +17,9 @@ export const appConfig = Object.freeze({
   })(),
   /** 速通碼長度 */
   passCodeLength: Number(injected.passCodeLength ?? env.VITE_PASS_CODE_LENGTH) || 10,
+  /** 內建螢幕鍵盤；false = 改用作業系統（Windows）觸控鍵盤，未設定時預設開啟 */
+  virtualKeyboard:
+    injected.virtualKeyboard ?? String(env.VITE_VIRTUAL_KEYBOARD ?? 'true').trim().toLowerCase() !== 'false',
   /** Debug 模式（輸出到瀏覽器 console） */
   debug: injected.debug ?? bool(env.VITE_DEBUG),
   /** 前端送到伺服器寫檔的最低等級 */

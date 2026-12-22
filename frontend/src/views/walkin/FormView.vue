@@ -54,6 +54,25 @@ const rules = computed(() => {
   }
 })
 
+/**
+ * 離線模式：無法等受訪公司審核，本機已以離線單號建立預約（狀態為已通知），
+ * 訪客改走有預約的報到流程（身份驗證 → 證件存放 → 同意書 → 列印訪客證），連線恢復後一併同步
+ */
+const startOfflineCheckIn = (r) => {
+  visit.mode = 'appointment'
+  visit.reservation = r
+  visit.visitor = {
+    name: r.visitorName,
+    phone: r.phone,
+    company: r.company,
+    hostName: r.hostName,
+    hostDept: r.hostDept || visit.walkIn.company?.name || '',
+    guestCount: r.guestCount,
+  }
+  debug('Flow', `④ 無預約（離線）：已建立離線預約 ${r.reservationId}，直接進入報到`)
+  router.replace('/identity')
+}
+
 const submit = async () => {
   try {
     await formRef.value.validate()
@@ -72,6 +91,10 @@ const submit = async () => {
       company: visit.walkIn.company,
       visitor: { ...form },
     })
+    if (visit.registration.status === 'offline') {
+      startOfflineCheckIn(visit.registration.reservation)
+      return
+    }
     debug('Flow', `④ 無預約：登記成功，登記編號 ${visit.registration.id}`)
     router.replace('/walk-in/done')
   } catch (err) {
@@ -106,11 +129,13 @@ const submit = async () => {
         <a-form-item :label="$t('walkIn.name')" name="name">
           <a-input v-model:value="form.name" :maxlength="30" autocomplete="off" />
         </a-form-item>
-        <!-- data-keyboard：螢幕鍵盤類型（src/keyboard/target.js） -->
+        <!-- data-keyboard：內建螢幕鍵盤類型（src/keyboard/target.js）
+             inputmode：關閉內建鍵盤、改用 Windows 觸控鍵盤時的鍵盤類型 -->
         <a-form-item :label="$t('walkIn.phone')" name="phone">
           <a-input
             v-model:value="form.phone"
             data-keyboard="numeric"
+            inputmode="tel"
             autocomplete="off"
             :maxlength="10"
             placeholder="0912345678"
@@ -120,6 +145,7 @@ const submit = async () => {
           <a-input
             v-model:value="form.email"
             data-keyboard="email"
+            inputmode="email"
             autocomplete="off"
             :maxlength="100"
             placeholder="name@example.com"

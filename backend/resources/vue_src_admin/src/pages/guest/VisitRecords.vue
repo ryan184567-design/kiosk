@@ -126,7 +126,7 @@
           <el-pagination v-model:current-page="page" :page-size="perPage" :total="total" layout="prev, pager, next" background @current-change="loadList" />
         </div>
       </section>
-      <RecordDetail :row="detailRow" @close="currentId = null" @print="handlePrint(currentRow)" />
+      <RecordDetail :row="detailRow" :leaving="isLeaving" @close="currentId = null" @print="handlePrint(currentRow)" @leave="handleLeave($event)" />
     </div>
     <VisitorSlips :record="printRecord" @done="printRecord = null" />
   </div>
@@ -139,8 +139,8 @@ Date: 2026-11-19
 Description: 訪客記錄頁(統計卡片、篩選、已進場訪客列表與詳細資料)。
 ***************************************** */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
-import { exportVisitRecords, fetchVisitRecordDetail, fetchVisitRecords, fetchVisitSummary } from '../../api/guest';
+import { ElMessage, ElMessageBox  } from 'element-plus';
+import { exportVisitRecords, fetchVisitRecordDetail, fetchVisitRecords, fetchVisitSummary, leaveReservation } from '../../api/guest';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import RecordDetail from './components/RecordDetail.vue';
 import StatCard from './components/StatCard.vue';
@@ -172,6 +172,7 @@ const applied = reactive(emptyFilters());
 function copyFilters(source){
   return { ...source, range: source.range ? [...source.range] : null };
 }
+const isLeaving = ref(false);
 const showMore = ref(false);
 const page = ref(1);
 const perPage = ref(10);
@@ -193,7 +194,7 @@ const quickRange = computed(() => {
   }) || null;
 });
 const currentRow = computed(() => rows.value.find((r) => r.id === currentId.value) || null);
-// 右側面板：先用列表那一筆立刻顯示，詳情(登記時間、備註、車牌、健康聲明)回來後再補上。
+// 右側面板：先用列表那一筆立刻顯示，詳細資料(登記時間、備註、車牌、健康聲明)回來後再補上。
 const detailRow = computed(() => {
   if (!currentRow.value) return null;
   return detail.value?.id === currentRow.value.id ?{ ...currentRow.value, ...detail.value } : currentRow.value;
@@ -238,9 +239,9 @@ async function loadList(){
     loadError.value = `訪客記錄載入失敗：${result.message}`;
     return;
   }
-  rows.value = result.data.items || [];        
+  rows.value = result.data.items || [];
   total.value = result.data.total ?? rows.value.length;
-  // 保留原本選取的那一筆；它不在這一頁了就改選第一筆，右側詳情才不會是空的。
+  // 保留原本選取的那一筆；它不在這一頁了就改選第一筆，右側詳細資料才不會是空的。
   if (!rows.value.some((r) => r.id === currentId.value)){
     currentId.value = rows.value[0]?.id ?? null;
   }
@@ -299,7 +300,7 @@ async function handleExport(kind){
   }
   saveBlob(result.data.blob, result.data.filename);
 }
-// 列印訪客單：用瀏覽器列印(版面見 components/VisitorSlips.vue)。列表那一筆沒有車牌，先抓詳情；每次都重抓，印的是目前的資料。
+// 列印訪客單：用瀏覽器列印(版面見 components/VisitorSlips.vue)。列表那一筆沒有車牌，先抓詳細資料；每次都重抓，印的是目前的資料。
 const printRecord = ref(null);
 const printingId = ref(null);
 async function handlePrint(row){
@@ -317,7 +318,44 @@ async function handlePrint(row){
   }
   printRecord.value = result.data;
 }
-// 選到另一筆就抓它的詳情；回應回來時如果又換了一筆，丟掉舊的回應。
+async function handleLeave(row) {
+  if (!row?.id) return;
+
+  // 離場前確認
+  try {
+      await ElMessageBox.confirm(
+          '確定要將這筆訪客記錄設定為已離場嗎？',
+          '離場確認',
+          {
+              confirmButtonText: '確定離場',
+              cancelButtonText: '取消',
+              type: 'warning',
+          }
+      );
+  } catch {
+      return;
+  }
+
+  isLeaving.value = true;
+  try {
+    await leaveReservation(row.id);
+    await reloadAll();
+
+    // 重新抓取右側面板的詳細資料
+    if (currentId.value === row.id) {
+      const result = await fetchVisitRecordDetail(row.id);
+
+      if (result.ok && currentId.value === row.id) {
+        detail.value = result.data;
+      } else if (!result.ok) {
+        ElMessage.error(`訪客詳細資料更新失敗：${result.message}`);
+      }
+    }
+  } finally {
+    isLeaving.value = false;
+  }
+}
+// 選到另一筆就抓它的詳細資料；回應回來時如果又換了一筆，丟掉舊的回應。
 watch(currentId, async (id) => {
   detail.value = null;
   if(id === null)return;

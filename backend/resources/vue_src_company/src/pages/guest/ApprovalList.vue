@@ -124,7 +124,7 @@
 File: ApprovalList.vue
 Author: Callum
 Date: 2026-11-19
-Description: 訪客審核頁(統計卡片、狀態頁籤、篩選、列表、詳情與核准／拒絕)。
+Description: 訪客審核頁(統計卡片、狀態頁籤、篩選、列表、詳細資料與核准／拒絕)。
 ***************************************** */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -173,8 +173,8 @@ const actionBusy = ref(false);
 const exporting = ref(false);
 const summary = reactive({ pending: 0, approved: 0, rejected: 0, today: 0, week: 0 });
 const currentRow = computed(() => rows.value.find((r) => r.id === currentId.value) || null);
-// 右側詳情：列表那一筆沒有職稱、Email、備註，選取後另外抓詳情補上。
-// 狀態等「會因審核而變」的欄位以列表為準(核准後重新載入列表，詳情不會再抓)。
+// 右側詳細資料：列表那一筆沒有職稱、Email、備註，選取後另外抓詳細資料補上。
+// 狀態等「會因審核而變」的欄位以列表為準(核准後重新載入列表，詳細資料不會再抓)。
 const detailRow = computed(() => {
   if(!currentRow.value) return null;
   return detail.value?.id === currentRow.value.id ? { ...detail.value, ...currentRow.value, guests: detail.value.guests } : currentRow.value;
@@ -207,7 +207,7 @@ async function loadList(){
   }
   rows.value = result.data.items || [];
   total.value = result.data.total ?? rows.value.length;
-  // 保留原本選取的那一筆；它不在這一頁了就改選第一筆，右側詳情才不會是空的。
+  // 保留原本選取的那一筆；它不在這一頁了就改選第一筆，右側詳細資料才不會是空的。
   if(!rows.value.some((r) => r.id === currentId.value)){
     currentId.value = rows.value[0]?.id ?? null;
   }
@@ -304,7 +304,7 @@ async function handleExport(){
   }
   saveBlob(result.data.blob, result.data.filename);
 }
-// 選到另一筆就抓它的詳情；回應回來時如果又換了一筆，丟掉舊的回應。
+// 選到另一筆就抓它的詳細資料；回應回來時如果又換了一筆，丟掉舊的回應。
 watch(currentId, async (id) => {
   detail.value = null;
   if(id === null)return;

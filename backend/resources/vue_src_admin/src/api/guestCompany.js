@@ -2,7 +2,7 @@
 File: guestCompany.js
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-27
-Description: 後台「公司帳號管理」API 封裝：各公司（門牌）審核設定、公司管理員／員工帳號。
+Description: 後臺「公司帳號管理」API 封裝：各公司（門牌）審核設定、公司管理員／員工帳號。
 ***************************************** */
 import { postJson, putJson, request } from './http';
 

@@ -119,7 +119,7 @@
 File: CompanyList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-27
-Description: 後台「公司帳號管理」：替各公司（門牌）建立公司管理員帳號、管理成員，以及設定員工預約是否需要審核。點公司那一列開啟帳號管理，再點帳號那一列編輯（含重設密碼）。
+Description: 後臺「公司帳號管理」：替各公司（門牌）建立公司管理員帳號、管理成員，以及設定員工預約是否需要審核。點公司那一列開啟帳號管理，再點帳號那一列編輯（含重設密碼）。
 ***************************************** */
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';

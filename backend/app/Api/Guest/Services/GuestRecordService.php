@@ -26,6 +26,22 @@ class GuestRecordService
         GuestApply::STATUS_CHECKED_OUT,
     ];
 
+    private const RECORD_STATUSES_TODAY = [
+        GuestApply::STATUS_APPROVED,
+        GuestApply::STATUS_EDIT_APPROVED,
+        GuestApply::STATUS_NOTIFIED,
+        GuestApply::STATUS_CHECKED_IN,
+        GuestApply::STATUS_CHECKED_OUT,
+    ];
+
+    private const STATUS_NO_SHOW = [
+        GuestApply::STATUS_PENDING,
+        GuestApply::STATUS_APPROVED,
+        GuestApply::STATUS_EDIT_PENDING,
+        GuestApply::STATUS_EDIT_APPROVED,
+        GuestApply::STATUS_NOTIFIED,
+    ];
+
     /**
      * 儀表板：今日／本週／本月訪客人數（含較上一個同長度期間的成長率），以及累計完成訪客數。
      * 人數以預約單的 guest_count 加總，日期以預約日期（visit_date）為準，與列表的日期篩選同一基準。
@@ -48,8 +64,13 @@ class GuestRecordService
 
         $result = [];
         foreach ($periods as $key => [$from, $to, $prevFrom, $prevTo]) {
-            $count = $this->headcount($from, $to);
-            $prev = $this->headcount($prevFrom, $prevTo);
+            $count = $key === 'today'
+                ? $this->todayHeadcount($from, $to)
+                : $this->headcount($from, $to);
+
+            $prev = $key === 'today'
+                ? $this->todayHeadcount($prevFrom, $prevTo)
+                : $this->headcount($prevFrom, $prevTo);
 
             $result[$key] = [
                 'count' => $count,
@@ -78,7 +99,14 @@ class GuestRecordService
         ?int $status = null,
         ?string $keyword = null,
     ): Builder {
-        $query = $this->base()
+        $today = Carbon::today()->toDateString();
+
+        $query = GuestApply::query()
+            ->when($date_from <= $today, function ($query) {
+                $query->whereIn('reservation_status', self::RECORD_STATUSES_TODAY);
+            }, function ($query) {
+                $query->whereIn('reservation_status', self::RECORD_STATUSES);
+            })
             ->with(['guests', 'doorplate:id,company_name,floor'])
             ->orderByDesc('visit_date')->orderByDesc('visit_start_time')->orderByDesc('id');
 
@@ -98,7 +126,11 @@ class GuestRecordService
             $query->where('visit_reason', $visit_reason);
         }
         if ($status !== null) {
-            $query->where('reservation_status', $status);
+            if($status == 30){
+                $query->whereIn('reservation_status', self::STATUS_NO_SHOW);
+            }else{
+                $query->where('reservation_status', $status);
+            }
         }
         if (! empty($keyword)) {
             $kw = '%'.$this->escapeLike($keyword).'%';
@@ -136,9 +168,21 @@ class GuestRecordService
         return GuestApply::query()->whereIn('reservation_status', self::RECORD_STATUSES);
     }
 
+    private function baseToday(): Builder
+    {
+        return GuestApply::query()->whereIn('reservation_status', self::RECORD_STATUSES_TODAY);
+    }
+
     private function headcount(Carbon $from, Carbon $to): int
     {
         return (int) $this->base()
+            ->whereBetween('visit_date', [$from->toDateString(), $to->toDateString()])
+            ->sum('guest_count');
+    }
+
+    private function todayHeadcount(Carbon $from, Carbon $to): int
+    {
+        return (int) $this->baseToday()
             ->whereBetween('visit_date', [$from->toDateString(), $to->toDateString()])
             ->sum('guest_count');
     }

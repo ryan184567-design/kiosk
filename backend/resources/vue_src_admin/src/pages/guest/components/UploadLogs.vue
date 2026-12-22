@@ -35,14 +35,14 @@
       </el-table-column>
       <el-table-column label="第幾次" width="70" align="center" prop="attempt" />
       <el-table-column label="操作" width="70" align="center">
-        <template #default="{ row }"><el-button link type="primary" @click="detail = row">詳情</el-button></template>
+        <template #default="{ row }"><el-button link type="primary" @click="detail = row">詳細</el-button></template>
       </el-table-column>
     </el-table>
     <div class="upl__pager">
       <span>共 {{ total }} 筆</span>
       <el-pagination v-model:current-page="page" :page-size="PER_PAGE" :total="total" layout="prev, pager, next" background @current-change="load" />
     </div>
-    <el-dialog :model-value="Boolean(detail)" title="上傳詳情" width="640px" @close="detail = null">
+    <el-dialog :model-value="Boolean(detail)" title="上傳詳細資料" width="640px" @close="detail = null">
       <template v-if="detail">
         <dl class="upl__detail">
           <div><dt>送出時間</dt><dd>{{ detail.created_at }}</dd></div>

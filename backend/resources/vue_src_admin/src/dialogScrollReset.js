@@ -2,7 +2,7 @@
 File: dialogScrollReset.js
 Author: Callum
 Date: 2026-12-04
-Description: 懸浮視窗(el-dialog)重新打開時，內容捲回最上面。視窗關掉只是隱藏、不會重建，
+Description: 彈出視窗(el-dialog)重新打開時，內容捲回最上面。視窗關掉只是隱藏、不會重建，
 內容區可以捲動之後(見 styles/base.css)，再開會停在上次捲到的位置，所以在這裡統一處理。
 ***************************************** */
 const HIDDEN = /display:\s*none/;

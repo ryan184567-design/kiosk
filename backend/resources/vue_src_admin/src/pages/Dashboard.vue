@@ -27,7 +27,7 @@ Date: 2026-09-13
 Description: 登入後首頁，見 README 7.3、9.1。取代原本「登入後直接落在
 角色管理頁」的寫死行為，也取代早期示範用、跟 Vue SPA 完全無關的
 app/Web/Admin/Dashboard 示範模組（已移除）。只做導覽用途的捷徑卡片，
-不放假的統計數字——這裡沒有哪個模塊天生就該被統計，硬塞數字只是造假
+不放假的統計數字——這裡沒有哪個模組天生就該被統計，硬塞數字只是造假
 資料。哪些捷徑實際看得到，交給側邊欄同一套權限邏輯決定（這裡不重複
 判斷一次，卡片本身沒有權限檢查，但點進去的目標頁面本來就會照樣受
 MenuService／各自 API 的權限檢查保護，不會因為捷徑列出來就代表點得
@@ -47,8 +47,8 @@ const shortcuts = [
   { name: 'roles', title: '角色管理', subtitle: '角色與權限碼指派', icon: Lock },
   { name: 'menus', title: '選單管理', subtitle: '側邊欄選單維護', icon: Menu },
   { name: 'dictionaries', title: '資料字典', subtitle: '可管理的下拉選項', icon: List },
-  { name: 'system-config', title: '系統環境配置', subtitle: '頁面設置等站臺參數', icon: Tools },
-  { name: 'plugins', title: '插件管理', subtitle: 'AD／SSO 等對接插件', icon: Connection },
+  { name: 'system-config', title: '系統環境設定', subtitle: '頁面設定等站臺參數', icon: Tools },
+  { name: 'plugins', title: '外掛管理', subtitle: 'AD／SSO 等對接外掛', icon: Connection },
   { name: 'portals', title: '端口管理', subtitle: '登入端口與訪客瀏覽設定', icon: Switch },
 ];
 </script>

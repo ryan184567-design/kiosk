@@ -4,11 +4,13 @@ namespace App\Api\Access\Services;
 
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use App\Api\Access\Models\AccessCard;
+use App\Api\Access\Services\AccessService;
 
 use RuntimeException;
 
 class AccessCardService
 {
+    public function __construct(private readonly AccessService $accessService) {}
 
     // 8H10D（32 位元卡號以 10 碼十進位表示）→ 4H10D（高 16 位元、低 16 位元各自轉十進位，各補滿 5 碼後相接）
     public function convert_four_h10d_card(string|int $card_no): string
@@ -50,18 +52,22 @@ class AccessCardService
 
     public function list():Builder
     {
-        return AccessCard::query();
+        return AccessCard::query()->orderBy('status', 'DESC')->orderBy('card_number');
     }
 
     /**
      * 新增卡片
      * @param string $card_number
+     * @param string $person_id 空字串代表自動產生（VTOR + 卡片流水號）
      * @throws RuntimeException
      * @return AccessCard
      */
-    public function add(string $card_number)
+    public function add(string $card_number, string $person_id)
     {
-        return (new AccessCard)->getConnection()->transaction(function () use ($card_number) {
+        $card_number = (int) $this->normalize_card_digits($card_number);
+        $person_id = trim($person_id);
+
+        return (new AccessCard)->getConnection()->transaction(function () use ($card_number, $person_id) {
             // 含軟刪除一起找：已刪除的卡片要還原，不能重新新增（卡號的唯一索引仍佔著）
             $card = AccessCard::withTrashed()->where('card_number', $card_number)->first();
 
@@ -70,33 +76,33 @@ class AccessCardService
                     throw new RuntimeException(__('api.access.has_card'), 409);   // 卡號已存在
                 }
 
+                $person_id = $this->resolvePersonId($person_id, $card->id);
+
                 // 還原後重設為空閒，並清掉上次使用留下的資料
                 $card->restore();
                 $card->update([
                     'status' => AccessCard::STATUS_FREE,
-                    'person_id' => 'VTOR'. $card->id,
+                    'person_id' => $person_id,
+                    'access_number' => $this->accessNumberFor($card_number),
                     'reserve_date' => null,
                 ]);
 
                 return $card;
             }
 
-            $access_number = $card_number;   // 預設卡片編碼就是卡號本身
-            $access_card_type = config('access.access_card_type');
-            if($access_card_type == 1){
-                $access_number = $this->convert_four_h10d_card($card_number);
-            }else if($access_card_type == 2){
-                $access_number = $this->convert_eight_h10d_card($card_number);
+            // 有指定 person_id 就先檢查，不要等卡片建立後才發現重複
+            if ($person_id !== '') {
+                $this->assertPersonIdFree($person_id);
             }
 
             $card = AccessCard::query()->create([
                 'card_number' => $card_number,
-                'access_number' => $access_number,
+                'access_number' => $this->accessNumberFor($card_number),
                 'status' => AccessCard::STATUS_FREE,
             ]);
 
-            // person_id 要用到自動產生的 id，所以建立後再補（同一個交易內）
-            $card->update(['person_id' => 'VTOR'.$card->id]);
+            // 沒指定時需要卡片 id，所以建立後才補
+            $card->update(['person_id' => $this->resolvePersonId($person_id, $card->id)]);
 
             return $card;
         });
@@ -119,14 +125,16 @@ class AccessCardService
 
         $reserve = null;
 
-        if($status == 1){
+        if($status == AccessCard::STATUS_USED){
             $reserve = $date;
+            $card->update([
+                'status' => $status,
+                'reserve_date' => $reserve
+            ]);
+        }else if($status == AccessCard::STATUS_FREE){
+            // 釋放訪客卡時也移除門禁卡權限
+            $this->accessService->DeleteAccess($card->card_number);
         }
-
-        $card->update([
-            'status' => $status,
-            'reserve_date' => $reserve
-        ]);
 
         return $card;
     }
@@ -149,6 +157,37 @@ class AccessCardService
         }
 
         $card->delete();
+    }
+
+    // 預設卡片編碼就是卡號本身；依設定轉成 4H10D 或 8H10D
+    private function accessNumberFor(string $card_number): string
+    {
+        return match ((int) config('access.access_card_type')) {
+            1 => $this->convert_four_h10d_card($card_number),
+            2 => $this->convert_eight_h10d_card($card_number),
+            default => $card_number,
+        };
+    }
+
+    // 空字串自動產生 VTOR + 卡片 id；有指定就檢查沒被別張卡（含軟刪除）使用
+    private function resolvePersonId(string $person_id, int $cardId): string
+    {
+        $resolved = $person_id !== '' ? $person_id : 'VTOR'.$cardId;
+        $this->assertPersonIdFree($resolved, $cardId);
+
+        return $resolved;
+    }
+
+    private function assertPersonIdFree(string $person_id, ?int $exceptCardId = null): void
+    {
+        $query = AccessCard::withTrashed()->where('person_id', $person_id);
+        if ($exceptCardId) {
+            $query->where('id', '!=', $exceptCardId);
+        }
+
+        if ($query->exists()) {
+            throw new RuntimeException(__('api.access.has_person_id'), 409); // 訪客卡ID已存在
+        }
     }
 
 

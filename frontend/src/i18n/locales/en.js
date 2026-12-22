@@ -184,6 +184,8 @@ export default {
     title: 'Network Disconnected',
     hint: 'Service is temporarily paused and will resume automatically when the network is restored.\nPlease ask the front desk if you need help.',
     local: 'Unable to connect to the kiosk service',
+    modeTitle: 'Offline Mode',
+    modeHint: 'The network is temporarily unavailable. Check-in still works and will sync automatically; for check-out, please ask the front desk',
     pending: '{n} record(s) saved locally, will sync when the connection is restored',
     retry: 'Check Again',
     checking: 'Checking...',

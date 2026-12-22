@@ -84,6 +84,17 @@
             "sort": 6
         },
         {
+            "portal": "admin",
+            "key": "clear",
+            "title": "資料清除設定",
+            "subtitle": "訪客資料定期清除設定",
+            "icon": "Menu",
+            "path": "/guest/clear",
+            "permission_code": "api.guest.clearIndex",
+            "group": "group-guest",
+            "sort": 7
+        },
+        {
             "portal": "company",
             "key": "company-applies",
             "title": "預約管理",

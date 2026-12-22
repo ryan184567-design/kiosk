@@ -12,7 +12,7 @@
             <LineIcon name="chevron-right" />
           </button>
         </div>
-        <!-- 圖示與下拉箭頭疊在日期選擇器上（不擋點擊），整塊點了都會開月份面板 -->
+        <!-- 圖示與下拉箭頭疊在日期選擇器上（不擋點選），整塊點了都會開月份面板 -->
         <div class="cal__month">
           <LineIcon name="calendar-two" class="cal__month-icon" />
           <el-date-picker :model-value="cursor" type="month" value-format="YYYY-MM-DD" format="YYYY年M月" :clearable="false" :editable="false" aria-label="選擇月份" @update:model-value="pickMonth" />

@@ -235,11 +235,15 @@ export const isNetworkError = (err) => err instanceof FactoryError && (err.statu
 
 /**
  * 代理路由：掛在 /api/factory，只轉送白名單內的 API，原樣回傳後端狀態碼與 JSON
- * @param {{ offlineQueue?: ReturnType<typeof import('./offlineQueue.js').createOfflineQueue> }} opts
- *   offlineQueue：離線暫存佇列。可暫存的 API（見 offlineQueue.js QUEUEABLE）在連不到後端時改存本機，
+ * @param {object} opts
+ * @param {ReturnType<typeof import('./offlineQueue.js').createOfflineQueue>} [opts.offlineQueue]
+ *   離線暫存佇列。可暫存的 API（見 offlineQueue.js QUEUEABLE）在連不到後端時改存本機，
  *   回應 202 { status: true, data: { queued: true, queue_id } }，連線恢復後自動補送
+ * @param {ReturnType<typeof import('./offlineData.js').createOfflineData>} [opts.offlineData]
+ *   離線資料。連不到後端時優先由它以本機資料回應（查預約、證件櫃、無預約登記、報到；離場一律回錯誤請洽櫃台），
+ *   不處理的才走離線暫存
  */
-export function createFactoryRouter({ offlineQueue } = {}) {
+export function createFactoryRouter({ offlineQueue, offlineData } = {}) {
   const router = Router()
 
   router.use(async (req, res) => {
@@ -253,8 +257,22 @@ export function createFactoryRouter({ offlineQueue } = {}) {
       logger.warning('Factory', `${req.method} ${req.path} 已暫存於本機，待連線恢復後同步（${reason}）`, { queue_id: job.id })
       res.status(202).json({ status: true, error_code: 0, data: { queued: true, queue_id: job.id } })
     }
-    // 已知離線：可暫存的請求直接存本機，不必等連線逾時
-    if (queueable && !isOnline()) return queueIt('離線中')
+    /** 以本機離線資料回應；不處理時回傳 false */
+    const handleOffline = (reason) => {
+      const r = offlineData?.handle(req.method, req.path, { query: req.query, body: req.body || {} })
+      if (!r) return false
+      logger.info('Factory', `${req.method} ${req.path} → ${r.status}（離線模式：${reason}）`)
+      res.status(r.status).json(r.body)
+      return true
+    }
+
+    // 離線新增的預約辦報到、感應離線樓層卡辦離場（提示洽櫃台）：不論是否連線都在本機處理（見 offlineData.js）
+    if (offlineData?.mustHandleLocally(req.method, req.path, req.body) && handleOffline('離線資料')) return
+    // 已知離線：直接以本機資料回應或存本機，不必等連線逾時
+    if (!isOnline()) {
+      if (handleOffline('離線中')) return
+      if (queueable) return queueIt('離線中')
+    }
     try {
       const r = await callFactory(req.method, req.path, {
         query: req.query,
@@ -264,9 +282,15 @@ export function createFactoryRouter({ offlineQueue } = {}) {
       logger[level]('Factory', `${req.method} ${req.path} → ${r.status}（${Date.now() - started} ms）`, {
         ...(r.status >= 400 && { error_code: r.data?.error_code, error_message: r.data?.error_message, trace_id: r.data?.trace_id }),
       })
+      if (r.status >= 200 && r.status < 300) offlineData?.remember(req.method, req.path, r.data)
       res.status(r.status).json(r.data)
     } catch (err) {
-      if (queueable && isNetworkError(err)) return queueIt(err.message)
+      if (isNetworkError(err)) {
+        // 報到逾時：後端可能其實已完成報到並配發卡號，改走離線會發出第二張卡，維持回傳錯誤讓訪客重試
+        const uncertainDone = req.method === 'POST' && req.path === '/guest/done' && err.status === 504
+        if (!uncertainDone && handleOffline(err.message)) return
+        if (queueable) return queueIt(err.message)
+      }
       const status = err instanceof FactoryError ? err.status : 500
       logger.error('Factory', `${req.method} ${req.path} 失敗：${err.message}（${Date.now() - started} ms）`)
       res.status(status).json({ status: false, error_code: err.errorCode ?? -1, error_message: err.message })

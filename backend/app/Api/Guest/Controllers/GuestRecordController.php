@@ -11,6 +11,7 @@ namespace App\Api\Guest\Controllers;
 
 use App\Api\Guest\Models\Guest;
 use App\Api\Guest\Models\GuestApply;
+use App\Api\Guest\Models\GuestDataClearSetting;
 use App\Api\Guest\Services\GuestReasonDictionary;
 use App\Api\Guest\Services\GuestRecordService;
 use App\Support\Api\Concerns\MapsServiceExceptions;
@@ -117,7 +118,7 @@ class GuestRecordController extends BaseApiController
             'guest_name' => 'nullable|string|max:100',
             'company_name' => 'nullable|string|max:150',
             'visit_reason' => 'nullable|integer|min:0',
-            'reservation_status' => 'nullable|integer|in:40,50',
+            'reservation_status' => 'nullable|integer|in:30,40,50',
             'keyword' => 'nullable|string|max:100',
             'page' => 'nullable|integer|min:1',
             'per_page' => 'nullable|integer|min:-1|max:200',
@@ -252,7 +253,7 @@ class GuestRecordController extends BaseApiController
         return [
             'id' => $apply->id,
             'reservation_id' => $apply->reservation_id,
-            'reservation_status' => $apply->reservation_status,
+            'reservation_status' => in_array($apply->reservation_status, [40, 50]) ? $apply->reservation_status : 30, // 非入場與離場狀態皆顯示未到
             'visit_at' => $this->visitAt($apply),
             'guest_name' => $first?->name,
             'guest_company_name' => $first?->company_name,
@@ -299,6 +300,15 @@ class GuestRecordController extends BaseApiController
                 'guest_email' => $g->email,
                 'guest_plate_number' => $g->plate_number,
             ])->all(),
+        ];
+    }
+
+    private function presentClear(GuestDataClearSetting $setting): array
+    {
+        return [
+            'id' => $setting->id,
+            'time_type' => $setting->time_type,
+            'time_value' => $setting->time_value
         ];
     }
 }

@@ -2,7 +2,7 @@
 File: access.js
 Author: Callum
 Date: 2026-11-27
-Description: 門禁管理模塊的 API 呼叫封裝（訪客卡、樓層門禁權限、門禁 API 網址）。
+Description: 門禁管理模組的 API 呼叫封裝（訪客卡、樓層門禁權限、門禁 API 網址）。
 ***************************************** */
 import { authFetch } from '../stores/auth';
 import { failureMessage, postJson, putJson, request } from './http';
@@ -31,8 +31,8 @@ export function fetchCards(){
   return request('/api/access/cards?per_page=-1', GET);
 }
 // POST：{ card_number: '1～10 位數字' }。
-export function createCard(cardNumber){
-  return postJson('/api/access/cards', { card_number: cardNumber });
+export function createCard(cardNumber, personId){
+  return postJson('/api/access/cards', { card_number: cardNumber, person_id: personId });
 }
 // PUT：{ status, reserve_date }。改成未使用時後端會清掉啟用日期。
 export function updateCard(id, payload){
