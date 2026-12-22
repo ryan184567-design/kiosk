@@ -1,0 +1,390 @@
+<?php
+
+/* *****************************************
+File: FactoryGuestIdTest.php
+Author: cliffdean
+Date: 2026-12-22
+Description: 訪客身分證留存測試：總開關、報到寫入（加密＋脫敏）、查看明文／影像、查看日誌、到期清除
+***************************************** */
+
+namespace Tests\Feature\Factory;
+
+use App\Api\Access\Services\AccessService;
+use App\Api\Guest\Models\GuestApply;
+use App\Api\Guest\Models\GuestIdDocument;
+use App\Api\Guest\Models\GuestIdViewLog;
+use App\Api\Guest\Models\GuestSlot;
+use App\Api\Guest\Services\GuestIdService;
+use App\Api\User\Models\User;
+use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class FactoryGuestIdTest extends FactoryTestCase
+{
+    private string $storageRoot;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // 影像加密檔寫到暫存目錄，不污染 storage
+        $this->storageRoot = sys_get_temp_dir().'/guest_id_test_'.bin2hex(random_bytes(4));
+        config([
+            'filesystems.disks.local.root' => $this->storageRoot,
+            'guest.id_store_enabled' => true,
+            'guest.id_encrypt_key' => 'base64:'.base64_encode(random_bytes(32)),
+        ]);
+
+        // 門禁系統（BuildingPlus）換成假物件：測試不碰外部系統
+        $this->app->bind(AccessService::class, fn () => new class extends AccessService
+        {
+            public function AddAccess(int $card_number, int $door_floor, int $insert_card_id, string $PersonId, string $start_time, string $end_time) {}
+
+            public function DeleteAccess(string $card_no) {}
+        });
+        Storage::forgetDisk('local');
+
+        // 選卡查詢用到 MySQL 的 REGEXP；sqlite 沒有這個函式，連線建立時補註冊
+        Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $e) {
+            $pdo = $e->connection->getPdo();
+            if ($pdo instanceof \Pdo\Sqlite) {
+                $pdo->createFunction('regexp', fn ($p, $v) => preg_match('/'.str_replace('/', '\\/', $p).'/u', (string) $v) ? 1 : 0, 2);
+            }
+        });
+        DB::purge('sqlite');
+        DB::purge('site_current');
+
+        Artisan::call('migrate', [
+            '--database' => 'sqlite', '--force' => true, '--realpath' => true,
+            '--path' => array_map('base_path', [
+                'database/migrations/2026_11_19_093129_create_guest_slot_table.php',
+                'database/migrations/2026_11_19_154742_add_guest_applies_id_to_guest_slots_table.php',
+                'database/migrations/2026_11_26_152414_create_access_cards_table.php',
+                'database/migrations/2026_11_27_110045_change_access_cards_card_number_to_string.php',
+                'database/migrations/2026_11_30_150748_add_guest_applies_id_to_access_cards_table.php',
+                'database/migrations/2026_11_30_152020_create_access_card_logs_table.php',
+                'database/migrations/2026_11_27_150000_add_guest_company_portal_tables.php',
+                'database/migrations/2026_11_30_143300_add_check_guest_name_to_guest_applies_table.php',
+                'database/migrations/2026_12_22_100000_create_guest_id_documents_table.php',
+            ]),
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->deleteDir($this->storageRoot);
+
+        parent::tearDown();
+    }
+
+    private function deleteDir(string $dir): void
+    {
+        if (! is_dir($dir)) {
+            return;
+        }
+        foreach (scandir($dir) as $f) {
+            if ($f === '.' || $f === '..') {
+                continue;
+            }
+            is_dir("$dir/$f") ? $this->deleteDir("$dir/$f") : unlink("$dir/$f");
+        }
+        rmdir($dir);
+    }
+
+    /** 一張可以報到的預約單、一個空閒證件櫃、一張空閒門禁卡 */
+    private function prepareCheckIn(): array
+    {
+        $apply = $this->makeApply('12345678');
+        DB::table('doorplates')->insert(['id' => 1, 'doorplate' => 1, 'floor' => 5, 'household' => 1, 'status' => 1, 'company_name' => '宏昇', 'created_at' => now(), 'updated_at' => now()]);
+        $slot = GuestSlot::query()->create(['name' => 'A01', 'status' => GuestSlot::STATUS_FREE]);
+        DB::table('access_cards')->insert([
+            'card_number' => '1234588888', 'access_number' => 1, 'person_id' => 'V001', 'status' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return [$apply, $slot];
+    }
+
+    /** 產生一張真的 JPEG（約 8 KB 以上），回傳 [二進位, base64] */
+    private function fakeJpeg(): array
+    {
+        $im = imagecreatetruecolor(200, 120);
+        for ($i = 0; $i < 400; $i++) {
+            imagesetpixel($im, random_int(0, 199), random_int(0, 119), random_int(0, 0xFFFFFF));
+        }
+        ob_start();
+        imagejpeg($im, null, 90);
+        $bin = ob_get_clean();
+
+        return [$bin, base64_encode($bin)];
+    }
+
+    private function done(array $headers, GuestApply $apply, GuestSlot $slot, array $extra = []): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/factory/guest/done', [
+            'kiosk_id' => 'KIOSK-01', 'id' => $apply->id, 'slot' => $slot->id,
+            'consent_form' => 1, 'guest_name' => '王小明',
+        ] + $extra, $headers);
+    }
+
+    private function encFiles(): array
+    {
+        $dir = $this->storageRoot.'/guest_id_images';
+
+        return is_dir($dir) ? array_values(array_filter(
+            iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS))),
+            fn ($f) => $f->isFile()
+        )) : [];
+    }
+
+    private function actingAdmin(): User
+    {
+        $user = new User(['name' => '測試管理員']);
+        $user->id = 7;
+
+        return $user;
+    }
+
+    public function test_總開關關閉時欄位被忽略且報到照常成功(): void
+    {
+        config(['guest.id_store_enabled' => false]);
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [, $b64] = $this->fakeJpeg();
+
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])
+            ->assertStatus(201);
+
+        $this->assertSame(0, GuestIdDocument::query()->count());
+        $this->assertSame([], $this->encFiles());
+    }
+
+    public function test_開關開啟時報到會加密留存並產生脫敏值(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [$bin, $b64] = $this->fakeJpeg();
+
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])
+            ->assertStatus(201);
+
+        $this->assertSame(GuestApply::STATUS_CHECKED_IN, $apply->fresh()->reservation_status);
+
+        $doc = GuestIdDocument::query()->where('guest_applies_id', $apply->id)->firstOrFail();
+        $this->assertSame('王○明', $doc->guest_name_masked);
+        $this->assertSame('F1******19', $doc->guest_id_number_masked);
+
+        // 資料庫裡不得出現明文
+        $raw = json_encode(DB::table('guest_id_documents')->first(), JSON_UNESCAPED_UNICODE);
+        $this->assertStringNotContainsString('F128264419', $raw);
+        $this->assertStringNotContainsString('王小明', $raw);
+
+        // 影像檔存在、副檔名 .enc、內容不是 JPEG 明文
+        $files = $this->encFiles();
+        $this->assertCount(1, $files);
+        $this->assertStringEndsWith('.enc', $files[0]->getFilename());
+        $blob = file_get_contents($files[0]->getPathname());
+        $this->assertStringNotContainsString(substr($bin, 0, 16), $blob);
+        $this->assertSame('image/jpeg', $doc->image_mime);
+    }
+
+    public function test_影像不合法在報到前就回422且不報到(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        $h = $this->bearer($app, $key);
+
+        $this->done($h, $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => '!!!不是base64!!!'])->assertStatus(422);
+        $this->done($h, $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => base64_encode('<?php echo 1;')])->assertStatus(422);
+
+        $this->assertSame(GuestApply::STATUS_NOTIFIED, $apply->fresh()->reservation_status);
+        $this->assertSame(0, GuestIdDocument::query()->count());
+    }
+
+    public function test_超過大小上限回422(): void
+    {
+        config(['guest.id_image_max_kb' => 1]);
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [, $b64] = $this->fakeJpeg();
+
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])
+            ->assertStatus(422);
+    }
+
+    public function test_報到失敗時預先寫出的影像檔會被清掉(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        $slot->update(['status' => GuestSlot::STATUS_USED]); // 證件櫃使用中 → 404
+        [, $b64] = $this->fakeJpeg();
+
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])
+            ->assertStatus(404);
+
+        $this->assertSame([], $this->encFiles());
+        $this->assertSame(0, GuestIdDocument::query()->count());
+    }
+
+    public function test_查看明文與影像會解密並寫入查看日誌(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [$bin, $b64] = $this->fakeJpeg();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])->assertStatus(201);
+
+        $service = app(GuestIdService::class);
+        $admin = $this->actingAdmin();
+
+        $info = $service->info($apply->id, $admin, '10.0.0.9', 'UnitTest/1.0');
+        $this->assertSame('王小明', $info['guest_name']);
+        $this->assertSame('F128264419', $info['guest_id_number']);
+
+        $img = $service->image($apply->id, $admin, '10.0.0.9', 'UnitTest/1.0');
+        $this->assertSame('image/jpeg', $img['mime']);
+        $this->assertSame($bin, base64_decode($img['image_base64']));
+
+        $logs = GuestIdViewLog::query()->orderBy('id')->get();
+        $this->assertCount(2, $logs);
+        $this->assertSame([7, '測試管理員', $apply->id, $apply->reservation_id, 'view_info', 'success', '10.0.0.9'],
+            [$logs[0]->user_id, $logs[0]->user_name, $logs[0]->guest_applies_id, $logs[0]->reservation_id, $logs[0]->action, $logs[0]->result, $logs[0]->ip]);
+        $this->assertSame(['guest_name', 'guest_id_number'], $logs[0]->fields);
+        $this->assertSame('view_image', $logs[1]->action);
+        $this->assertNotNull($logs[1]->created_at);
+    }
+
+    public function test_查無資料也會留日誌且回404(): void
+    {
+        $service = app(GuestIdService::class);
+        $apply = $this->makeApply('99999999'); // 沒有身分證資料
+
+        foreach ([[$apply->id, 'no_doc'], [999999, 'no_apply']] as [$id]) {
+            try {
+                $service->info($id, $this->actingAdmin(), '10.0.0.9', null);
+                $this->fail('應該丟出 404');
+            } catch (\RuntimeException $e) {
+                $this->assertSame(404, $e->getCode());
+            }
+        }
+
+        $this->assertSame(2, GuestIdViewLog::query()->where('result', 'not_found')->count());
+    }
+
+    public function test_查看日誌不可修改或刪除(): void
+    {
+        $log = GuestIdViewLog::query()->create([
+            'guest_applies_id' => 1, 'action' => 'view_info', 'result' => 'success', 'created_at' => now(),
+        ]);
+
+        $this->expectException(\LogicException::class);
+        $log->update(['result' => 'error']);
+    }
+
+    public function test_到期清除會刪密文與影像檔但保留查看日誌(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [, $b64] = $this->fakeJpeg();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])->assertStatus(201);
+        app(GuestIdService::class)->info($apply->id, $this->actingAdmin(), '10.0.0.9', null);
+
+        $this->assertCount(1, $this->encFiles());
+
+        app(GuestIdService::class)->purgeByApplyIds([$apply->id]);
+
+        $this->assertSame(0, GuestIdDocument::query()->count());
+        $this->assertSame([], $this->encFiles());
+        $this->assertSame(1, GuestIdViewLog::query()->count());
+    }
+
+    public function test_離線補傳佇列只存密文不留明文(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply] = $this->prepareCheckIn();
+        [, $b64] = $this->fakeJpeg();
+        DB::statement('CREATE TABLE IF NOT EXISTS guest_kiosk_reconnect (id integer primary key autoincrement, kiosk_id varchar, reservation_id varchar, event_type integer, event_time datetime, json_file text, status integer default 0, created_at datetime, updated_at datetime)');
+
+        $this->postJson('/api/factory/guest/done/offline', [
+            'kiosk_id' => 'KIOSK-01',
+            'data' => [[
+                'reservation_id' => $apply->reservation_id, 'card_number' => '1234588888', 'slot' => 1,
+                'guest_name' => '王小明', 'consent_form' => 1, 'check_in_at' => '2026-12-22 11:08:12',
+                'guest_id_number' => 'F128264419', 'guest_id_image' => $b64,
+            ]],
+        ], $this->bearer($app, $key))->assertOk();
+
+        $queued = (string) DB::table('guest_kiosk_reconnect')->value('json_file');
+        $this->assertStringNotContainsString('F128264419', $queued);
+        $this->assertStringNotContainsString(substr($b64, 0, 40), $queued);
+        $this->assertStringContainsString('id_doc', $queued);
+        $this->assertCount(1, $this->encFiles());
+    }
+
+    /** 後台路由：略過 JWT／權限碼（另有專屬測試），以假登入者直接打 HTTP，驗證控制器與路由本身 */
+    private function adminHttp(): static
+    {
+        $admin = $this->actingAdmin();
+        $this->app['router']->aliasMiddleware('jwt.auth', FakeAdminAuth::class);
+        FakeAdminAuth::$user = $admin;
+
+        return $this->withoutMiddleware(\App\Support\Http\Middleware\EnsurePermission::class);
+    }
+
+    public function test_後台路由可解密回傳並列出查看日誌(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [$bin, $b64] = $this->fakeJpeg();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])->assertStatus(201);
+
+        $this->adminHttp();
+
+        $this->getJson("/api/guest/records/{$apply->id}/id-info")
+            ->assertOk()
+            ->assertJsonPath('data.guest_name', '王小明')
+            ->assertJsonPath('data.guest_id_number', 'F128264419');
+
+        $res = $this->getJson("/api/guest/records/{$apply->id}/id-image")->assertOk()->assertJsonPath('data.mime', 'image/jpeg');
+        $this->assertSame($bin, base64_decode($res->json('data.image_base64')));
+
+        $this->getJson("/api/guest/id-view-logs?guest_applies_id={$apply->id}")
+            ->assertOk()
+            ->assertJsonPath('data.total', 2)
+            ->assertJsonPath('data.items.0.action', 'view_image')
+            ->assertJsonPath('data.items.0.user_name', '測試管理員')
+            ->assertJsonPath('data.items.1.action', 'view_info');
+
+        $this->getJson('/api/guest/records/999999/id-info')->assertStatus(404);
+    }
+
+    public function test_訪客記錄詳情只回脫敏值不含明文(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419'])->assertStatus(201);
+
+        $this->adminHttp();
+
+        $res = $this->getJson("/api/guest/records/{$apply->id}")->assertOk()
+            ->assertJsonPath('data.id_name_masked', '王○明')
+            ->assertJsonPath('data.id_number_masked', 'F1******19')
+            ->assertJsonPath('data.has_id_image', false);
+        $this->assertStringNotContainsString('F128264419', $res->getContent());
+    }
+}
+
+class FakeAdminAuth
+{
+    public static ?User $user = null;
+
+    public function handle($request, \Closure $next)
+    {
+        $request->attributes->set('auth_user', self::$user);
+        $request->attributes->set('auth_portal_id', 1);
+
+        return $next($request);
+    }
+}

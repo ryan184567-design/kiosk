@@ -93,6 +93,9 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.items[].visit_at string 來訪時間（預約日期加起始時間）YYYY-MM-DD HH:mm
      * @api-response-field data.items[].guest_name string 來訪者姓名，有多位時為第一位
      * @api-response-field data.items[].guest_company_name string 來訪者公司名稱，有多位時為第一位，未填為 null
+     * @api-response-field data.items[].id_name_masked string 證件人姓名脫敏值（例 王○民），未留存身分證資料為 null
+     * @api-response-field data.items[].id_number_masked string 身分證號脫敏值（例 F1******19），未留存為 null
+     * @api-response-field data.items[].has_id_image bool 是否有身分證影像
      * @api-response-field data.items[].guest_count int 訪客人數
      * @api-response-field data.items[].visit_reason dict:guest_visit_reason 來訪事由
      * @api-response-field data.items[].host_company_name string 受訪公司名稱，門牌不存在時為 null
@@ -178,6 +181,9 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.remark string 備註，未填為 null
      * @api-response-field data.access_card_no string 門禁卡號，尚未配發為 null
      * @api-response-field data.health_declaration bool 健康聲明是否已同意
+     * @api-response-field data.id_name_masked string 證件人姓名脫敏值，未留存身分證資料為 null
+     * @api-response-field data.id_number_masked string 身分證號脫敏值，未留存為 null
+     * @api-response-field data.has_id_image bool 是否有身分證影像
      * @api-response-field data.created_at datetime 登記時間
      * @api-response-field data.check_in_at datetime 進場時間
      * @api-response-field data.check_out_at datetime 離場時間，在場中為 null
@@ -257,6 +263,10 @@ class GuestRecordController extends BaseApiController
             'visit_at' => $this->visitAt($apply),
             'guest_name' => $first?->name,
             'guest_company_name' => $first?->company_name,
+            // 身分證脫敏值（列表一律用脫敏值；明文要走 /records/{id}/id-info，會留查看日誌）
+            'id_name_masked' => $apply->idDocument?->guest_name_masked,
+            'id_number_masked' => $apply->idDocument?->guest_id_number_masked,
+            'has_id_image' => $apply->idDocument?->image_mime !== null,
             'guest_count' => $apply->guest_count,
             'visit_reason' => $apply->visit_reason,
             'host_company_name' => $apply->doorplate?->company_name,
@@ -288,6 +298,9 @@ class GuestRecordController extends BaseApiController
             'remark' => $apply->remark,
             'access_card_no' => $apply->access_card_no,
             'health_declaration' => (bool) $apply->consent_form,
+            'id_name_masked' => $apply->idDocument?->guest_name_masked,
+            'id_number_masked' => $apply->idDocument?->guest_id_number_masked,
+            'has_id_image' => $apply->idDocument?->image_mime !== null,
             'created_at' => $apply->created_at?->toDateTimeString(),
             'check_in_at' => $apply->check_in_at?->toDateTimeString(),
             'check_out_at' => $apply->check_out_at?->toDateTimeString(),

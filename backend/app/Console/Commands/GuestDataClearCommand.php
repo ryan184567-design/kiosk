@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Api\Guest\Models\GuestDataClearSetting;
+use App\Api\Guest\Services\GuestIdService;
 use Illuminate\Console\Command;
 use App\Console\Commands\Concerns\SelectsSite;
 use App\Support\Hq\HqPresence;
@@ -62,6 +63,12 @@ class GuestDataClearCommand extends Command
 
         $query->chunkById(200, function ($applies) use (&$total, $forceDelete, $connection) {
             // 一批一個交易：主檔與訪客明細要一起成功或一起退回
+            // 身分證資料（密文與加密影像檔）不論軟刪除或永久刪除，到期一律實體清除；查看日誌依稽核需求保留
+            $idPurged = app(GuestIdService::class)->purgeByApplyIds($applies->pluck('id')->all());
+            if ($idPurged > 0) {
+                Log::info('訪客身分證資料到期清除', ['count' => $idPurged]);
+            }
+
             $connection->transaction(function () use ($applies, &$total, $forceDelete) {
                 foreach ($applies as $apply) {
                     if ($forceDelete) {

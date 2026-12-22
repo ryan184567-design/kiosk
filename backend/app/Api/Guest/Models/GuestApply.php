@@ -16,6 +16,7 @@ use App\Api\Guest\Support\GuestCompanyContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class GuestApply extends Model
@@ -94,6 +95,12 @@ class GuestApply extends Model
     public function guests(): HasMany
     {
         return $this->hasMany(Guest::class, 'guest_applies_id');
+    }
+
+    /** 身分證資料（總開關開啟且訪客機有傳時才有；只含脫敏值與密文） */
+    public function idDocument(): HasOne
+    {
+        return $this->hasOne(GuestIdDocument::class, 'guest_applies_id');
     }
 
     /** 受訪公司（門牌），含已軟刪除的門牌，避免歷史預約單顯示不出公司 */

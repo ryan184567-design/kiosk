@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Api\Guest\Controllers\GuestApplyController;
 use App\Api\Guest\Controllers\GuestApprovalController;
 use App\Api\Guest\Controllers\GuestRecordController;
+use App\Api\Guest\Controllers\GuestIdController;
 use App\Api\Guest\Controllers\GuestReportController;
 use App\Api\Guest\Controllers\GuestClearController;
 use App\Api\Guest\Controllers\GuestSlotController;
@@ -64,7 +65,13 @@ Route::middleware(['module:guest', 'jwt.auth', EnsureGuestCompanyScope::class])-
         Route::middleware('permission.api:api.guest.recordStats')->get('/stats', [GuestRecordController::class, 'recordStats']);
         Route::middleware('permission.api:api.guest.records')->get('/', [GuestRecordController::class, 'records']);
         Route::middleware('permission.api:api.guest.recordShow')->get('/{id}', [GuestRecordController::class, 'recordShow'])->whereNumber('id');
+        // 身分證明文／影像：解密後回傳並寫查看日誌；權限碼只給 admin 端口角色，不發給公司端口
+        Route::middleware('permission.api:api.guest.idInfo')->get('/{id}/id-info', [GuestIdController::class, 'idInfo'])->whereNumber('id');
+        Route::middleware('permission.api:api.guest.idImage')->get('/{id}/id-image', [GuestIdController::class, 'idImage'])->whereNumber('id');
     });
+
+    // 身分證資料查看日誌
+    Route::middleware('permission.api:api.guest.idViewLogs')->get('id-view-logs', [GuestIdController::class, 'idViewLogs']);
 
     // 訪客資料清除設定
     Route::prefix('clear')->group(function () {

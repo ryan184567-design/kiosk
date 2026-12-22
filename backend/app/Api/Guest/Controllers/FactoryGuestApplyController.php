@@ -14,8 +14,10 @@ use App\Api\Guest\Models\Guest;
 use App\Api\Guest\Models\GuestApply;
 use App\Api\Guest\Models\GuestSlot;
 use App\Api\Guest\Models\GuestKioskReconnect;
+use App\Api\Guest\Middleware\EnsureKioskId;
 
 use App\Api\Guest\Services\GuestApplyService;
+use App\Api\Guest\Services\GuestIdService;
 use App\Api\Guest\Services\GuestSlotService;
 
 use App\Support\Api\Concerns\PaginationHelper;
@@ -161,25 +163,44 @@ class FactoryGuestApplyController extends BaseApiController
      * 請求內容必須帶 `kiosk_id`（訪客機編號，例 `KIOSK-01`），未帶或格式錯誤回 422。
      * 訪客在訪客機報到後，寫入登錄的欄位資訊，並回傳門禁卡號與訪客人數
      * 查無資料（預約單查詢不到，狀態不符、證件櫃使用中）回 404。
+     * 身分證留存受總開關 `GUEST_ID_STORE_ENABLED` 控制：關閉（預設）時 `guest_id_number`、`guest_id_image` 一律忽略、不落地，接口照常成功；
+     * 開啟時姓名、號碼加密並另存脫敏值，影像加密後存檔，影像不合法（非 base64／JPEG／PNG、超過大小）回 422。
      * @api-request-field kiosk_id string 訪客機編號，必填，例 KIOSK-01～KIOSK-04；英數字、底線、連字號，最多 32 字，未帶或格式錯誤回 422
      * @api-request-field id int 預約單ID
      * @api-request-field slot int 證件櫃ID
      * @api-request-field guest_name string 證件人名稱
      * @api-request-field consent_form int 訪客同意書
-     * @api-request-example {"kiosk_id":"KIOSK-01","id": 1, "slot": 2, "consent_form": 1, "guest_name": "王大明"}
+     * @api-request-field guest_id_number string 證件人身分證號，選填，最長 20 字。系統加密留存，列表只顯示脫敏值
+     * @api-request-field guest_id_image string 身分證影像（JPEG／PNG）的 base64 字串，選填，可帶 data URL 前綴；解碼後上限由 GUEST_ID_IMAGE_MAX_KB 決定（預設 1024 KB），系統加密後存檔
+     * @api-request-example {"kiosk_id":"KIOSK-01","id": 1, "slot": 2, "consent_form": 1, "guest_name": "王大明", "guest_id_number": "F128264419", "guest_id_image": "/9j/4AAQSkZJRgABAQEB..."}
      * @api-response-field data.id int 預約單ID
      * @api-response-field data.reservation_id string 預約單號
      * @api-response-field data.guest_count int 訪客人數
      * @api-response-field data.access_card_no string 門禁卡號
      */
-    public function done(Request $request, GuestApplyService $service)
+    public function done(Request $request, GuestApplyService $service, GuestIdService $ids)
     {
         $data = $this->validateInput($request, [
             'id' => 'required|int',
             'slot' => 'required|int',
             'guest_name' => 'required|string|max:100',
             'consent_form' => 'required|int|max:1',
+            'guest_id_number' => 'nullable|string|max:20',
+            // 字元數先粗略擋（base64 約為原始大小的 4/3），精確大小與格式由 GuestIdService 解碼後再檢查
+            'guest_id_image' => 'nullable|string|max:'.GuestIdService::maxBase64Length(),
         ]);
+
+        // 先驗證並加密身分證資料（總開關關閉時為 null）；影像不合法就在報到前回 422，不會報到到一半
+        try {
+            $idDoc = $ids->prepare(
+                $data['guest_name'],
+                $data['guest_id_number'] ?? null,
+                $data['guest_id_image'] ?? null,
+                EnsureKioskId::of($request),
+            );
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
 
         try {
             $apply = $service->checkDone(
@@ -187,9 +208,14 @@ class FactoryGuestApplyController extends BaseApiController
                 $data['slot'],
                 $data['consent_form'],
                 $data['guest_name'],
+                $idDoc,
             );
         } catch (RuntimeException $e) {
+            $ids->discard($idDoc);
             return $this->failFromService($e);
+        } catch (\Throwable $e) {
+            $ids->discard($idDoc);
+            throw $e;
         }
 
         return $this->success($this->presentDone($apply), 201);
@@ -414,13 +440,15 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-request-field data[].guest_name string 證件人名稱
      * @api-request-field data[].consent_form int 訪客同意書
      * @api-request-field data[].check_in_at string 報到時間，例: 2026-12-01 11:08:12
+     * @api-request-field data[].guest_id_number string 證件人身分證號，選填，規則同 /api/factory/guest/done
+     * @api-request-field data[].guest_id_image string 身分證影像 base64，選填，規則同 /api/factory/guest/done；收到後立即加密存檔，離線佇列不保留明文
      * @api-request-example {"kiosk_id":"KIOSK-01","data":[{"reservation_id": "GA202612010001","card_number":"1234588888","slot": 2, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "王大明"},{"reservation_id": "GK2026120100011","card_number":"1234588889", "slot": 3, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "李小華"}]}
      * @api-response-field data.id int 預約單ID
      * @api-response-field data.reservation_id string 預約單號
      * @api-response-field data.guest_count int 訪客人數
      * @api-response-field data.access_card_no string 門禁卡號
      */
-    public function doneOffline(Request $request, GuestApplyService $service)
+    public function doneOffline(Request $request, GuestApplyService $service, GuestIdService $ids)
     {
         $data = $this->validateInput($request, [
             'kiosk_id' => 'required|string',
@@ -430,10 +458,23 @@ class FactoryGuestApplyController extends BaseApiController
             'data.*.guest_name' => 'required|string|max:100',
             'data.*.consent_form' => 'required|int|max:1',
             'data.*.check_in_at' => 'required|date_format:Y-m-d H:i:s',
+            'data.*.guest_id_number' => 'nullable|string|max:20',
+            'data.*.guest_id_image' => 'nullable|string|max:'.GuestIdService::maxBase64Length(),
         ]);
 
         try {
             foreach($data['data'] as $item){
+                // 離線佇列（guest_kiosk_reconnect.json_file）不可留身分證明文：這裡就加密，佇列只存密文與加密檔路徑
+                $idDoc = $ids->prepare(
+                    $item['guest_name'],
+                    $item['guest_id_number'] ?? null,
+                    $item['guest_id_image'] ?? null,
+                    $data['kiosk_id'],
+                );
+                unset($item['guest_id_number'], $item['guest_id_image']);
+                if ($idDoc !== null) {
+                    $item['id_doc'] = $idDoc;
+                }
 
                 $kioskId = $data['kiosk_id'];
                 $event_type = GuestKioskReconnect::TYPE_CHECK_IN;

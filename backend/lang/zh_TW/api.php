@@ -179,6 +179,13 @@ return [
         ],
     ],
 
+    'guest_id' => [
+        'not_found' => '找不到此訪客的身分證資料。',
+        'image_invalid' => '身分證影像不是合法的 base64 JPEG／PNG 圖片。',
+        'image_too_large' => '身分證影像超過大小限制（:max KB）。',
+        'decrypt_failed' => '身分證資料解密失敗，請聯絡系統管理員檢查加密金鑰設定。',
+    ],
+
     'guest_kiosk' => [
         'kiosk_id_missing' => '缺少訪客機編號 kiosk_id（例 KIOSK-01）：GET 放在 query string，POST 放在請求內容',
         'kiosk_id_invalid' => '訪客機編號格式錯誤，只能使用英數字、底線、連字號，最多 32 字',

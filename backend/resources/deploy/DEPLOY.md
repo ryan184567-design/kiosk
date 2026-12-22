@@ -59,6 +59,24 @@ composer install --no-interaction --optimize-autoloader --no-dev
 **請勿刪除或搬動**，否則所有模塊會被視為未開通，log 會出現 `單站模式找不到模塊開通清單` 的警告。
 （舊版部署包放在 `storage/app/site_modules.php`，新位置存在時以新位置為準，舊檔可保留不需處理。）
 
+### 訪客身分證留存（個資法）
+
+訪客機掃描身分證後，系統可加密留存姓名、號碼與影像。**預設關閉**，要開啟需在 `.env` 設定：
+
+| 設定 | 說明 |
+|---|---|
+| `GUEST_ID_STORE_ENABLED` | 總開關，`true` 才留存；`false` 時訪客機傳來的身分證欄位一律忽略、不落地 |
+| `GUEST_ID_ENCRYPT_KEY` | AES-256-GCM 專用金鑰。產生：`php -r "echo 'base64:'.base64_encode(random_bytes(32));"` |
+| `GUEST_ID_ENCRYPT_PREVIOUS_KEYS` | 輪替金鑰時放舊金鑰（逗號分隔），舊資料仍可解密 |
+| `GUEST_ID_IMAGE_MAX_KB` | 影像大小上限（解碼後），預設 1024 |
+
+- **金鑰遺失＝已留存資料永久無法解密。** 請把金鑰另外備份，不要和資料庫備份放在同一處；也不要與 `APP_KEY` 混用。
+- 加密影像存在 `storage/app/private/uploads/guest_id_images/`，不在 `public` 之下，網址無法直接存取；該目錄請納入備份與權限控管。
+- 查看姓名／身分證號／影像的權限碼為 `api.guest.idInfo`、`api.guest.idImage`，查看日誌為 `api.guest.idViewLogs`，
+  只授權給後台（admin 端口）必要角色；執行 `php artisan permission:sync-api` 登記權限碼。
+- 到期清除：既有「訪客資料清除設定」排程（`guest:data-clear`）會一併實體刪除身分證密文與加密影像檔；查看日誌依稽核需求保留。
+- 更新程式後需執行資料庫遷移（新增 `guest_id_documents`、`guest_id_view_logs`）。
+
 ## 4. `storage/` 與目錄權限
 
 首次完整包已附 `storage/` 空目錄骨架；更新包不含 `storage/`，沿用現場既有目錄。

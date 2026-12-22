@@ -371,9 +371,9 @@ class GuestApplyService
     /**
      * 訪客報到後資料寫入與回傳
      */
-    public function checkDone(int $id, int $slot, int $consentForm, string $guest_name)
+    public function checkDone(int $id, int $slot, int $consentForm, string $guest_name, ?array $idDoc = null)
     {
-        $apply = DB::connection('site_current')->transaction(function () use ($id, $slot, $consentForm, $guest_name) {
+        $apply = DB::connection('site_current')->transaction(function () use ($id, $slot, $consentForm, $guest_name, $idDoc) {
             // 先鎖預約單，避免同一筆被同時報到兩次
             $apply = GuestApply::query()->lockForUpdate()->find($id);
             if (! $apply) {
@@ -435,6 +435,11 @@ class GuestApplyService
                 'access_card_no' => $card->card_number,
                 'check_guest_name' => $guest_check
             ]);
+
+            // 身分證資料（已加密、脫敏；總開關關閉時 $idDoc 為 null）與報到同一個交易寫入
+            if ($idDoc !== null) {
+                app(GuestIdService::class)->persist($apply->id, $idDoc);
+            }
 
             $card = AccessCard::query()->where('card_number', $card->card_number)->first();
             $card->update([
@@ -648,6 +653,7 @@ class GuestApplyService
                         (int) ($p['consent_form'] ?? 0),
                         (string) ($p['guest_name'] ?? ''),
                         (string) $p['check_in_at'],
+                        is_array($p['id_doc'] ?? null) ? $p['id_doc'] : null,
                     );
                 }
 
@@ -757,11 +763,11 @@ class GuestApplyService
     /**
      * 訪客報到後資料寫入與回傳
      */
-    public function checkDoneOffline(string $reservation_id, string $card_number, int $slot, int $consentForm, string $guest_name, string $check_in_at): void
+    public function checkDoneOffline(string $reservation_id, string $card_number, int $slot, int $consentForm, string $guest_name, string $check_in_at, ?array $idDoc = null): void
     {
         $alreadyCheckedIn = false;
 
-        $apply = DB::connection('site_current')->transaction(function () use ($reservation_id, $slot, $consentForm, $guest_name, $check_in_at, $card_number, &$alreadyCheckedIn) {
+        $apply = DB::connection('site_current')->transaction(function () use ($reservation_id, $slot, $consentForm, $guest_name, $check_in_at, $card_number, $idDoc, &$alreadyCheckedIn) {
             // 先鎖預約單，避免同一筆被同時報到兩次
             $apply = GuestApply::query()->lockForUpdate()->where("reservation_id", $reservation_id)->first();
 
@@ -820,6 +826,10 @@ class GuestApplyService
                 'check_guest_name' => $guest_check
             ]);
 
+            if ($idDoc !== null) {
+                app(GuestIdService::class)->persist($apply->id, $idDoc);
+            }
+
             AccessCardLog::query()->create([
                 'card_number' => $card_number,
                 'guest_applies_id' => $apply->id,
@@ -831,6 +841,8 @@ class GuestApplyService
 
         //
         if ($alreadyCheckedIn) {
+            // 重跑視為成功，但這次沒有寫入身分證資料，離線時預先寫出的加密影像檔要清掉避免殘留
+            app(GuestIdService::class)->discard($idDoc);
             return;
         }
 
