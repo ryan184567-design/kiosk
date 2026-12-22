@@ -10,6 +10,7 @@ Description: 稽核既有角色授權紀錄是否逾越 7.1「授權上限」規
 namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\SelectsSite;
+use App\Support\Hq\HqPresence;
 use App\Support\Permission\Models\Permission;
 use App\Api\Role\Models\Role;
 use Illuminate\Console\Command;
@@ -38,7 +39,7 @@ class PermissionAuditCeilingCommand extends Command
 
     public function handle(): int
     {
-        if (! $this->resolveSiteOrFail()) {
+        if (! $this->resolveSiteOrFail() && HqPresence::available()) {
             return self::FAILURE;
         }
 

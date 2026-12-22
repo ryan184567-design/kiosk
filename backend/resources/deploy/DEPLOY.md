@@ -91,6 +91,16 @@ php artisan migrate --path=database/sites/{{site_code}}/migrations --force   # �
 遷移，不會清空資料；仍建議先在測試庫驗證。另外，正式部署**不要**執行 `migrate:fresh` 或
 `db:seed`（baseline seed 會重建初始帳號／模組授權，需自行確認影響，見開發庫 DEVELOP.MD 6.6）。
 
+遷移完成後（全新空庫，或更新包新增了 API），請同步權限碼目錄；後台「角色管理」的權限勾選樹
+讀的就是 `permissions` 資料表，沒有同步就只會看到空的端口節點、無法勾選任何權限：
+
+```bash
+php artisan permission:sync-api
+php artisan permission:sync-web
+```
+
+（單站模式不需要 `--site`。）
+
 ## 6. 前端建置（Node.js）
 
 部署包含前端原始碼與 `package.json`／`package-lock.json`，但**不含 `node_modules/`**，也不保證附帶編譯產物

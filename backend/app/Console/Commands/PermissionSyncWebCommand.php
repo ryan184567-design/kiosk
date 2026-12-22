@@ -10,6 +10,7 @@ Description: 同步 Web 權限模板，見 README 18.2 第 8-9 項、18.2.1。
 namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\SelectsSite;
+use App\Support\Hq\HqPresence;
 use App\Support\Permission\Models\Permission;
 use App\Api\Role\Models\Role;
 use App\Api\User\Models\User;
@@ -34,7 +35,7 @@ class PermissionSyncWebCommand extends Command
 
     public function handle(): int
     {
-        if (! $this->resolveSiteOrFail()) {
+        if (! $this->resolveSiteOrFail() && HqPresence::available()) {
             return self::FAILURE;
         }
 

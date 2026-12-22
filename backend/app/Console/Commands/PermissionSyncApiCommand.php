@@ -10,6 +10,7 @@ Description: 掃描 app/Api 下所有 Controller 的 @api-xxxx 標註，同步�
 namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\SelectsSite;
+use App\Support\Hq\HqPresence;
 use App\Hq\SiteModule\Models\Module;
 use App\Support\Permission\Models\Permission;
 use App\Api\Role\Models\Role;
@@ -35,7 +36,7 @@ class PermissionSyncApiCommand extends Command
 
     public function handle(): int
     {
-        if (! $this->resolveSiteOrFail()) {
+        if (! $this->resolveSiteOrFail() && HqPresence::available()) {
             return self::FAILURE;
         }
 
@@ -53,7 +54,7 @@ class PermissionSyncApiCommand extends Command
                 continue;
             }
 
-            if (! Module::query()->where('code', $moduleCode)->exists()) {
+            if (HqPresence::available() && ! Module::query()->where('code', $moduleCode)->exists()) {
                 // 見 6.9 第 4 點：不可靜默略過。
                 $this->error("模塊未登記於 modules 主表，中斷：{$moduleCode}（{$file}）");
 
