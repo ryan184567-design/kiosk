@@ -193,6 +193,24 @@ php artisan package:discover
 
 ## 9. 後續維護
 
+**一鍵更新（建議）**：覆蓋更新包後，在程式目錄執行：
+
+```powershell
+.\scripts\update-site.ps1        # Windows
+./scripts/update-site.sh         # Linux
+```
+
+它會依序完成第 2、4、5、6、7 節（依賴、目錄、遷移、權限、前端建置、快取），任一步失敗就中止，不會動 `.env`、`storage/`、上傳檔案。
+
+| 參數（Linux 寫成 `--first`） | 用途 |
+| --- | --- |
+| `-First` | 全新現場第一次部署 |
+| `-Maintenance` | 更新期間自動進出維護模式 |
+| `-Dedicated` | 前台建置模式為 `dedicated` |
+| `-SkipBuild` | 沒改前端，略過建置 |
+
+備份與驗收仍需人工。舊版部署包沒有 `scripts/`，請從新的更新包複製腳本過去一次。
+
 - 更新程式碼時，請主站匯出此站的**更新包**（`site:package {{site_code}} --type=update`，見開發庫 README.MD 6.4），
   先備份現場資料庫與程式目錄，再把更新包覆蓋到現場程式目錄。更新包不含 `.env`、`storage/`、`public/uploads`，
   覆蓋時不會動到現場設定與上傳檔案；**不要用首次完整包更新**（它的 `.env` 會換掉現場的 `APP_KEY`／JWT 密鑰）。

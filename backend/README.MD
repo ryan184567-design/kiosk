@@ -223,7 +223,33 @@ SPA dev server 已用 proxy 轉發 `/api`（可用 `VUE_DEV_API_PROXY` 覆寫）
 
 ### 4.5 拉取更新後（git pull 之後）
 
-同事更新了程式碼，你 `git pull` 之後，依序執行下面的步驟。不確定對方改了什麼時，就全部跑一次，重複執行不會有副作用。
+同事更新了程式碼，你 `git pull` 之後，**直接跑一支腳本就好**，不需要記下面的指令：
+
+```powershell
+.\scripts\update-dev.ps1              # Windows：日常更新（套件、遷移、權限、前端、快取全包）
+.\scripts\update-dev.ps1 -Pull        # 連 git pull 一起做
+```
+
+```bash
+./scripts/update-dev.sh               # Linux／macOS，功能相同
+./scripts/update-dev.sh --pull
+```
+
+| 參數（Linux 寫成 `--seed`、`--skip-build`） | 用途 |
+| --- | --- |
+| `-Seed` | 對方改了 `SiteBaselineSeeder` 時加上 |
+| `-SkipBuild` | 只改後端，不重建前端 |
+| `-Sites 1,2,3` | 權限同步涵蓋多個子站（預設 1） |
+| `-ForceDeps` | 強制重裝 composer／npm |
+
+其他參數：`-Admin`、`-SkipSwagger`、`-Cache`、`-Only Db,Perm`，用法見腳本開頭說明。
+Linux 版的 `--sites=1,2,3`、`--only=db,perm` 要用等號。
+
+- 任一步驟失敗就中止；重複執行沒有副作用。
+- 只能用在多站環境（`MULTI_SITE_ENABLED=true`）。
+- 下面是腳本內部的手動步驟，要單獨跑某一步時才看。
+
+<details><summary>腳本內部的手動步驟（參考）</summary>
 
 **步驟 1：安裝新的套件**（`composer.lock`／`package-lock.json` 有變動時）
 
@@ -267,6 +293,8 @@ php artisan optimize:clear
 > ```powershell
 > php artisan site:migrate --all --seed=Database\Seeders\SiteBaselineSeeder
 > ```
+
+</details>
 
 ### 4.6 維護、排程與測試
 
@@ -673,6 +701,42 @@ php artisan up
 - 主站後台也能輸出：子站列表的「輸出更新包」，或子站詳細頁「單站部署輸出」選擇類型。
 - 只有建置完成（`ready`）、且已開通模塊的依賴都滿足的子站才能匯出。
 
+**一鍵腳本（建議）**
+
+```powershell
+# 主站（開發庫）：匯出更新包（vendor_a=站代碼，2=site_id，用來先驗證遷移）
+.\scripts\package-site.ps1 vendor_a 2
+
+# 現場：覆蓋更新包後執行
+.\scripts\update-site.ps1        # Windows
+./scripts/update-site.sh         # Linux
+```
+
+主站在 Linux 時，匯出改用 `./scripts/package-site.sh vendor_a 2`（參數 `--type=full`、`--output=路徑`）。
+
+匯出參數（`package-site.ps1`）：
+
+| 參數 | 用途 |
+| --- | --- |
+| `-Type full` | 匯出首次完整包（會要求確認） |
+| `-Output D:\deploy\x` | 指定輸出位置 |
+
+現場參數（Linux 為 `--first`、`--skip-build` 這種寫法）：
+
+| 參數 | 用途 |
+| --- | --- |
+| `-First` | 全新現場第一次部署 |
+| `-Maintenance` | 更新期間自動進出維護模式 |
+| `-Dedicated` | 前台為獨立建置（Tier 3） |
+| `-SkipBuild` | 沒改前端，省時間 |
+
+注意：
+
+- 腳本不會動 `.env`、`storage/`、上傳檔案，也不會跑 `migrate:fresh`／`db:seed`。
+- 備份與驗收要人工做。
+- 舊現場沒有腳本：第一次手動複製 `update-site.ps1`／`.sh` 過去，之後更新包會自動帶。
+- 下面的手動步驟是腳本內部做的事，出問題要單步排查時才看。
+
 **首次部署**：匯出首次完整包，複製到現場後照包內 `DEPLOY.md` 依序執行（調整 `.env` 的 `DB_*`／`APP_URL` → `composer install` → 目錄權限 → 遷移 → 前端建置 → 快取）。
 
 **更新現場**
@@ -680,7 +744,7 @@ php artisan up
 1. 匯出更新包，檢查包內該站客製化、模塊清單（`bootstrap/site_modules.php`）與 `DEPLOY.md`。
 2. 安排維護時段，備份現場資料庫與程式目錄。若現場有人直接改過客製化檔案，先把修改合併回開發庫，否則會被更新包的同名檔案蓋掉。
 3. 進入維護模式（`php artisan down`），再把更新包覆蓋到現場程式目錄。
-4. 在現場執行：
+4. 在現場執行 `.\scripts\update-site.ps1`（Linux 為 `./scripts/update-site.sh`）；或手動依序執行：
 
    ```powershell
    composer install --no-interaction --optimize-autoloader --no-dev

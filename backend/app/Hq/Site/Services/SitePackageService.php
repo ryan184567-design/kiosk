@@ -74,6 +74,9 @@ class SitePackageService
         // 現場工程師也能從它看出有哪些可調整的設定（原本只給五行 .env.package
         // 提示，結果是現場得自己拼一份殘缺的 .env，缺 APP_KEY 直接起不來）。
         '.env.example',
+        // 現場一鍵更新腳本（只帶現場用的兩支，開發用的 update-dev／package-site 不帶）
+        'scripts/update-site.ps1',
+        'scripts/update-site.sh',
     ];
 
     // 部署包類型，見 DEVELOP.MD 6.8 第 8 點：
