@@ -18,7 +18,13 @@
               查看證件
             </el-button>
           </div>
-          <div class="rcd__line"><LineIcon name="id-card" />{{ visitor.guest_id_number || '—' }}</div>
+          <div class="rcd__line"><LineIcon name="id-card" />
+            {{
+                visitor.guest_id_type === 'passport'
+                ? visitor.passport_number || '—'
+                : visitor.guest_id_number || '—'
+            }}
+          </div>
           <div class="rcd__line"><LineIcon name="office" />{{ visitor.company_name || '—' }}</div>
           <div class="rcd__line"><LineIcon name="phone" />{{ visitor.phone || '—' }}</div>
           <div class="rcd__line"><LineIcon name="user" />{{ reasonLabel(row.visit_reason) }}</div>
@@ -151,12 +157,10 @@ watch(
       const data = result.data;
 
       nameId.value = {
-        ...(data?.guest_name != null && data.guest_name !== ''
-          ? { guest_name: data.guest_name }
-          : {}),
-        ...(data?.guest_id_number != null && data.guest_id_number !== ''
-          ? { guest_id_number: data.guest_id_number }
-          : {}),
+        ...(data?.guest_name ? { guest_name: data.guest_name } : {}),
+        ...(data?.guest_id_type ? { guest_id_type: data.guest_id_type } : {}),
+        ...(data?.guest_id_number ? { guest_id_number: data.guest_id_number } : {}),
+        ...(data?.passport_number ? { passport_number: data.passport_number } : {}),
       };
     } catch (error) {
       console.error('讀取訪客姓名與身分證號失敗：', error);

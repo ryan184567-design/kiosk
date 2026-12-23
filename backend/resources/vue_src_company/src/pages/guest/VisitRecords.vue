@@ -90,8 +90,16 @@
               {{ row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
             </template>
           </el-table-column>
-          <el-table-column label="身分證字號" width="110">
-            <template #default="{ row }">{{ row.id_number_masked || '—' }}</template>
+          <el-table-column label="證件號碼" width="110">
+            <template #default="{ row }">
+                {{
+                    {
+                        twid: row.id_number_masked,
+                        passport: row.passport_number_masked,
+                        insurance: row.passport_number_masked,
+                    }[row.guest_id_type] || '—'
+                }}
+            </template>
           </el-table-column>
           <el-table-column label="訪客公司" min-width="170">
             <template #default="{ row }">{{ row.guests?.[0]?.company_name || '—' }}</template>
