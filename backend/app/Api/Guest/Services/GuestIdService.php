@@ -41,17 +41,31 @@ class GuestIdService
      * 總開關關閉、或沒有任何身分證資料時回傳 null（欄位一律忽略）。
      * 先寫檔、後寫資料表：之後資料表交易失敗時，呼叫端要呼叫 discard() 清掉檔案。
      *
-     * @throws RuntimeException 影像不是合法 base64／JPEG／PNG 或超過大小上限（422）
+     * @throws RuntimeException 證件類型不合法、護照類型未帶護照號碼、影像不是合法 base64／JPEG／PNG 或超過大小上限（422）
      */
-    public function prepare(?string $guestName, ?string $idNumber, ?string $imageBase64, ?string $kioskId): ?array
+    public function prepare(?string $guestName, ?string $idType, ?string $idNumber, ?string $passportNumber, ?string $imageBase64, ?string $kioskId): ?array
     {
         if (! $this->enabled()) {
             return null;
         }
 
-        $idNumber = trim((string) $idNumber);
+        // 沒帶證件類型視為身分證（相容舊版訪客機）
+        $idType = trim((string) $idType) === '' ? GuestIdDocument::TYPE_TWID : trim((string) $idType);
+        if (! in_array($idType, GuestIdDocument::TYPES, true)) {
+            throw new RuntimeException(__('api.guest_id.type_invalid'));
+        }
+
+        // 號碼欄位依證件類型取用：護照用 passport_number，身分證／健保卡用 guest_id_number；不對應的欄位忽略
+        $isPassport = $idType === GuestIdDocument::TYPE_PASSPORT;
+        $idNumber = $isPassport ? '' : trim((string) $idNumber);
+        $passportNumber = $isPassport ? trim((string) $passportNumber) : '';
+        // 護照類型一定要有護照號碼（只傳影像也不行）
+        if ($isPassport && $passportNumber === '') {
+            throw new RuntimeException(__('api.guest_id.passport_number_required'));
+        }
+
         $imageBase64 = trim((string) $imageBase64);
-        if ($idNumber === '' && $imageBase64 === '') {
+        if ($idNumber === '' && $passportNumber === '' && $imageBase64 === '') {
             return null;
         }
 
@@ -63,10 +77,13 @@ class GuestIdService
         }
 
         $attrs = [
+            'guest_id_type' => $idType,
             'guest_name_masked' => GuestIdCrypto::maskName($guestName),
             'guest_name_enc' => GuestIdCrypto::encryptText($guestName),
-            'guest_id_number_masked' => GuestIdCrypto::maskIdNumber($idNumber),
-            'guest_id_number_enc' => GuestIdCrypto::encryptText($idNumber),
+            'guest_id_number_masked' => $idNumber !== '' ? GuestIdCrypto::maskIdNumber($idNumber) : null,
+            'guest_id_number_enc' => $idNumber !== '' ? GuestIdCrypto::encryptText($idNumber) : null,
+            'passport_number_masked' => $passportNumber !== '' ? GuestIdCrypto::maskIdNumber($passportNumber) : null,
+            'passport_number_enc' => $passportNumber !== '' ? GuestIdCrypto::encryptText($passportNumber) : null,
             'image_path' => null,
             'image_mime' => null,
             'image_size' => null,
@@ -115,22 +132,34 @@ class GuestIdService
      */
     public function info(int $applyId, ?User $user, ?string $ip, ?string $userAgent): array
     {
-        [$apply, $doc] = $this->locate($applyId, GuestIdViewLog::ACTION_INFO, ['guest_name', 'guest_id_number'], $user, $ip, $userAgent);
+        $fields = ['guest_name'];
+        // 日誌欄位依這筆資料實際有的號碼欄位記錄
+        $docPeek = GuestIdDocument::query()->where('guest_applies_id', $applyId)->first(['guest_id_number_enc', 'passport_number_enc']);
+        if ($docPeek?->guest_id_number_enc !== null) {
+            $fields[] = 'guest_id_number';
+        }
+        if ($docPeek?->passport_number_enc !== null) {
+            $fields[] = 'passport_number';
+        }
+
+        [$apply, $doc] = $this->locate($applyId, GuestIdViewLog::ACTION_INFO, $fields, $user, $ip, $userAgent);
 
         try {
             $result = [
                 'id' => $apply->id,
                 'reservation_id' => $apply->reservation_id,
+                'guest_id_type' => $doc->guest_id_type,
                 'guest_name' => GuestIdCrypto::decryptText($doc->guest_name_enc),
-                'guest_id_number' => GuestIdCrypto::decryptText($doc->guest_id_number_enc),
+                'guest_id_number' => $doc->guest_id_number_enc !== null ? GuestIdCrypto::decryptText($doc->guest_id_number_enc) : null,
+                'passport_number' => $doc->passport_number_enc !== null ? GuestIdCrypto::decryptText($doc->passport_number_enc) : null,
             ];
         } catch (\DomainException $e) {
-            $this->writeLog($user, $apply, GuestIdViewLog::ACTION_INFO, ['guest_name', 'guest_id_number'], GuestIdViewLog::RESULT_ERROR, $ip, $userAgent);
+            $this->writeLog($user, $apply, GuestIdViewLog::ACTION_INFO, $fields, GuestIdViewLog::RESULT_ERROR, $ip, $userAgent);
             Log::error('訪客身分證資料解密失敗', ['guest_applies_id' => $applyId, 'error' => $e->getMessage()]);
             throw new \DomainException(__('api.guest_id.decrypt_failed'), 0, $e);
         }
 
-        $this->writeLog($user, $apply, GuestIdViewLog::ACTION_INFO, ['guest_name', 'guest_id_number'], GuestIdViewLog::RESULT_SUCCESS, $ip, $userAgent);
+        $this->writeLog($user, $apply, GuestIdViewLog::ACTION_INFO, $fields, GuestIdViewLog::RESULT_SUCCESS, $ip, $userAgent);
 
         return $result;
     }

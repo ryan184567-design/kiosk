@@ -181,6 +181,8 @@ return [
 
     'guest_id' => [
         'not_found' => '找不到此訪客的身分證資料。',
+        'passport_number_required' => '證件類型為護照（passport）時，passport_number 為必填。',
+        'type_invalid' => '證件類型只能是 twid（身分證）、passport（護照）、insurance（健保卡）。',
         'image_invalid' => '身分證影像不是合法的 base64 JPEG／PNG 圖片。',
         'image_too_large' => '身分證影像超過大小限制（:max KB）。',
         'decrypt_failed' => '身分證資料解密失敗，請聯絡系統管理員檢查加密金鑰設定。',

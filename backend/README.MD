@@ -217,7 +217,7 @@ SPA dev server 已用 proxy 轉發 `/api`（可用 `VUE_DEV_API_PROXY` 覆寫）
 | 產生 API 文件 | `php artisan swagger:generate --pretty` |
 
 - API 文件產生後在 `/docs`（內部）、`/docs/partner`（第三方）、`/docs/hq`（主站）。
-- `.env` 的 `API_DOCS_ENABLED=false` 可關閉所有 `/docs` 路徑（回應 404）；預設為 `true`。變更後需重建設定快取（`php artisan config:cache`，或先 `php artisan config:clear`）。
+- `.env` 的 `API_DOCS_ENABLED=false` 可關閉所有 `/docs` 路徑（回應 404）；預設為 `false`（出於安全考量；開發環境需要時才在 `.env` 設為 `true`）。變更後需重建設定快取（`php artisan config:cache`，或先 `php artisan config:clear`）。
 - `@api-*` 標註有缺漏時，`swagger:generate` 與 `permission:sync-api` 會**直接報錯中斷**，訊息會指出是哪支 Controller。
 - `@api-portal` 標了資料庫裡沒有的端口，也會報錯中斷（例如「@api-portal 標註了不存在的端口：company」，處理方式見 4.5）。
 

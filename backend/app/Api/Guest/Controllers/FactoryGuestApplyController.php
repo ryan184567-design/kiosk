@@ -170,9 +170,11 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-request-field slot int 證件櫃ID
      * @api-request-field guest_name string 證件人名稱
      * @api-request-field consent_form int 訪客同意書
-     * @api-request-field guest_id_number string 證件人身分證號，選填，最長 20 字。系統加密留存，列表只顯示脫敏值
+     * @api-request-field guest_id_type string 證件類型，選填：twid（身分證，預設）、passport（護照）、insurance（健保卡）；其他值回 422
+     * @api-request-field guest_id_number string 證件號碼，選填，最長 20 字，twid／insurance 使用。系統加密留存，列表只顯示脫敏值
+     * @api-request-field passport_number string 護照號碼，最長 30 字，guest_id_type 為 passport 時必填（未帶回 422）。系統加密留存，列表只顯示脫敏值
      * @api-request-field guest_id_image string 身分證影像（JPEG／PNG）的 base64 字串，選填，可帶 data URL 前綴；解碼後上限由 GUEST_ID_IMAGE_MAX_KB 決定（預設 1024 KB），系統加密後存檔
-     * @api-request-example {"kiosk_id":"KIOSK-01","id": 1, "slot": 2, "consent_form": 1, "guest_name": "王大明", "guest_id_number": "F128264419", "guest_id_image": "/9j/4AAQSkZJRgABAQEB..."}
+     * @api-request-example {"kiosk_id":"KIOSK-01","id": 1, "slot": 2, "consent_form": 1, "guest_name": "王大明", "guest_id_type": "twid", "guest_id_number": "F128264419", "guest_id_image": "/9j/4AAQSkZJRgABAQEB..."}
      * @api-response-field data.id int 預約單ID
      * @api-response-field data.reservation_id string 預約單號
      * @api-response-field data.guest_count int 訪客人數
@@ -185,7 +187,9 @@ class FactoryGuestApplyController extends BaseApiController
             'slot' => 'required|int',
             'guest_name' => 'required|string|max:100',
             'consent_form' => 'required|int|max:1',
+            'guest_id_type' => 'nullable|string|max:20',
             'guest_id_number' => 'nullable|string|max:20',
+            'passport_number' => 'nullable|string|max:30',
             // 字元數先粗略擋（base64 約為原始大小的 4/3），精確大小與格式由 GuestIdService 解碼後再檢查
             'guest_id_image' => 'nullable|string|max:'.GuestIdService::maxBase64Length(),
         ]);
@@ -194,7 +198,9 @@ class FactoryGuestApplyController extends BaseApiController
         try {
             $idDoc = $ids->prepare(
                 $data['guest_name'],
+                $data['guest_id_type'] ?? null,
                 $data['guest_id_number'] ?? null,
+                $data['passport_number'] ?? null,
                 $data['guest_id_image'] ?? null,
                 EnsureKioskId::of($request),
             );
@@ -440,7 +446,9 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-request-field data[].guest_name string 證件人名稱
      * @api-request-field data[].consent_form int 訪客同意書
      * @api-request-field data[].check_in_at string 報到時間，例: 2026-12-01 11:08:12
-     * @api-request-field data[].guest_id_number string 證件人身分證號，選填，規則同 /api/factory/guest/done
+     * @api-request-field data[].guest_id_type string 證件類型，選填，規則同 /api/factory/guest/done
+     * @api-request-field data[].guest_id_number string 證件號碼，選填，規則同 /api/factory/guest/done
+     * @api-request-field data[].passport_number string 護照號碼，guest_id_type 為 passport 時必填，規則同 /api/factory/guest/done
      * @api-request-field data[].guest_id_image string 身分證影像 base64，選填，規則同 /api/factory/guest/done；收到後立即加密存檔，離線佇列不保留明文
      * @api-request-example {"kiosk_id":"KIOSK-01","data":[{"reservation_id": "GA202612010001","card_number":"1234588888","slot": 2, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "王大明"},{"reservation_id": "GK2026120100011","card_number":"1234588889", "slot": 3, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "李小華"}]}
      * @api-response-field data.id int 預約單ID
@@ -458,7 +466,9 @@ class FactoryGuestApplyController extends BaseApiController
             'data.*.guest_name' => 'required|string|max:100',
             'data.*.consent_form' => 'required|int|max:1',
             'data.*.check_in_at' => 'required|date_format:Y-m-d H:i:s',
+            'data.*.guest_id_type' => 'nullable|string|max:20',
             'data.*.guest_id_number' => 'nullable|string|max:20',
+            'data.*.passport_number' => 'nullable|string|max:30',
             'data.*.guest_id_image' => 'nullable|string|max:'.GuestIdService::maxBase64Length(),
         ]);
 
@@ -467,11 +477,13 @@ class FactoryGuestApplyController extends BaseApiController
                 // 離線佇列（guest_kiosk_reconnect.json_file）不可留身分證明文：這裡就加密，佇列只存密文與加密檔路徑
                 $idDoc = $ids->prepare(
                     $item['guest_name'],
+                    $item['guest_id_type'] ?? null,
                     $item['guest_id_number'] ?? null,
+                    $item['passport_number'] ?? null,
                     $item['guest_id_image'] ?? null,
                     $data['kiosk_id'],
                 );
-                unset($item['guest_id_number'], $item['guest_id_image']);
+                unset($item['guest_id_type'], $item['guest_id_number'], $item['passport_number'], $item['guest_id_image']);
                 if ($idDoc !== null) {
                     $item['id_doc'] = $idDoc;
                 }

@@ -69,6 +69,7 @@ class FactoryGuestIdTest extends FactoryTestCase
                 'database/migrations/2026_11_27_150000_add_guest_company_portal_tables.php',
                 'database/migrations/2026_11_30_143300_add_check_guest_name_to_guest_applies_table.php',
                 'database/migrations/2026_12_22_100000_create_guest_id_documents_table.php',
+                'database/migrations/2026_12_23_100000_add_id_type_and_passport_to_guest_id_documents_table.php',
             ]),
         ]);
     }
@@ -321,6 +322,105 @@ class FactoryGuestIdTest extends FactoryTestCase
         $this->assertStringNotContainsString(substr($b64, 0, 40), $queued);
         $this->assertStringContainsString('id_doc', $queued);
         $this->assertCount(1, $this->encFiles());
+    }
+
+    public function test_護照類型脫敏並加密護照號碼且可解密(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [$bin, $b64] = $this->fakeJpeg();
+
+        // 護照類型：只取 passport_number；同時誤傳的 guest_id_number 要被忽略
+        $this->done($this->bearer($app, $key), $apply, $slot, [
+            'guest_id_type' => 'passport', 'passport_number' => '312345678', 'guest_id_number' => 'F128264419', 'guest_id_image' => $b64,
+        ])->assertStatus(201);
+
+        $doc = GuestIdDocument::query()->where('guest_applies_id', $apply->id)->firstOrFail();
+        $this->assertSame('passport', $doc->guest_id_type);
+        $this->assertSame('31*****78', $doc->passport_number_masked);
+        $this->assertNull($doc->guest_id_number_masked);
+        $this->assertNull($doc->guest_id_number_enc);
+
+        $raw = json_encode(DB::table('guest_id_documents')->first(), JSON_UNESCAPED_UNICODE);
+        $this->assertStringNotContainsString('312345678', $raw);
+        $this->assertStringNotContainsString('F128264419', $raw);
+
+        $this->adminHttp();
+        $this->getJson("/api/guest/records/{$apply->id}/id-info")
+            ->assertOk()
+            ->assertJsonPath('data.guest_id_type', 'passport')
+            ->assertJsonPath('data.passport_number', '312345678')
+            ->assertJsonPath('data.guest_id_number', null)
+            ->assertJsonPath('data.guest_name', '王小明');
+
+        // 日誌只記實際查看的欄位
+        $log = GuestIdViewLog::query()->where('action', 'view_info')->firstOrFail();
+        $this->assertSame(['guest_name', 'passport_number'], $log->fields);
+
+        $this->getJson("/api/guest/records/{$apply->id}")->assertOk()
+            ->assertJsonPath('data.id_type', 'passport')
+            ->assertJsonPath('data.passport_number_masked', '31*****78')
+            ->assertJsonPath('data.id_number_masked', null);
+
+        $res = $this->getJson("/api/guest/records/{$apply->id}/id-image")->assertOk();
+        $this->assertSame($bin, base64_decode($res->json('data.image_base64')));
+    }
+
+    public function test_健保卡使用證件號碼欄位且預設類型為身分證(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_type' => 'insurance', 'guest_id_number' => '123456789012'])->assertStatus(201);
+
+        $doc = GuestIdDocument::query()->firstOrFail();
+        $this->assertSame('insurance', $doc->guest_id_type);
+        $this->assertSame('12********12', $doc->guest_id_number_masked);
+        $this->assertNull($doc->passport_number_enc);
+
+        // 沒帶類型 → twid
+        [$apply2, $slot2] = [$this->makeApply('22222222'), GuestSlot::query()->create(['name' => 'A02', 'status' => GuestSlot::STATUS_FREE])];
+        DB::table('access_cards')->insert(['card_number' => '1234588889', 'access_number' => 2, 'person_id' => 'V002', 'status' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $this->done($this->bearer($app, $key), $apply2, $slot2, ['guest_id_number' => 'A123456789'])->assertStatus(201);
+        $this->assertSame('twid', GuestIdDocument::query()->where('guest_applies_id', $apply2->id)->value('guest_id_type'));
+    }
+
+    public function test_無效證件類型回422且不報到(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_type' => 'driver', 'guest_id_number' => 'F128264419'])->assertStatus(422);
+
+        $this->assertSame(GuestApply::STATUS_NOTIFIED, $apply->fresh()->reservation_status);
+    }
+
+    public function test_護照類型沒帶護照號碼回422且不報到(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [, $b64] = $this->fakeJpeg();
+        $h = $this->bearer($app, $key);
+
+        // 沒帶、空白、只帶影像或只帶身分證號，都不算
+        foreach ([[], ['passport_number' => '   '], ['guest_id_image' => $b64], ['guest_id_number' => 'F128264419']] as $extra) {
+            $this->done($h, $apply, $slot, ['guest_id_type' => 'passport'] + $extra)->assertStatus(422);
+        }
+
+        $this->assertSame(GuestApply::STATUS_NOTIFIED, $apply->fresh()->reservation_status);
+        $this->assertSame(0, GuestIdDocument::query()->count());
+        $this->assertSame([], $this->encFiles());
+    }
+
+    public function test_總開關關閉時護照欄位同樣被忽略(): void
+    {
+        config(['guest.id_store_enabled' => false]);
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_type' => 'driver', 'passport_number' => '312345678'])->assertStatus(201);
+
+        $this->assertSame(0, GuestIdDocument::query()->count());
     }
 
     /** 後台路由：略過 JWT／權限碼（另有專屬測試），以假登入者直接打 HTTP，驗證控制器與路由本身 */

@@ -28,7 +28,7 @@ class GuestIdController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/records/{id}/id-info
      * @api-tag GuestRecord
-     * @api-summary 查看訪客身分證姓名與號碼（解密）
+     * @api-summary 查看訪客證件姓名與號碼（解密）
      * @api-description
      * 取得單筆訪客記錄留存的證件人姓名與身分證號明文。**每次呼叫都會寫入查看日誌**（誰、何時、IP、查看哪一筆的哪些欄位）。
      * 只有 admin 端口、且被授權 `api.guest.idInfo` 的角色可用，公司端口一律回 404。
@@ -37,8 +37,10 @@ class GuestIdController extends BaseApiController
      * @api-no-request-body
      * @api-response-field data.id int 預約單ID
      * @api-response-field data.reservation_id string 預約單號
+     * @api-response-field data.guest_id_type string 證件類型 twid／passport／insurance
      * @api-response-field data.guest_name string 證件人姓名（明文）
-     * @api-response-field data.guest_id_number string 身分證號（明文）
+     * @api-response-field data.guest_id_number string 身分證／健保卡號（明文），護照類型為 null
+     * @api-response-field data.passport_number string 護照號碼（明文），非護照類型為 null
      */
     public function idInfo(int $id, Request $request, GuestIdService $service)
     {
