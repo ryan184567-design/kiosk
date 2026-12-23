@@ -6,7 +6,7 @@ Description: 訪客管理模組的 API 呼叫封裝（預約、審核、門牌�
 ***************************************** */
 import { authFetch } from '../stores/auth';
 import { failureMessage, postJson, putJson, request } from './http';
-import { adaptListItem, adaptRecordDetail, adaptReportDay, adaptReportOverview, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, countMatching, filterByVisitReason, hasVisitReason, mergeStatusResults, normalizeStatuses, sumGuestCount } from './guestAdapter';
+import { adaptListItem, adaptRecordDetail, adaptRecordDetailNameId, adaptRecordDetailIdCard, adaptReportDay, adaptReportOverview, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, countMatching, filterByVisitReason, hasVisitReason, mergeStatusResults, normalizeStatuses, sumGuestCount } from './guestAdapter';
 import { PENDING_STATUSES, REJECTED_STATUS } from '../pages/guest/constants';
 import { todayString, weekRange } from '../pages/guest/format';
 // 把查詢參數轉成網址：略過空值，陣列用 key[]=a&key[]=b 的寫法。
@@ -196,6 +196,18 @@ export async function fetchVisitRecordDetail(id){
   const result = await request(`/api/guest/records/${id}`, { headers: { Accept: 'application/json' } });
   if(!result.ok)return result;
   return{ ...result, data: adaptRecordDetail(result.data) };
+}
+// 單筆訪客記錄詳細資料（右側面板用）：身分證、訪客姓名
+export async function fetchVisitRecordDetailNameId(id){
+  const result = await request(`/api/guest/records/${id}/id-info`, { headers: { Accept: 'application/json' } });
+  if(!result.ok)return result;
+  return{ ...result, data: adaptRecordDetailNameId(result.data) };
+}
+// 單筆訪客記錄詳細資料（右側面板用）：身分證(圖片)
+export async function fetchVisitRecordDetailIdCard(id){
+  const result = await request(`/api/guest/records/${id}/id-image`, { headers: { Accept: 'application/json' } });
+  if(!result.ok)return result;
+  return{ ...result, data: adaptRecordDetailIdCard(result.data) };
 }
 // 訪客記錄頁統計卡片：{ today, week, month, completed, today_trend, week_trend, month_trend }。
 export async function fetchVisitSummary(){

@@ -234,3 +234,19 @@ export function adaptReportDay(row) {
     remark: '',
   };
 }
+
+// 返回身分證圖檔
+export function adaptRecordDetailIdCard(row) {
+  return {
+    mime: row.mime,
+    image_base64: row.image_base64,
+  };
+}
+
+// 返回身分證字號與姓名
+export function adaptRecordDetailNameId(row) {
+  return {
+    guest_name: row.guest_name,
+    guest_id_number: row.guest_id_number,
+  };
+}

@@ -78,6 +78,9 @@
         <el-table v-loading="loading" :data="rows" class="vrc__table" row-key="id" highlight-current-row :current-row-key="currentId" empty-text="沒有符合條件的訪客記錄" :default-sort="{ prop: 'visit_at', order: 'descending' }" @current-change="handleCurrentChange" @sort-change="handleSortChange">
           <el-table-column type="index" label="序號" width="64" :index="indexMethod" />
           <!-- 預設新到舊(後端本來的順序)；只在新到舊／舊到新之間切換，排序由 api/guest.js 的 fetchVisitRecords 處理。 -->
+          <el-table-column label="預約單號" width="160">
+            <template #default="{ row }">{{ row.reservation_id || '—' }}</template>
+          </el-table-column>
           <el-table-column label="來訪時間" prop="visit_at" width="160" sortable="custom" :sort-orders="['descending', 'ascending']">
             <template #default="{ row }">{{ formatDate(row.visit_date) }} {{ row.visit_start_time }}</template>
           </el-table-column>
@@ -86,6 +89,9 @@
             <template #default="{ row }">
               {{ row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
             </template>
+          </el-table-column>
+          <el-table-column label="身分證字號" width="110">
+            <template #default="{ row }">{{ row.id_number_masked || '—' }}</template>
           </el-table-column>
           <el-table-column label="公司名稱" min-width="170">
             <template #default="{ row }">{{ row.guests?.[0]?.company_name || '—' }}</template>

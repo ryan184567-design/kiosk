@@ -11,9 +11,14 @@
       <div class="rcd__profile">
         <div class="rcd__profile-body">
           <div class="rcd__name">
-            {{ visitor.name || '—' }}
+            {{ visitor.guest_name  || '—' }}
             <el-tag :type="status.type" size="small">{{ status.label }}</el-tag>
+            <el-button type="primary" link size="small" :disabled="!row" :loading="loadingIdCard" @click="handleViewIdCard" >
+              <el-icon><Picture /></el-icon>
+              查看證件
+            </el-button>
           </div>
+          <div class="rcd__line"><LineIcon name="id-card" />{{ visitor.guest_id_number || '—' }}</div>
           <div class="rcd__line"><LineIcon name="office" />{{ visitor.company_name || '—' }}</div>
           <div class="rcd__line"><LineIcon name="phone" />{{ visitor.phone || '—' }}</div>
           <div class="rcd__line"><LineIcon name="user" />{{ reasonLabel(row.visit_reason) }}</div>
@@ -49,6 +54,11 @@
       </el-button>
     </div>
   </aside>
+  <el-dialog v-model="idCardVisible" title="訪客證件" width="650px" :close-on-click-modal="true" destroy-on-close>
+    <div class="id-card-preview">
+      <img v-if="idCardImage" :src="idCardImage" alt="訪客證件" />
+    </div>
+  </el-dialog>
 </template>
 <script setup>
 /* *****************************************
@@ -57,11 +67,15 @@ Author: Callum
 Date: 2026-11-19
 Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印由父層處理（2026-11-27 拿掉「編輯」：後端沒有修改訪客記錄的 API）。
 ***************************************** */
-import { computed, watch } from 'vue';
+import { computed, watch, ref } from 'vue';
 import { RECORD_STATUS } from '../constants';
+import { ElMessage } from 'element-plus';
 import { formatClock, formatDate } from '../format';
 import { useVisitReasons } from '../useVisitReasons';
 import LineIcon from './LineIcon.vue';
+import { Picture } from '@element-plus/icons-vue';
+import { fetchVisitRecordDetailIdCard } from '../../../api/guest';
+import { fetchVisitRecordDetailNameId } from '../../../api/guest';
 
 const { reasonLabel } = useVisitReasons();
 const props = defineProps({
@@ -71,7 +85,16 @@ const props = defineProps({
 });
 const emit = defineEmits(['close', 'print', 'leave']);
 // 詳細資料顯示第一位來訪者。
-const visitor = computed(() => props.row?.guests?.[0] || {});
+const nameId = ref({});
+const visitor = computed(() => {
+  const original = props.row?.guests?.[0] || {};
+
+  return {
+    ...original,
+    ...nameId.value,
+  };
+});
+// const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
 // 已選取且尚未離場時才可按離場（若你的業務規則是「在場中」才可離場，可再依 status 調整）。
 const canLeave = computed(() => Boolean(props.row) && !props.row?.check_out_at && ![50, 60, 70].includes(Number(props.row?.reservation_status)));
@@ -79,6 +102,68 @@ const canLeave = computed(() => Boolean(props.row) && !props.row?.check_out_at &
 function formatDateTime(value) {
   return value ? `${formatDate(value)} ${formatClock(value)}` : '—';
 }
+
+const idCardVisible = ref(false);
+const idCardImage = ref('');
+const loadingIdCard = ref(false);
+async function handleViewIdCard() {
+  if (!props.row?.id || loadingIdCard.value) return;
+
+  loadingIdCard.value = true;
+
+  try {
+    const result = await fetchVisitRecordDetailIdCard(props.row.id);
+
+    if (!result.ok) {
+      ElMessage.error(result.message || '證件讀取失敗');
+      return;
+    }
+
+    const data = result.data;
+
+    if (!data?.image_base64) {
+      ElMessage.warning('目前沒有證件照片');
+      return;
+    }
+
+    idCardImage.value = `data:${data.mime};base64,${data.image_base64}`;
+    idCardVisible.value = true;
+
+  } catch (error) {
+    ElMessage.error('證件讀取失敗');
+  } finally {
+    loadingIdCard.value = false;
+  }
+}
+
+watch(
+  () => props.row?.id,
+  async (id) => {
+    nameId.value = {};
+
+    if (!id) return;
+
+    try {
+      const result = await fetchVisitRecordDetailNameId(id);
+
+      if (!result.ok) return;
+
+      const data = result.data;
+
+      nameId.value = {
+        ...(data?.guest_name != null && data.guest_name !== ''
+          ? { guest_name: data.guest_name }
+          : {}),
+        ...(data?.guest_id_number != null && data.guest_id_number !== ''
+          ? { guest_id_number: data.guest_id_number }
+          : {}),
+      };
+    } catch (error) {
+      console.error('讀取訪客姓名與身分證號失敗：', error);
+    }
+  },
+  { immediate: true }
+);
 </script>
 <style scoped>
 .rcd{
@@ -212,5 +297,17 @@ function formatDateTime(value) {
 .rcd__close i{
   display: flex;
   font-size: 14px;
+}
+.rcd__name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rcd__name-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 </style>
