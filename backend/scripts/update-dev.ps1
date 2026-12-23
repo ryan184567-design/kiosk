@@ -11,6 +11,8 @@
   .\scripts\update-dev.ps1                 # 日常更新（拉完程式碼後直接跑）
   .\scripts\update-dev.ps1 -Pull           # 先 git pull 再更新
   .\scripts\update-dev.ps1 -Seed           # 同時重跑 SiteBaselineSeeder（對方改了端口/選單分組/字典時）
+  .\scripts\update-dev.ps1 -SkipDbSeed     # 不執行預設 db:seed（預設每次都會執行，多站模式 = 主站 HqDatabaseSeeder）
+  .\scripts\update-dev.ps1 -SeedClass 'Database\Seeders\DemoSeeder'   # 範例/自訂 seeder（沒掛在 DatabaseSeeder 的）
   .\scripts\update-dev.ps1 -SkipBuild      # 只改後端，不重建前端（省時間）
   .\scripts\update-dev.ps1 -Sites 1,2,3    # 權限同步要涵蓋多個子站
   .\scripts\update-dev.ps1 -Only Db,Perm   # 只跑指定階段
@@ -22,7 +24,9 @@ param(
     [switch]$SkipDeps,             # 完全跳過套件安裝
     [switch]$SkipBuild,            # 跳過前端建置
     [switch]$SkipSwagger,          # 跳過 swagger:generate
-    [switch]$Seed,                 # 重跑 SiteBaselineSeeder
+    [switch]$Seed,                 # 重跑 SiteBaselineSeeder（所有子站）
+    [switch]$SkipDbSeed,           # 不執行預設 php artisan db:seed（不加此參數＝每次都會執行）
+    [string[]]$SeedClass = @(),    # 額外的子站 seeder 類別（範例資料等沒掛在 DatabaseSeeder 的），可多個
     [switch]$Cache,                # 最後改為 config/route/view:cache（開發環境預設只清除不快取）
     [int[]]$Sites = @(1),          # 權限／swagger 要同步的子站 site_id
     [string]$Admin = 'admin',      # 權限併入哪個帳號的角色
@@ -83,6 +87,16 @@ if (Test-Stage 'Db') {
         Invoke-Step '重跑 SiteBaselineSeeder（端口、選單分組、設定項、字典）' {
             php artisan site:migrate --all '--seed=Database\Seeders\SiteBaselineSeeder'
         }
+    }
+}
+
+# 預設 db:seed（DatabaseSeeder）與額外 seeder
+if ((Test-Stage 'Db') -and -not $SkipDbSeed) {
+    Invoke-Step '預設 db:seed（DatabaseSeeder → 多站模式為主站 HqDatabaseSeeder）' { php artisan db:seed --force }
+}
+if (Test-Stage 'Db') {
+    foreach ($cls in $SeedClass) {
+        Invoke-Step "所有子站 seed：$cls" { php artisan site:migrate --all "--seed=$cls" }
     }
 }
 

@@ -13,6 +13,8 @@
   .\scripts\update-site.ps1 -Dedicated       # 前台為 dedicated 建置（Tier 3）
   .\scripts\update-site.ps1 -Maintenance     # 更新期間進入維護模式
   .\scripts\update-site.ps1 -SkipBuild       # 沒改前端時省時間
+  .\scripts\update-site.ps1 -DbSeed         # 執行預設 db:seed（DatabaseSeeder → SiteBaselineSeeder）
+  .\scripts\update-site.ps1 -SeedClass 'Database\Seeders\DemoSeeder'   # 明確指定要跑的 seeder
 #>
 [CmdletBinding()]
 param(
@@ -21,7 +23,9 @@ param(
     [switch]$Maintenance,   # 更新期間 artisan down / up
     [switch]$SkipDeps,
     [switch]$SkipBuild,
-    [switch]$SkipPermission
+    [switch]$SkipPermission,
+    [switch]$DbSeed,             # 執行預設 php artisan db:seed（不加此參數＝不會執行）
+    [string[]]$SeedClass = @()   # 明確指定要跑的 seeder（不加此參數＝不會執行，見 DEPLOY.md 第 5 點）
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,6 +74,14 @@ Invoke-Step '補齊 storage 目錄骨架' { php artisan site:storage-init }
 Invoke-Step '公版資料庫遷移' { php artisan migrate --force }
 if ($siteCode -and (Test-Path "database/sites/$siteCode/migrations")) {
     Invoke-Step "站點 $siteCode 專屬遷移" { php artisan migrate "--path=database/sites/$siteCode/migrations" --force }
+}
+
+# 3.1 只跑明確指定的 seeder（正式環境預設不 seed，baseline seed 會重建初始帳號／模組授權）
+if ($DbSeed) {
+    Invoke-Step '預設 db:seed（DatabaseSeeder）' { php artisan db:seed --force }
+}
+foreach ($cls in $SeedClass) {
+    Invoke-Step "執行 seeder：$cls" { php artisan db:seed "--class=$cls" --force }
 }
 
 # 4. 權限碼目錄（單站模式不需要 --site）

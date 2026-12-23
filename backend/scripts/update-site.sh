@@ -8,19 +8,23 @@
 #   ./scripts/update-site.sh --dedicated     前台為 dedicated 建置（Tier 3）
 #   ./scripts/update-site.sh --maintenance   更新期間進入維護模式
 #   ./scripts/update-site.sh --skip-build    沒改前端時省時間
+#   --db-seed                                    執行預設 db:seed（不加此參數＝不會執行）
+#   --seed-class='Database\Seeders\DemoSeeder'  明確指定要跑的 seeder（可帶多次；不加＝不會執行）
 #   其他：--skip-deps、--skip-permission
 set -euo pipefail
 
-FIRST=0; DEDICATED=0; MAINT=0; SKIP_DEPS=0; SKIP_BUILD=0; SKIP_PERM=0
+SEED_CLASSES=(); DB_SEED=0; FIRST=0; DEDICATED=0; MAINT=0; SKIP_DEPS=0; SKIP_BUILD=0; SKIP_PERM=0
 for arg in "$@"; do
   case "$arg" in
     --first) FIRST=1 ;;
+    --db-seed) DB_SEED=1 ;;
+    --seed-class=*) SEED_CLASSES+=("${arg#*=}") ;;
     --dedicated) DEDICATED=1 ;;
     --maintenance) MAINT=1 ;;
     --skip-deps) SKIP_DEPS=1 ;;
     --skip-build) SKIP_BUILD=1 ;;
     --skip-permission) SKIP_PERM=1 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "未知參數：$arg" >&2; exit 2 ;;
   esac
 done
@@ -63,6 +67,11 @@ if [ -n "$SITE_CODE" ] && [ -d "database/sites/$SITE_CODE/migrations" ]; then
   step "站點 $SITE_CODE 專屬遷移"
   php artisan migrate --path="database/sites/$SITE_CODE/migrations" --force
 fi
+
+if [ "$DB_SEED" = 1 ]; then step "預設 db:seed（DatabaseSeeder）"; php artisan db:seed --force; fi
+for cls in "${SEED_CLASSES[@]+"${SEED_CLASSES[@]}"}"; do
+  step "執行 seeder：$cls"; php artisan db:seed --class="$cls" --force
+done
 
 if [ "$SKIP_PERM" = 0 ]; then
   step "同步 API 權限";  php artisan permission:sync-api

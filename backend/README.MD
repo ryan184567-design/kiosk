@@ -237,7 +237,9 @@ SPA dev server 已用 proxy 轉發 `/api`（可用 `VUE_DEV_API_PROXY` 覆寫）
 
 | 參數（Linux 寫成 `--seed`、`--skip-build`） | 用途 |
 | --- | --- |
-| `-Seed` | 對方改了 `SiteBaselineSeeder` 時加上 |
+| `-Seed` | 重跑所有子站的 `SiteBaselineSeeder`（端口、選單分組、字典有改時） |
+| `-SkipDbSeed` | 不執行預設 `db:seed`（Linux：`--skip-db-seed`） |
+| `-SeedClass 類別` | 跑額外的 seeder（範例資料等沒掛在 `DatabaseSeeder` 的），可帶多個 |
 | `-SkipBuild` | 只改後端，不重建前端 |
 | `-Sites 1,2,3` | 權限同步涵蓋多個子站（預設 1） |
 | `-ForceDeps` | 強制重裝 composer／npm |
@@ -245,8 +247,19 @@ SPA dev server 已用 proxy 轉發 `/api`（可用 `VUE_DEV_API_PROXY` 覆寫）
 其他參數：`-Admin`、`-SkipSwagger`、`-Cache`、`-Only Db,Perm`，用法見腳本開頭說明。
 Linux 版的 `--sites=1,2,3`、`--only=db,perm` 要用等號。
 
+範例資料的 seeder 因為沒掛在 `DatabaseSeeder`，裸跑 `db:seed` 不會執行，要明確指定類別：
+
+```powershell
+.\scripts\update-dev.ps1 -SeedClass 'Database\Seeders\DemoSeeder'     # 對所有子站執行
+```
+
+```bash
+./scripts/update-dev.sh --seed-class='Database\Seeders\DemoSeeder'
+```
+
 - 任一步驟失敗就中止；重複執行沒有副作用。
 - 只能用在多站環境（`MULTI_SITE_ENABLED=true`）。
+- **每次更新都會執行預設 `php artisan db:seed`**（多站模式 = 主站 `HqDatabaseSeeder`）；不想跑就加 `-SkipDbSeed`。
 - 下面是腳本內部的手動步驟，要單獨跑某一步時才看。
 
 <details><summary>腳本內部的手動步驟（參考）</summary>
@@ -732,7 +745,7 @@ php artisan up
 
 注意：
 
-- 腳本不會動 `.env`、`storage/`、上傳檔案，也不會跑 `migrate:fresh`／`db:seed`。
+- 腳本不會動 `.env`、`storage/`、上傳檔案，不會跑 `migrate:fresh`；現場腳本**不加參數就不會 seed**；要 seed 請加 `-DbSeed`（預設 `db:seed`）或 `-SeedClass 類別`（Linux：`--db-seed`、`--seed-class=類別`）。
 - 備份與驗收要人工做。
 - 舊現場沒有腳本：第一次手動複製 `update-site.ps1`／`.sh` 過去，之後更新包會自動帶。
 - 下面的手動步驟是腳本內部做的事，出問題要單步排查時才看。

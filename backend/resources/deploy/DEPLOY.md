@@ -208,6 +208,8 @@ php artisan package:discover
 | `-Maintenance` | 更新期間自動進出維護模式 |
 | `-Dedicated` | 前台建置模式為 `dedicated` |
 | `-SkipBuild` | 沒改前端，略過建置 |
+| `-DbSeed` | 執行預設 `db:seed`（單站為 `SiteBaselineSeeder`；不加此參數就不會執行） |
+| `-SeedClass 類別` | 明確指定要跑的 seeder（不加此參數就不會執行） |
 
 備份與驗收仍需人工。舊版部署包沒有 `scripts/`，請從新的更新包複製腳本過去一次。
 

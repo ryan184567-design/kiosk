@@ -6,6 +6,8 @@
 #   ./scripts/update-dev.sh                  日常更新
 #   ./scripts/update-dev.sh --pull           先 git pull 再更新
 #   ./scripts/update-dev.sh --seed           重跑 SiteBaselineSeeder
+#   ./scripts/update-dev.sh --skip-db-seed   不執行預設 db:seed（預設每次都會執行，多站模式 = 主站 HqDatabaseSeeder）
+#   ./scripts/update-dev.sh --seed-class='Database\Seeders\DemoSeeder'   範例/自訂 seeder（可重複帶多次）
 #   ./scripts/update-dev.sh --skip-build     只改後端，不重建前端
 #   ./scripts/update-dev.sh --sites=1,2,3    權限同步涵蓋多個子站（預設 1）
 #   ./scripts/update-dev.sh --only=db,perm   只跑指定階段（deps,db,perm,build,cache）
@@ -13,6 +15,7 @@
 set -euo pipefail
 
 PULL=0; FORCE_DEPS=0; SKIP_DEPS=0; SKIP_BUILD=0; SKIP_SWAGGER=0; SEED=0; CACHE=0
+DB_SEED=1; SEED_CLASSES=()
 SITES="1"; ADMIN="admin"; ONLY=""
 for arg in "$@"; do
   case "$arg" in
@@ -22,11 +25,13 @@ for arg in "$@"; do
     --skip-build) SKIP_BUILD=1 ;;
     --skip-swagger) SKIP_SWAGGER=1 ;;
     --seed) SEED=1 ;;
+    --skip-db-seed) DB_SEED=0 ;;
+    --seed-class=*) SEED_CLASSES+=("${arg#*=}") ;;
     --cache) CACHE=1 ;;
     --sites=*) SITES="${arg#*=}" ;;
     --admin=*) ADMIN="${arg#*=}" ;;
     --only=*) ONLY=",${arg#*=}," ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "未知參數：$arg" >&2; exit 2 ;;
   esac
 done
@@ -68,6 +73,17 @@ if stage db; then
     step "重跑 SiteBaselineSeeder"
     php artisan site:migrate --all '--seed=Database\Seeders\SiteBaselineSeeder'
   fi
+fi
+
+# 預設 db:seed（DatabaseSeeder）與額外 seeder
+if stage db && [ "$DB_SEED" = 1 ]; then
+  step "預設 db:seed（DatabaseSeeder → 多站模式為主站 HqDatabaseSeeder）"
+  php artisan db:seed --force
+fi
+if stage db; then
+  for cls in "${SEED_CLASSES[@]+"${SEED_CLASSES[@]}"}"; do
+    step "所有子站 seed：$cls"; php artisan site:migrate --all "--seed=$cls"
+  done
 fi
 
 # 3. 模塊／選單／權限／API 文件（必須在遷移之後）
