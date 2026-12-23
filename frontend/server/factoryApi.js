@@ -13,6 +13,7 @@
 //   FACTORY_TIMEOUT     單次請求逾時秒數（預設 10）
 import crypto from 'node:crypto'
 import { Router } from 'express'
+import { applyIdCardFields, stripIdCard } from './idcardFields.js'
 import { logger } from './logger.js'
 import { isOnline, reportFailure, reportSuccess } from './network.js'
 
@@ -242,8 +243,11 @@ export const isNetworkError = (err) => err instanceof FactoryError && (err.statu
  * @param {ReturnType<typeof import('./offlineData.js').createOfflineData>} [opts.offlineData]
  *   離線資料。連不到後端時優先由它以本機資料回應（查預約、證件櫃、無預約登記、報到；離場一律回錯誤請洽櫃台），
  *   不處理的才走離線暫存
+ * @param {() => ({ getScan: Function, dropScan: Function } | null)} [opts.getScanner]
+ *   證件掃描服務：報到（POST /guest/done）時依前端的 id_card 附上完整證號與證件影像（見 idcardFields.js）。
+ *   離線報到、離線暫存一律不保存證件資料。
  */
-export function createFactoryRouter({ offlineQueue, offlineData } = {}) {
+export function createFactoryRouter({ offlineQueue, offlineData, getScanner } = {}) {
   const router = Router()
 
   router.use(async (req, res) => {
@@ -251,6 +255,16 @@ export function createFactoryRouter({ offlineQueue, offlineData } = {}) {
       return res.status(404).json({ status: false, error_code: 404, error_message: `API 不存在：${req.method} ${req.originalUrl}` })
     }
     const started = Date.now()
+    // 證件資料：送後端的內容另外組（onlineBody），req.body 移除 id_card 後才交給離線處理與暫存
+    let onlineBody = req.body
+    let scanId = null
+    if (req.method === 'POST' && req.path === '/guest/done') {
+      const r = applyIdCardFields(req.body, getScanner?.())
+      onlineBody = r.body
+      scanId = r.scanId
+      if (r.missing) logger.warning('Factory', '報到帶的證件掃描資料已過期或不存在，未附證號與證件影像')
+      req.body = stripIdCard(req.body)
+    }
     const queueable = offlineQueue?.canQueue(req.method, req.path)
     const queueIt = (reason) => {
       const job = offlineQueue.enqueue(req.method, req.path, req.body || {}, reason)
@@ -276,13 +290,16 @@ export function createFactoryRouter({ offlineQueue, offlineData } = {}) {
     try {
       const r = await callFactory(req.method, req.path, {
         query: req.query,
-        body: req.method === 'GET' ? undefined : req.body || {},
+        body: req.method === 'GET' ? undefined : onlineBody || {},
       })
       const level = r.status >= 500 ? 'error' : r.status >= 400 ? 'warning' : 'info'
       logger[level]('Factory', `${req.method} ${req.path} → ${r.status}（${Date.now() - started} ms）`, {
         ...(r.status >= 400 && { error_code: r.data?.error_code, error_message: r.data?.error_message, trace_id: r.data?.trace_id }),
       })
-      if (r.status >= 200 && r.status < 300) offlineData?.remember(req.method, req.path, r.data)
+      if (r.status >= 200 && r.status < 300) {
+        offlineData?.remember(req.method, req.path, r.data)
+        if (scanId) getScanner?.()?.dropScan(scanId)
+      }
       res.status(r.status).json(r.data)
     } catch (err) {
       if (isNetworkError(err)) {

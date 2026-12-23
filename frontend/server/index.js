@@ -3,9 +3,13 @@
 import dotenv from 'dotenv'
 import express from 'express'
 import fs from 'node:fs'
+import http from 'node:http'
+import https from 'node:https'
 import os from 'node:os'
 import path from 'node:path'
 import { attachRealtime } from './realtime.js'
+import { loadCertificate, readHttpsConfig } from './https.js'
+import { readRemoteConfig, remoteAccessMiddleware } from './remoteAccess.js'
 import { printBadge } from './printer/index.js'
 import { createSettingsRouter } from './settingsRoutes.js'
 import { getScanner, startScanner } from './idscanner/index.js'
@@ -40,6 +44,9 @@ if (!hasDist) {
 const app = express()
 app.disable('x-powered-by')
 
+// 其他電腦的連線限制：本機永遠允許；其他電腦依 REMOTE_ACCESS / REMOTE_ALLOW_IPS（見 server/remoteAccess.js）
+app.use(remoteAccessMiddleware)
+
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() })
 })
@@ -69,9 +76,10 @@ const SCAN_ERROR_STATUS = {
   TIMEOUT: 504,
   NO_DATA: 422,
 }
-app.post('/api/idcard/scan', async (req, res) => {
+app.post('/api/idcard/scan', express.json(), async (req, res) => {
   try {
-    const card = await getScanner().scanNow()
+    // docType：訪客在身份驗證頁選擇的證件類型（twid / passport），未帶則沿用目前設定
+    const card = await getScanner().scanNow(req.body?.docType)
     res.json({ ok: true, card })
   } catch (err) {
     res
@@ -140,7 +148,7 @@ app.get('/api/ads/playlist', (req, res) => {
 app.use('/ads-media', express.static(ADS_FILES_DIR, { immutable: true, maxAge: '30d', fallthrough: false, index: false }))
 
 // 後端訪客機 API 代理（本機保管 App 密鑰並換取 token，見 server/factoryApi.js）
-app.use('/api/factory', express.json(), createFactoryRouter({ offlineQueue, offlineData }))
+app.use('/api/factory', express.json(), createFactoryRouter({ offlineQueue, offlineData, getScanner }))
 
 // 不存在的 API 回傳 JSON 404（不要落到 SPA fallback 回傳 index.html）
 app.use('/api', (req, res) => res.status(404).json({ ok: false, message: `API 不存在：${req.method} ${req.originalUrl}` }))
@@ -180,21 +188,84 @@ app.use((err, _req, res, next) => {
   res.status(err.status || err.statusCode || 500).send(err.status === 404 ? 'Not Found' : 'Error')
 })
 
-const server = app.listen(PORT, HOST, () => {
-  console.log(`[visitor-front] ${new Date().toISOString()} server started (bind ${HOST}:${PORT})`)
-  // 0.0.0.0 / :: 只是「監聽所有網卡」，瀏覽器無法直接開啟，改列出可訪問的網址
-  const isAnyHost = HOST === '0.0.0.0' || HOST === '::'
-  console.log(`  Local:   http://${isAnyHost ? 'localhost' : HOST}:${PORT}`)
-  if (PUBLIC_HOST) {
-    console.log(`  Network: http://${PUBLIC_HOST}:${PORT}`)
-  } else if (isAnyHost) {
-    for (const ip of getLanIPs()) console.log(`  Network: http://${ip}:${PORT}`)
-  }
-  console.log(`  Staff:   http://${isAnyHost ? 'localhost' : HOST}:${PORT}/staff  （櫃台螢幕）`)
-  writeLog({ level: 'info', channel: 'App', message: `服務啟動 ${HOST}:${PORT}`, context: { hasDist } })
-})
+// HTTPS（見 server/https.js）：啟用且憑證可讀取時，所有網頁、API、即時同步都走 https（本機也是）；
+// http 只留在 127.0.0.1 提供 /health（啟動 / 重啟腳本的健康檢查），其他請求轉到 https://localhost:<HTTPS_PORT>
+// 憑證有問題時退回只提供 http
+const httpsConfig = readHttpsConfig()
+let tlsCert = null
+if (httpsConfig.enabled) {
+  const r = loadCertificate(httpsConfig)
+  if (r.ok) tlsCert = r
+  else logger.error('App', `HTTPS 未啟用，只提供 http：${r.reason}`)
+}
+const HTTP_HOST = tlsCert ? '127.0.0.1' : HOST
+const isAnyHost = HOST === '0.0.0.0' || HOST === '::'
 
-io = attachRealtime(server, { getNetworkStatus: networkPayload })
+// 啟用 HTTPS 時的 http：只回應 /health，其他一律 308 轉到 https（不經過任何 API，不會有明文資料）
+const redirectApp = (req, res) => {
+  if (req.url === '/health' || req.url.startsWith('/health?')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    return res.end(JSON.stringify({ status: 'ok', time: new Date().toISOString(), https: httpsConfig.port }))
+  }
+  res.writeHead(308, { Location: `https://localhost:${httpsConfig.port}${req.url}` })
+  res.end()
+}
+
+const onHttpListening = () => {
+  console.log(`[visitor-front] ${new Date().toISOString()} server started (bind ${HTTP_HOST}:${PORT})`)
+  if (tlsCert) {
+    console.log(`  http://127.0.0.1:${PORT} 只提供 /health，其他請求轉到 https`)
+  } else {
+    // 0.0.0.0 / :: 只是「監聽所有網卡」，瀏覽器無法直接開啟，改列出可訪問的網址
+    const localHost = isAnyHost ? 'localhost' : HOST
+    console.log(`  Local:   http://${localHost}:${PORT}`)
+    console.log(`  Staff:   http://${localHost}:${PORT}/staff  （櫃台螢幕）`)
+    printNetworkUrls('http', PORT)
+  }
+  writeLog({
+    level: 'info',
+    channel: 'App',
+    message: `服務啟動 http ${HTTP_HOST}:${PORT}${tlsCert ? `、https ${HOST}:${httpsConfig.port}` : ''}`,
+    context: { hasDist, remoteAccess: readRemoteConfig().enabled },
+  })
+}
+
+const server = http.createServer(tlsCert ? redirectApp : app).listen(PORT, HTTP_HOST, onHttpListening)
+
+let httpsServer = null
+if (tlsCert) {
+  httpsServer = https.createServer({ cert: tlsCert.cert, key: tlsCert.key }, app)
+  httpsServer.listen(httpsConfig.port, HOST, () => {
+    console.log(`[visitor-front] https started (bind ${HOST}:${httpsConfig.port})`)
+    console.log(`  Local:   https://localhost:${httpsConfig.port}`)
+    console.log(`  Staff:   https://localhost:${httpsConfig.port}/staff  （櫃台螢幕）`)
+    if (tlsCert.info) console.log(`  憑證:    ${tlsCert.info}`)
+    printNetworkUrls('https', httpsConfig.port)
+    logger.info('App', `HTTPS 已啟用 ${HOST}:${httpsConfig.port}`, { cert: tlsCert.info })
+  })
+  httpsServer.on('error', (err) => {
+    // https 啟動失敗（例如埠號被占用）：本機 http 改為正常提供服務，避免訪客機無法使用
+    console.error('[visitor-front] https failed to start:', err.message)
+    logger.error('App', `HTTPS 啟動失敗（${httpsConfig.port}）：${err.message}；本機改用 http://localhost:${PORT}`)
+    server.removeListener('request', redirectApp)
+    server.on('request', app)
+    io?.attach(server)
+  })
+}
+
+/** 列出其他電腦可用的網址 */
+function printNetworkUrls(scheme, port) {
+  if (!readRemoteConfig().enabled) {
+    console.log('  Network: 未開放其他電腦連線（REMOTE_ACCESS=off）')
+    return
+  }
+  if (PUBLIC_HOST) console.log(`  Network: ${scheme}://${PUBLIC_HOST}:${port}`)
+  else if (isAnyHost) for (const ip of getLanIPs()) console.log(`  Network: ${scheme}://${ip}:${port}`)
+  else console.log(`  Network: ${scheme}://${HOST}:${port}`)
+}
+
+// 即時同步：啟用 HTTPS 時只接在 https（http 只做轉址），否則接在 http
+io = attachRealtime(httpsServer || server, { getNetworkStatus: networkPayload })
 
 // 後端連線狀態、離線暫存數量變更時廣播給所有畫面；連線恢復時立即補送暫存資料、同步廣告
 onNetworkChange((status) => {
@@ -246,6 +317,7 @@ const shutdown = (signal) => {
   offlineQueue.stop()
   offlineData.stop()
   adsSync.stop()
+  httpsServer?.close()
   server.close(() => process.exit(0))
   setTimeout(() => process.exit(0), 5000).unref()
 }

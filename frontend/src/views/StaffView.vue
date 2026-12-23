@@ -255,6 +255,8 @@ onBeforeUnmount(() => offs.forEach((off) => off()))
               <a-descriptions-item label="證件資料">
                 <template v-if="visit.identity?.idCard">
                   {{ visit.identity.idCard.name }}／{{ visit.identity.idCard.idNumber }}
+                  <a-tag v-if="visit.identity.idCard.docType === 'passport'" color="purple">護照</a-tag>
+                  <a-tag v-else-if="visit.identity.idCard.docType === 'insurance'" color="cyan">健保卡</a-tag>
                   <a-tag v-if="visit.identity.idCard.manual" color="blue">手動輸入</a-tag>
                 </template>
                 <template v-else>—</template>
