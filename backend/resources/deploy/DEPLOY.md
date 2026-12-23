@@ -208,8 +208,13 @@ php artisan package:discover
 | `-Maintenance` | 更新期間自動進出維護模式 |
 | `-Dedicated` | 前台建置模式為 `dedicated` |
 | `-SkipBuild` | 沒改前端，略過建置 |
+| `-Offline`／`-Online` | 強制離線／強制有網（預設自動偵測） |
 | `-DbSeed` | 執行預設 `db:seed`（單站為 `SiteBaselineSeeder`；不加此參數就不會執行） |
 | `-SeedClass 類別` | 明確指定要跑的 seeder（不加此參數就不會執行） |
+
+**無網路的現場**：請向開發端索取「離線包」（匯出時加 `-Offline`，內含 `vendor/` 與已編譯前端）。
+腳本偵測到無網會自動改用包內的 `vendor/` 與前端，不執行 `composer install`／`npm ci`。
+用一般更新包且現場沒有 `vendor/` 時，腳本會報錯中止。
 
 備份與驗收仍需人工。舊版部署包沒有 `scripts/`，請從新的更新包複製腳本過去一次。
 

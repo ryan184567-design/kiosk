@@ -13,6 +13,8 @@
   .\scripts\update-site.ps1 -Dedicated       # 前台為 dedicated 建置（Tier 3）
   .\scripts\update-site.ps1 -Maintenance     # 更新期間進入維護模式
   .\scripts\update-site.ps1 -SkipBuild       # 沒改前端時省時間
+  .\scripts\update-site.ps1 -Offline         # 強制離線模式（預設會自動偵測網路）
+  .\scripts\update-site.ps1 -Online          # 強制視為有網（偵測誤判，例如只能走內部鏡像站時）
   .\scripts\update-site.ps1 -DbSeed         # 執行預設 db:seed（DatabaseSeeder → SiteBaselineSeeder）
   .\scripts\update-site.ps1 -SeedClass 'Database\Seeders\DemoSeeder'   # 明確指定要跑的 seeder
 #>
@@ -24,6 +26,8 @@ param(
     [switch]$SkipDeps,
     [switch]$SkipBuild,
     [switch]$SkipPermission,
+    [switch]$Offline,       # 強制離線：不執行 composer/npm 安裝，沿用更新包內的 vendor 與已編譯前端
+    [switch]$Online,        # 強制有網：略過網路偵測
     [switch]$DbSeed,             # 執行預設 php artisan db:seed（不加此參數＝不會執行）
     [string[]]$SeedClass = @()   # 明確指定要跑的 seeder（不加此參數＝不會執行，見 DEPLOY.md 第 5 點）
 )
@@ -44,6 +48,22 @@ function Invoke-Step([string]$title, [scriptblock]$cmd) {
     }
 }
 
+# 網路偵測：能連上 packagist 與 npm registry 才算有網（各等 3 秒）
+function Test-Network {
+    foreach ($h in 'repo.packagist.org', 'registry.npmjs.org') {
+        try {
+            $c = New-Object Net.Sockets.TcpClient
+            $a = $c.BeginConnect($h, 443, $null, $null)
+            $ok = $a.AsyncWaitHandle.WaitOne(3000)
+            if ($ok) { $c.EndConnect($a) }
+            $c.Close()
+            if (-not $ok) { return $false }
+        }
+        catch { return $false }
+    }
+    return $true
+}
+
 if (-not (Test-Path artisan)) { throw '找不到 artisan，請在部署目錄內執行。' }
 if (-not (Test-Path .env)) { throw '找不到 .env：更新包不含 .env，請沿用現場原有的；首次部署請用完整包。' }
 if (Select-String -Path .env -Pattern '^MULTI_SITE_ENABLED=true' -Quiet) {
@@ -62,9 +82,31 @@ if ($Maintenance) {
 }
 
 # 1. 套件（生產環境：不裝開發套件）
-if (-not $SkipDeps) {
+$isOffline = if ($Offline) { $true } elseif ($Online) { $false } else { -not (Test-Network) }
+$canBuild = -not $SkipBuild
+
+if ($isOffline) {
+    Write-Host ''
+    Write-Host '⚠ 離線模式：不執行 composer install／npm ci（npm ci 會先刪掉 node_modules，沒網路會把環境弄壞）。' -ForegroundColor Yellow
+    Write-Host '  沿用更新包內的 vendor 與已編譯的前端，請確認更新包是用 package-site -Offline 匯出的離線包。' -ForegroundColor Yellow
+    if (-not (Test-Path vendor/autoload.php)) {
+        Write-Host '✘ 找不到 vendor/，離線無法安裝依賴。請改用離線更新包（內含 vendor），或把這台機器連上網路。' -ForegroundColor Red
+        exit 1
+    }
+    # 沒有 node_modules 就無法在現場編譯，改檢查更新包附的編譯產物
+    if ($canBuild -and -not (Test-Path node_modules)) {
+        $missing = @('public/admin-assets', 'public/company-assets', 'public/vue') | Where-Object { -not (Test-Path $_) }
+        if ($missing) {
+            Write-Host "✘ 離線且沒有 node_modules，更新包也沒有已編譯的前端：$($missing -join '、')" -ForegroundColor Red
+            exit 1
+        }
+        Write-Host '  沒有 node_modules：略過前端建置，沿用更新包內已編譯的前端。' -ForegroundColor Yellow
+        $canBuild = $false
+    }
+}
+elseif (-not $SkipDeps) {
     Invoke-Step 'composer install（正式環境）' { composer install --no-interaction --optimize-autoloader --no-dev }
-    if (-not $SkipBuild) { Invoke-Step 'npm ci' { npm ci } }
+    if ($canBuild) { Invoke-Step 'npm ci' { npm ci } }
 }
 
 # 2. 補 storage 骨架（只新增缺少的，可重複執行）
@@ -91,7 +133,7 @@ if (-not $SkipPermission) {
 }
 
 # 5. 前端（單站包沒有主站後台 hq，不要建）
-if (-not $SkipBuild) {
+if ($canBuild) {
     if ($Dedicated -and $siteCode) {
         Invoke-Step "建置前台（dedicated：$siteCode）" { php artisan vue:build "--site=$siteCode" --output=public/vue }
         Invoke-Step '建置子站後台(admin)' { npm run admin:build }

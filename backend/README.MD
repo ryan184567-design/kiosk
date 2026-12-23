@@ -717,22 +717,26 @@ php artisan up
 **一鍵腳本（建議）**
 
 ```powershell
-# 主站（開發庫）：匯出更新包（vendor_a=站代碼，2=site_id，用來先驗證遷移）
-.\scripts\package-site.ps1 vendor_a 2
+# 主站（開發庫）：匯出更新包
+#   vendor_a = 站代碼（sites.code）。腳本會自動查出該站編號，並先驗證該站遷移
+.\scripts\package-site.ps1 vendor_a
 
 # 現場：覆蓋更新包後執行
 .\scripts\update-site.ps1        # Windows
 ./scripts/update-site.sh         # Linux
 ```
 
-主站在 Linux 時，匯出改用 `./scripts/package-site.sh vendor_a 2`（參數 `--type=full`、`--output=路徑`）。
+主站在 Linux 時，匯出改用 `./scripts/package-site.sh vendor_a`（參數 `--type=full`、`--output=路徑`）。
 
 匯出參數（`package-site.ps1`）：
 
 | 參數 | 用途 |
 | --- | --- |
+| 第 1 個：`vendor_a` | **站代碼**，必填，只需要這一個。站代碼不存在會直接報錯中止 |
+| `-SkipMigrateCheck` | 不預先驗證該站遷移（預設會驗證） |
 | `-Type full` | 匯出首次完整包（會要求確認） |
 | `-Output D:\deploy\x` | 指定輸出位置 |
+| `-Offline` | 匯出**離線包**（附 vendor 與已編譯前端，給無網現場；Linux：`--offline`） |
 
 現場參數（Linux 為 `--first`、`--skip-build` 這種寫法）：
 
@@ -742,6 +746,24 @@ php artisan up
 | `-Maintenance` | 更新期間自動進出維護模式 |
 | `-Dedicated` | 前台為獨立建置（Tier 3） |
 | `-SkipBuild` | 沒改前端，省時間 |
+| `-Offline`／`-Online` | 強制離線／強制有網（預設自動偵測） |
+
+**客戶現場沒有網路時**
+
+1. 在主站（有網路的機器）匯出離線包：
+
+   ```powershell
+   .\scripts\package-site.ps1 vendor_a -Offline
+   ```
+
+2. 把離線包帶到現場覆蓋，照常執行 `update-site`。腳本偵測到無網會自動切換離線模式：
+   - 不執行 `composer install`、`npm ci`（`npm ci` 會先刪掉 `node_modules`，沒網路會把環境弄壞）。
+   - 沿用包內的 `vendor/` 與已編譯的前端；其餘步驟（遷移、權限、快取）照常執行。
+
+- 離線包比一般更新包大（含 `vendor/`）；不含 `node_modules/`。
+- 用一般更新包到無網現場，且現場沒有 `vendor/` 時，腳本會明確報錯中止，不會做到一半。
+- 偵測誤判（例如只能走內部鏡像站）時，加 `-Online` 或 `-Offline` 強制指定。
+- 離線包的 dedicated 前台（Tier 3）不會預先編譯，需另行處理。
 
 注意：
 

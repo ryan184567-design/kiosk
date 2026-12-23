@@ -10,13 +10,17 @@
 #   ./scripts/update-site.sh --skip-build    沒改前端時省時間
 #   --db-seed                                    執行預設 db:seed（不加此參數＝不會執行）
 #   --seed-class='Database\Seeders\DemoSeeder'  明確指定要跑的 seeder（可帶多次；不加＝不會執行）
+#   --offline                                    強制離線模式（預設會自動偵測網路）
+#   --online                                     強制視為有網（偵測誤判時用）
 #   其他：--skip-deps、--skip-permission
 set -euo pipefail
 
-SEED_CLASSES=(); DB_SEED=0; FIRST=0; DEDICATED=0; MAINT=0; SKIP_DEPS=0; SKIP_BUILD=0; SKIP_PERM=0
+OFFLINE=0; ONLINE=0; SEED_CLASSES=(); DB_SEED=0; FIRST=0; DEDICATED=0; MAINT=0; SKIP_DEPS=0; SKIP_BUILD=0; SKIP_PERM=0
 for arg in "$@"; do
   case "$arg" in
     --first) FIRST=1 ;;
+    --offline) OFFLINE=1 ;;
+    --online) ONLINE=1 ;;
     --db-seed) DB_SEED=1 ;;
     --seed-class=*) SEED_CLASSES+=("${arg#*=}") ;;
     --dedicated) DEDICATED=1 ;;
@@ -24,7 +28,7 @@ for arg in "$@"; do
     --skip-deps) SKIP_DEPS=1 ;;
     --skip-build) SKIP_BUILD=1 ;;
     --skip-permission) SKIP_PERM=1 ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "未知參數：$arg" >&2; exit 2 ;;
   esac
 done
@@ -51,10 +55,39 @@ SITE_CODE=$(grep -E '^SITE_TEMPLATE_NAMESPACE=' .env | head -1 | cut -d= -f2- | 
 
 if [ "$MAINT" = 1 ]; then step "進入維護模式"; php artisan down --retry=60; DOWN=1; fi
 
-if [ "$SKIP_DEPS" = 0 ]; then
+# 網路偵測：能連上 packagist 與 npm registry 才算有網（各等 3 秒）
+has_network() {
+  for h in repo.packagist.org registry.npmjs.org; do
+    timeout 3 bash -c "exec 3<>/dev/tcp/$h/443" 2>/dev/null || return 1
+  done
+}
+if [ "$OFFLINE" = 1 ]; then IS_OFFLINE=1
+elif [ "$ONLINE" = 1 ]; then IS_OFFLINE=0
+elif has_network; then IS_OFFLINE=0
+else IS_OFFLINE=1; fi
+CAN_BUILD=$(( 1 - SKIP_BUILD ))
+
+if [ "$IS_OFFLINE" = 1 ]; then
+  echo
+  echo -e "\033[33m⚠ 離線模式：不執行 composer install／npm ci（npm ci 會先刪掉 node_modules，沒網路會把環境弄壞）。\033[0m"
+  echo -e "\033[33m  沿用更新包內的 vendor 與已編譯的前端，請確認更新包是用 package-site --offline 匯出的離線包。\033[0m"
+  if [ ! -f vendor/autoload.php ]; then
+    echo "✘ 找不到 vendor/，離線無法安裝依賴。請改用離線更新包（內含 vendor），或把這台機器連上網路。" >&2; exit 1
+  fi
+  # 沒有 node_modules 就無法在現場編譯，改檢查更新包附的編譯產物
+  if [ "$CAN_BUILD" = 1 ] && [ ! -d node_modules ]; then
+    MISSING=""
+    for d in public/admin-assets public/company-assets public/vue; do [ -d "$d" ] || MISSING="$MISSING $d"; done
+    if [ -n "$MISSING" ]; then
+      echo "✘ 離線且沒有 node_modules，更新包也沒有已編譯的前端：$MISSING" >&2; exit 1
+    fi
+    echo -e "\033[33m  沒有 node_modules：略過前端建置，沿用更新包內已編譯的前端。\033[0m"
+    CAN_BUILD=0
+  fi
+elif [ "$SKIP_DEPS" = 0 ]; then
   step "composer install（正式環境）"
   composer install --no-interaction --optimize-autoloader --no-dev
-  if [ "$SKIP_BUILD" = 0 ]; then step "npm ci"; npm ci; fi
+  if [ "$CAN_BUILD" = 1 ]; then step "npm ci"; npm ci; fi
 fi
 
 step "補齊 storage 目錄骨架"
@@ -78,7 +111,7 @@ if [ "$SKIP_PERM" = 0 ]; then
   step "同步 Web 權限";  php artisan permission:sync-web
 fi
 
-if [ "$SKIP_BUILD" = 0 ]; then
+if [ "$CAN_BUILD" = 1 ]; then
   if [ "$DEDICATED" = 1 ] && [ -n "$SITE_CODE" ]; then
     step "建置前台（dedicated：$SITE_CODE）"; php artisan vue:build --site="$SITE_CODE" --output=public/vue
     step "建置子站後台(admin)";  npm run admin:build
