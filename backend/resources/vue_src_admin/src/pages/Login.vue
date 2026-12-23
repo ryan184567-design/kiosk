@@ -26,8 +26,8 @@ Description: 管理後臺登入頁，固定登入 admin 端口，見 README 7.2�
 
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { login, loadProfile } from '../stores/auth';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { login, loadProfile, updatetime } from '../stores/auth';
 
 const router = useRouter();
 const username = ref('');
@@ -47,6 +47,37 @@ async function handleSubmit() {
       return;
     }
     await loadProfile();
+
+    // 登入 API 提醒需要更換密碼
+    if (result.check === true) {
+      try {
+        await ElMessageBox.confirm(
+          '為了帳號安全，建議您定期更換登入密碼。',
+          '密碼更換提醒',
+          {
+            confirmButtonText: '立即更換',
+            cancelButtonText: '暫不更換',
+            distinguishCancelAndClose: true,
+            type: 'warning',
+            closeOnClickModal: false,
+            closeOnPressEscape: false,
+          }
+        );
+
+        // 點擊立即更換
+        router.push({ name: 'profile' });
+        return;
+
+      } catch(action) {
+        if (action === 'cancel') {
+          // 暫不更換：延後密碼更換期限
+          await updatetime();
+        } else {
+          return;
+        }
+      }
+    }
+
     router.push({ name: 'dashboard' });
   } catch (e) {
     error.value = e.message;
