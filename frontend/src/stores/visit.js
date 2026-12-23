@@ -13,7 +13,7 @@ const initialState = () => ({
   visitor: null, // 訪客資料 { name, phone, company, hostName, hostDept（受訪公司）, guestCount }
   identity: {
     face: false, // 人臉辨識是否通過
-    idCard: null, // 證件資料 { name, idNumber, manual }
+    idCard: null, // 證件資料 { name, idNumber, docType（twid / passport）, manual, scanId }（掃描：idNumber 為遮罩值，scanId 供報到時本機取出完整證號與影像）
   },
   locker: null, // 證件存放格位 { id, label }（id 為後端證件櫃 ID，label 為證件櫃名稱）
   agreed: false, // 是否同意條款

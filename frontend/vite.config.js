@@ -1,8 +1,16 @@
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import Components from 'unplugin-vue-components/vite'
 import { AntDesignVueResolver } from 'unplugin-vue-components/resolvers'
+
+// 開發時轉送到本機服務：.env 啟用 HTTPS 時本機服務的 http 只做轉址，改轉送到 https（自簽憑證不驗證）
+const env = { ...loadEnv('development', process.cwd(), ''), ...process.env }
+const useHttps = String(env.HTTPS_ENABLED).trim().toLowerCase() === 'true'
+const serverTarget = {
+  target: useHttps ? `https://localhost:${env.HTTPS_PORT || 3443}` : `http://localhost:${env.PORT || 3000}`,
+  secure: false,
+}
 
 export default defineConfig({
   plugins: [
@@ -53,18 +61,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       // 櫃台 / 訪客螢幕同步：開發時轉送到 node 伺服器（npm run dev:server，預設 3000 埠）
-      '/socket.io': {
-        target: `http://localhost:${process.env.PORT || 3000}`,
-        ws: true,
-      },
+      '/socket.io': { ...serverTarget, ws: true },
       // 本機服務 API（例如列印訪客證）
-      '/api': {
-        target: `http://localhost:${process.env.PORT || 3000}`,
-      },
+      '/api': serverTarget,
       // 廣告素材（本機服務從後端下載到 data/ads）
-      '/ads-media': {
-        target: `http://localhost:${process.env.PORT || 3000}`,
-      },
+      '/ads-media': serverTarget,
     },
   },
   preview: {

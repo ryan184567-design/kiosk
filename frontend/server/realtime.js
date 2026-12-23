@@ -14,12 +14,12 @@
 //   server → visitor  visitor:reload   櫃台要求立即重新整理訪客畫面（由 server/settingsRoutes.js 送出）
 //
 //   證件掃描（server/idscanner）：
-//   visitor → server  idcard:arm       進入身份驗證頁：插入證件即自動掃描
+//   visitor → server  idcard:arm       { docType } 進入身份驗證頁 / 切換證件類型：放入證件即自動掃描
 //                     idcard:disarm    離開身份驗證頁（訪客螢幕離線時也會自動解除）
 //   server → visitor  idcard:scanning  開始掃描
-//                     idcard:result    { card: { name, idNumber（遮罩） } }
+//                     idcard:result    { card: { name, idNumber（遮罩）, docType, scanId } }
 //                     idcard:error     { code, message }
-//   server → all      scanner:status   掃描器狀態 { type, connected, ready, device, armed, scanning, error }（連線時立即補發）
+//   server → all      scanner:status   掃描器狀態 { type, docTypes, defaultDocType, connected, ready, device, armed, scanning, error }（連線時立即補發）
 //
 //   離線與廣告（由 server/index.js 送出）：
 //   server → all      network:status   後端連線狀態 { configured, online, since, lastError, queue: { pending, failed, … } }
@@ -28,6 +28,7 @@
 import { Server } from 'socket.io'
 import { logger } from './logger.js'
 import { getScanner } from './idscanner/index.js'
+import { allowSocketRequest } from './remoteAccess.js'
 
 const ROLES = ['visitor', 'staff']
 
@@ -37,14 +38,18 @@ const log = (message) => logger.info('Socket', message)
 const BOOT_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 /**
- * @param {import('node:http').Server} httpServer
+ * @param {import('node:http').Server | import('node:http').Server[]} servers  http 與（啟用時）https 伺服器
  * @param {{ getNetworkStatus?: () => object }} opts
  */
-export function attachRealtime(httpServer, { getNetworkStatus } = {}) {
-  const io = new Server(httpServer, {
+export function attachRealtime(servers, { getNetworkStatus } = {}) {
+  const [first, ...rest] = [].concat(servers).filter(Boolean)
+  const io = new Server(first, {
     // 同一台機器 / 同網域使用，不需跨網域設定
     serveClient: false,
+    // 其他電腦的連線限制（REMOTE_ACCESS / REMOTE_ALLOW_IPS）
+    allowRequest: allowSocketRequest,
   })
+  for (const srv of rest) io.attach(srv)
 
   // 伺服器保存的最新狀態：櫃台重新整理或重新連線時可立即取得
   let session = null // { route, routeName, visit, updatedAt }
@@ -73,8 +78,8 @@ export function attachRealtime(httpServer, { getNetworkStatus } = {}) {
     if (getNetworkStatus) socket.emit('network:status', getNetworkStatus())
 
     // ── 證件掃描：訪客在身份驗證頁時才自動掃描 ──
-    socket.on('idcard:arm', () => {
-      if (role === 'visitor') getScanner()?.arm()
+    socket.on('idcard:arm', (payload) => {
+      if (role === 'visitor') getScanner()?.arm(payload?.docType)
     })
     socket.on('idcard:disarm', () => {
       if (role === 'visitor') getScanner()?.disarm()

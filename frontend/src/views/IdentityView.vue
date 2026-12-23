@@ -1,12 +1,13 @@
 <script setup>
 // ⑤ 身份驗證：人臉辨識 / 證件掃描 擇一即可
 // 證件掃描：進入此頁後插入證件即自動掃描辨識（server/idscanner，Plustek WebFXScan）；
+//           訪客可切換證件類型（身分證 / 護照），伺服器據此切換辨識類型；
 //           「開始掃描」為重試，亦可手動輸入
 // ※ 人臉辨識目前不使用，相關程式先註解保留；要啟用時取消下方標示「人臉辨識」的註解即可
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { CheckCircleFilled, IdcardOutlined } from '@ant-design/icons-vue'
+import { BookOutlined, CheckCircleFilled, IdcardOutlined } from '@ant-design/icons-vue'
 // 人臉辨識：import { UserOutlined } from '@ant-design/icons-vue'
 import KioskLayout from '@/components/KioskLayout.vue'
 import { scanIdCard } from '@/api/visitor'
@@ -43,8 +44,27 @@ const runFace = async () => {
 }
 */
 
+// ── 證件類型：twid（身分證）| insurance（健保卡）| passport（護照）；可選項目與預設值來自掃描器狀態（server/idscanner DOC_TYPES） ──
+const DOC_TYPE_LABELS = {
+  twid: 'identity.docTwid',
+  insurance: 'identity.docInsurance',
+  passport: 'identity.docPassport',
+}
+const DOC_TYPE_HINTS = {
+  twid: 'identity.insertCard',
+  insurance: 'identity.insertInsurance',
+  passport: 'identity.insertPassport',
+}
+const docTypes = computed(() =>
+  (realtime.scanner?.docTypes || Object.keys(DOC_TYPE_LABELS)).filter((v) => DOC_TYPE_LABELS[v]),
+)
+const docType = ref(realtime.scanner?.defaultDocType || 'twid')
+const isPassport = computed(() => docType.value === 'passport')
+
 const applyCard = (card, source) => {
   if (idState.value === 'done') return
+  // 切換證件類型前已送出的掃描結果：類型不同則略過（伺服器也會捨棄）
+  if (card?.docType && card.docType !== docType.value) return
   visit.identity.idCard = { ...card, manual: false }
   idState.value = 'done'
   manualOpen.value = false
@@ -62,7 +82,7 @@ const markFailed = (err) => {
 const runIdScan = async () => {
   idState.value = 'processing'
   try {
-    applyCard(await scanIdCard(), 'manual')
+    applyCard(await scanIdCard(docType.value), 'manual')
   } catch (err) {
     logWarning('Flow', '⑤ 證件掃描失敗', err)
     markFailed(err)
@@ -75,7 +95,16 @@ const scannerOffline = computed(
   () => scanner.value?.type === 'plustek' && !(scanner.value.connected && scanner.value.ready),
 )
 const offs = []
-const arm = () => emit('idcard:arm')
+const arm = () => emit('idcard:arm', { docType: docType.value })
+
+// 切換證件類型：清除失敗提示，請伺服器改用新類型等待證件
+const selectDocType = (value) => {
+  if (value === docType.value || idState.value === 'processing' || idState.value === 'done') return
+  docType.value = value
+  idState.value = 'idle'
+  debug('Flow', `⑤ 選擇證件類型：${value}`)
+  arm()
+}
 onMounted(() => {
   arm()
   offs.push(
@@ -119,7 +148,7 @@ const submitManual = async () => {
   } catch {
     return
   }
-  visit.identity.idCard = { ...manualForm, manual: true }
+  visit.identity.idCard = { ...manualForm, docType: docType.value, manual: true }
   idState.value = 'done'
   debug('Flow', '⑤ 手動輸入證件資料', visit.identity.idCard)
   manualOpen.value = false
@@ -165,10 +194,29 @@ const next = () => {
       <!-- 證件掃描 -->
       <section class="card panel">
         <h2 class="card__title">{{ $t('identity.idCard') }}</h2>
-        <p class="card__hint">{{ $t('identity.insertCard') }}</p>
+        <!-- 證件類型（觸控按鈕） -->
+        <div v-if="docTypes.length > 1" class="doc-types" role="radiogroup" :aria-label="$t('identity.docType')">
+          <button
+            v-for="value in docTypes"
+            :key="value"
+            type="button"
+            role="radio"
+            class="doc-type"
+            :class="{ 'is-active': docType === value }"
+            :aria-checked="docType === value"
+            :disabled="idState === 'processing' || idState === 'done'"
+            @click="selectDocType(value)"
+          >
+            <BookOutlined v-if="value === 'passport'" />
+            <IdcardOutlined v-else />
+            {{ $t(DOC_TYPE_LABELS[value]) }}
+          </button>
+        </div>
+        <p class="card__hint">{{ $t(DOC_TYPE_HINTS[docType] || DOC_TYPE_HINTS.twid) }}</p>
         <div class="reader" :class="{ 'is-done': idState === 'done' }">
-          <div class="reader__card">
-            <IdcardOutlined />
+          <div class="reader__card" :class="{ 'is-passport': isPassport }">
+            <BookOutlined v-if="isPassport" />
+            <IdcardOutlined v-else />
           </div>
           <div v-if="idState === 'processing'" class="camera__scan" />
           <CheckCircleFilled v-if="idState === 'done'" class="badge-ok" />
@@ -235,13 +283,16 @@ const next = () => {
         <a-form-item :label="$t('identity.name')" name="name">
           <a-input v-model:value="manualForm.name" :maxlength="30" autocomplete="off" />
         </a-form-item>
-        <a-form-item :label="$t('identity.idNumber')" name="idNumber">
+        <a-form-item
+          :label="isPassport ? $t('identity.passportNumber') : $t('identity.idNumber')"
+          name="idNumber"
+        >
           <!-- 螢幕鍵盤：大寫英數（src/keyboard/target.js） -->
           <a-input
             v-model:value="manualForm.idNumber"
             data-keyboard="alnum"
             autocomplete="off"
-            :maxlength="20"
+            :maxlength="isPassport ? 30 : 20"
           />
         </a-form-item>
       </a-form>
@@ -259,7 +310,7 @@ const next = () => {
 }
 .card {
   width: min(440px, 100%);
-  padding: 28px;
+  padding: 24px 28px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -272,9 +323,44 @@ const next = () => {
   font-weight: 800;
 }
 .card__hint {
-  margin: 6px 0 20px;
+  margin: 6px 0 14px;
   font-size: 17px;
   color: var(--muted);
+}
+.doc-types {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin-top: 16px;
+}
+.doc-type {
+  flex: 1;
+  min-height: 60px;
+  padding: 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--brand);
+  background: #fff;
+  border: 2px solid var(--brand);
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.doc-type.is-active {
+  color: #fff;
+  background: var(--brand);
+}
+.doc-type:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .card__error {
   margin: 12px 0 0;
@@ -287,7 +373,7 @@ const next = () => {
   font-size: 16px;
 }
 .card__btn {
-  margin-top: 20px;
+  margin-top: 16px;
 }
 .card__done {
   margin-top: 20px;
@@ -306,7 +392,8 @@ const next = () => {
 .reader {
   position: relative;
   width: 100%;
-  height: 260px;
+  /* 依螢幕高度縮放：矮螢幕（約 768px）也能在同一畫面看到按鈕與「下一步」 */
+  height: clamp(130px, 22vh, 260px);
   border-radius: 16px;
   display: grid;
   place-items: center;
@@ -324,15 +411,19 @@ const next = () => {
   background: linear-gradient(180deg, #2c3442, #171c25);
 }
 .reader__card {
-  width: 62%;
+  height: 72%; /* 隨外框高度縮放 */
   aspect-ratio: 1.58;
   display: grid;
   place-items: center;
-  font-size: 80px;
+  font-size: clamp(44px, 8vh, 80px);
   color: var(--brand);
   background: linear-gradient(135deg, #f7faff, #d9e6f9);
   border-radius: 12px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: aspect-ratio 0.25s;
+}
+.reader__card.is-passport {
+  aspect-ratio: 1.42; /* 護照資料頁（攤開的一頁）比證件略方 */
 }
 .is-done {
   box-shadow: 0 0 0 4px #52c41a inset;
@@ -389,7 +480,7 @@ const next = () => {
   border-top: 0;
 }
 .next {
-  margin-top: 32px;
+  margin-top: 24px;
 }
 
 @keyframes sweep {
