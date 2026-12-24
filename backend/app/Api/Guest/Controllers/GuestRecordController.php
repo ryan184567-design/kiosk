@@ -94,6 +94,7 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.items[].reservation_id string 預約單號
      * @api-response-field data.items[].reservation_status dict:guest_record_status 狀態
      * @api-response-field data.items[].visit_at string 來訪時間（預約日期加起始時間）YYYY-MM-DD HH:mm
+     * @api-response-field data.items[].guest_name string 來訪者名稱，有多位時為第一位，未填為 null
      * @api-response-field data.items[].guest_company_name string 來訪者公司名稱，有多位時為第一位，未填為 null
      * @api-response-field data.items[].id_name string 證件人姓名（明文，姓名不屬敏感資料），未留存證件資料為 null
      * @api-response-field data.items[].id_type string 證件類型 twid／passport／insurance，未留存為 null
@@ -274,6 +275,7 @@ class GuestRecordController extends BaseApiController
             'reservation_id' => $apply->reservation_id,
             'reservation_status' => in_array($apply->reservation_status, [40, 50]) ? $apply->reservation_status : 30, // 非入場與離場狀態皆顯示未到
             'visit_at' => $this->visitAt($apply),
+            'guest_name' => $first?->name,
             'guest_company_name' => $first?->company_name,
             // 身分證脫敏值（列表一律用脫敏值；明文要走 /records/{id}/id-info，會留查看日誌）
             'id_type' => $apply->idDocument?->guest_id_type,
@@ -290,7 +292,7 @@ class GuestRecordController extends BaseApiController
             'check_out_at' => $apply->check_out_at?->toDateTimeString(),
             'visitor' => $apply->guests->map(fn (Guest $g) => [
                 'id' => $g->id,
-                'guest_name' => $apply->idDocument?->guest_name_masked,
+                'guest_name' => $g->name,
                 'guest_company_name' => $g->company_name,
                 'guest_phone' => $g->phone,
             ])->all(),
@@ -322,7 +324,7 @@ class GuestRecordController extends BaseApiController
             'check_out_at' => $apply->check_out_at?->toDateTimeString(),
             'visitor' => $apply->guests->map(fn (Guest $g) => [
                 'id' => $g->id,
-                'guest_name' => $apply->idDocument?->guest_name_masked,
+                'guest_name' => $g->name,
                 'guest_company_name' => $g->company_name,
                 'guest_job_title' => $g->title,
                 'guest_phone' => $g->phone,
