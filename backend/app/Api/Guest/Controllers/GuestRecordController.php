@@ -79,6 +79,7 @@ class GuestRecordController extends BaseApiController
      * @api-dict guest_record_status 40=在場中,50=已離場
      * @api-dict guest_visit_reason 1=業務洽談,2=工程維護,3=會議,4=送貨/收發,5=面試,6=參觀訪問,7=設備檢測,99=其他
      * @api-dict guest_record_export 0=JSON列表,1=Excel,2=PDF
+     * @api-dict guest_check 0=未確認,1=符合,2=不符合
      * @api-query-field export int 輸出類型，選填，預設 0；0=JSON列表、1=Excel、2=PDF
      * @api-query-field date_from string 預約日期起 YYYY-MM-DD，選填
      * @api-query-field date_to string 預約日期迄 YYYY-MM-DD，選填，不可早於 date_from
@@ -108,6 +109,7 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.items[].host_name string 受訪人
      * @api-response-field data.items[].check_in_at datetime 進場時間
      * @api-response-field data.items[].check_out_at datetime 離場時間，在場中為 null
+     * @api-response-field data.items[].check_guest_name int dict:guest_check 狀態
      * @api-response-field data.items[].visitor array 來訪者明細
      * @api-response-field data.items[].visitor[].id int 來訪者ID
      * @api-response-field data.items[].visitor[].guest_name string 來訪者姓名
@@ -177,6 +179,7 @@ class GuestRecordController extends BaseApiController
      * @api-portal admin,company
      * @api-dict guest_record_status 40=在場中,50=已離場
      * @api-dict guest_visit_reason 1=業務洽談,2=工程維護,3=會議,4=送貨/收發,5=面試,6=參觀訪問,7=設備檢測,99=其他
+     * @api-dict guest_check 0=未確認,1=符合,2=不符合
      * @api-no-request-body
      * @api-response-field data.id int 預約單ID
      * @api-response-field data.reservation_id string 預約單號
@@ -198,6 +201,7 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.created_at datetime 登記時間
      * @api-response-field data.check_in_at datetime 進場時間
      * @api-response-field data.check_out_at datetime 離場時間，在場中為 null
+     * @api-response-field data.items[].check_guest_name int dict:guest_check 狀態
      * @api-response-field data.visitor array 來訪者明細
      * @api-response-field data.visitor[].id int 來訪者ID
      * @api-response-field data.visitor[].guest_name string 來訪者姓名
@@ -290,6 +294,7 @@ class GuestRecordController extends BaseApiController
             'host_name' => $apply->host_name,
             'check_in_at' => $apply->check_in_at?->toDateTimeString(),
             'check_out_at' => $apply->check_out_at?->toDateTimeString(),
+            'check_guest_name' => $apply->check_guest_name,
             'visitor' => $apply->guests->map(fn (Guest $g) => [
                 'id' => $g->id,
                 'guest_name' => $g->name,
@@ -322,6 +327,7 @@ class GuestRecordController extends BaseApiController
             'created_at' => $apply->created_at?->toDateTimeString(),
             'check_in_at' => $apply->check_in_at?->toDateTimeString(),
             'check_out_at' => $apply->check_out_at?->toDateTimeString(),
+            'check_guest_name' => $apply->check_guest_name,
             'visitor' => $apply->guests->map(fn (Guest $g) => [
                 'id' => $g->id,
                 'guest_name' => $g->name,
