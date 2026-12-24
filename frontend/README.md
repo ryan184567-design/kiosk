@@ -169,7 +169,7 @@ npm run print:test -- 987654321 V123456  # 自訂內容
 | --- | --- |
 | `SCANNER_TYPE` | `mock`（預設，回傳範例資料）／`plustek` |
 | `SCANNER_HOST`、`SCANNER_PORT` | WebFXScan 服務位址，預設 `127.0.0.1`、`17778` |
-| `SCANNER_RECOGNIZE_TYPE` | `twid`（台灣身分證，預設）／`passport`／`auto` |
+| `SCANNER_RECOGNIZE_TYPE` | 預設證件類型：`twid`（台灣身分證，預設）／`insurance`（健保卡）／`passport`（護照 MRZ 機讀碼）；訪客可在身份驗證頁切換 |
 | `SCANNER_DEVICE` | 裝置名稱，留空 = 第一台 |
 | `SCANNER_SOURCE` | 掃描來源，留空 = 依裝置能力自動選擇（例 `Camera`〔A61~A64〕、`Sheetfed-Front`） |
 | `SCANNER_TIMEOUT` | 單次掃描逾時秒數（預設 30） |
@@ -180,10 +180,17 @@ npm run print:test -- 987654321 V123456  # 自訂內容
 - 掃描服務同時只能給一個程式使用。開著瀏覽器中的 Plustek SDK 範例頁時，kiosk 會顯示「被其他程式佔用」（錯誤 1014），關閉後約 15 秒自動恢復。
 - 進紙式掃描器插入證件時服務會主動通知；攝影機式（A62 等）不會通知，因此在身份驗證頁每隔 `SCANNER_POLL_INTERVAL` 試掃一次（未放證件時服務回覆 16，畫面不顯示）。
 - 掃描服務會壓縮傳送的訊息，Node 內建 WebSocket 無法正確解壓，因此程式改用 `ws` 套件並關閉壓縮。
+- 證件類型：身份驗證頁有「身分證／健保卡／護照」切換按鈕，伺服器在下一次掃描前以 `LibWFX_SetProperty` 切換 `recognize-type`。
+  - 健保卡（`insurance`）沿用身分證的解析規則：需有姓名且證號檢查碼正確（欄位名稱待實測確認：`npm run idcard:test -- --now --type insurance`）。
+  - 護照辨識 MRZ 機讀碼，並開啟 `passport-viz`：台灣護照另回傳中文姓名 `NativeName`（需安裝 Plustek OCR，不支援時自動改用基本參數）。
+  - 護照姓名優先用中文姓名，否則用英文「姓 名」；號碼用護照號碼 `DocumentNo`。
+  - 報到時送出證件類型 `guest_id_type`（`twid`／`insurance`／`passport`）；號碼依類型放 `guest_id_number`（身分證、健保卡）或 `passport_number`（護照），影像放 `guest_id_image`（見 `server/idcardFields.js`）。
+  - 後端總開關 `GUEST_ID_STORE_ENABLED` 關閉（預設）時，號碼與影像不落地，報到照常成功。
 
 ```bash
-npm run idcard:test          # 等待插入證件（自動掃描）
-npm run idcard:test -- --now # 立即掃描已放入的證件
+npm run idcard:test                    # 等待插入證件（自動掃描）
+npm run idcard:test -- --now           # 立即掃描已放入的證件
+npm run idcard:test -- --type passport # 以護照辨識測試
 ```
 
 ### 廣告播放（首頁待機畫面）
@@ -309,6 +316,28 @@ PUBLIC_HOST=        # 對外訪問的主機 IP / 網域（僅用於啟動訊息�
 ```
 
 建議使用櫃台螢幕的「系統設定」修改（見〈系統設定介面〉，會標示各設定的生效時機）；直接編輯 `.env` 則需重新啟動服務。
+
+### 其他電腦連線（存取限制與 HTTPS）
+
+```ini
+REMOTE_ACCESS=off       # off = 只允許本機；on = 允許 REMOTE_ALLOW_IPS 內的電腦（立即生效）
+REMOTE_ALLOW_IPS=       # 例 192.168.1.20,192.168.1.0/24；留空 = 所有私有網段
+HTTPS_ENABLED=false     # true = 其他電腦改走 https（需重新啟動服務）
+HTTPS_PORT=3443
+HTTPS_CERT=             # 留空 = certs/server.crt（相對於 .env 所在目錄）
+HTTPS_KEY=              # 留空 = certs/server.key
+```
+
+- 存取限制涵蓋網頁、API 與即時同步（socket），http / https 都適用；本機（localhost）永遠允許。被拒絕的連線寫入記錄檔（Access）。
+- 啟用 HTTPS 且憑證可讀取時，網頁、API、即時同步**全部走 https，本機也是**：
+  - https 監聽 `HOST:HTTPS_PORT`；本機 Kiosk 瀏覽器為 `https://localhost:<HTTPS_PORT>`（`KIOSK_URL` 留空即可，會自動轉址）。
+  - http（`PORT`）只監聽 `127.0.0.1`，僅回應 `/health`（啟動 / 重啟腳本的健康檢查），其他請求 308 轉到 https。
+- 憑證讀不到、格式錯誤、與私鑰不符，或 https 埠號啟動失敗時，自動退回 http，原因寫在記錄檔。
+- 憑證放在程式目錄的 `certs/`（與 `.env` 同層，更新 `dist/` 不會被刪除；已列入 .gitignore）：
+  - `server.crt`：伺服器憑證＋中繼 / 根憑證（PEM），需包含 `localhost` 與其他電腦連線用的 IP / 主機名稱。
+  - `server.key`：私鑰。
+  - `ca.crt`：自建 CA 時的根憑證。以系統管理員執行 `scripts\windows\trust-cert.ps1` 加入訪客機的受信任根憑證，Kiosk 瀏覽器才不會出現警告；其他電腦複製 `ca.crt` 過去同樣執行（`-CertPath`）。
+- 防毒軟體的「HTTPS 掃描」（例 Avast Web Shield）會攔截並改簽憑證，造成瀏覽器出現警告，訪客機上請排除 localhost。
 
 前端設定（`VITE_` 開頭；正式服務於執行時讀取，畫面重新整理即生效，不需重新 build；開發模式需重啟 `npm run dev`）：
 

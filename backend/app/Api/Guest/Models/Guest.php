@@ -21,7 +21,7 @@ class Guest extends Model
     protected $table = 'guests';
 
     protected $fillable = [
-        'guest_applies_id', 'name', 'company_name', 'title', 'phone', 'email', 'plate_number',
+        'guest_applies_id', 'name', 'name_enc', 'company_name', 'title', 'phone', 'email', 'plate_number',
     ];
 
     /** 所屬預約單 */

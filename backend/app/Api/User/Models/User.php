@@ -35,6 +35,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'password_updated_at',
+        'created_at',
     ];
 
     public function identityType()
@@ -66,6 +68,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'password_updated_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

@@ -95,6 +95,17 @@
             "sort": 7
         },
         {
+            "portal": "admin",
+            "key": "logs",
+            "title": "資料查閱紀錄",
+            "subtitle": "訪客資料查閱紀錄",
+            "icon": "Menu",
+            "path": "/guest/id-view-logs",
+            "permission_code": "api.guest.idViewLogs",
+            "group": "group-guest",
+            "sort": 8
+        },
+        {
             "portal": "company",
             "key": "company-applies",
             "title": "預約管理",

@@ -11,7 +11,7 @@ use App\Api\Guest\Models\GuestSlot;
 use App\Api\DataSetting\Models\Doorplate;
 use App\Api\Guest\Models\GuestCompanyMember;
 use App\Api\Guest\Models\GuestKioskReconnect;
-
+use App\Api\Guest\Support\GuestIdCrypto;
 
 use App\Api\Access\Models\AccessCard;
 use App\Api\Access\Models\AccessCardLog;
@@ -105,40 +105,45 @@ class GuestApplyService
         $this->assertTimeRange($start_time, $end_time);
         $this->assertVisitorCount((int) $visitor_count, $visitors);
 
-        $apply = GuestApply::query()->create([
-            'doorplate_id' => $doorplate_id,
-            'visit_date' => $date,
-            'visit_start_time' => $start_time,
-            'visit_end_time' => $end_time,
-            'guest_count' => $visitor_count,
-            'host_name' => $host_name,
-            'visit_reason' => $purpose,
-            'remark' => $notes ?? '',
-            'is_email_notify' => (bool) ($email_notify ?? false),
-            'is_sms_notify' => (bool) ($sms_notify ?? false),
-            'is_auto_remind' => (bool) ($reminder_enabled ?? false),
-            // 沒開啟提醒時不保留分鐘數，避免殘留舊值
-            'remind_time' => ! empty($reminder_enabled) ? ($reminder_time ?? 0) : 0,
-            'reservation_id' => $this->nextAppliesNo(),
-            'qr_code' => $this->uniqueCode('qr_code', fn () => Str::random(40)),
-            'fast_pass_code' => $this->uniqueCode('fast_pass_code', fn () => (string) random_int(1000000000, 9999999999)),
-            'reservation_type' => $reservation_type,
-            'reservation_status' => $reservation_status,
-            'consent_form' => 0,
-            'created_by' => $created_by,
-        ]);
-
-        foreach ($visitors as $v) {
-            Guest::query()->create([
-                'guest_applies_id' => $apply->id,
-                'name' => $v['name'],
-                'company_name' => $v['company_name'] ?? null,
-                'title' => $v['title'] ?? null,
-                'phone' => $v['phone'],
-                'email' => $v['email'] ?? null,
-                'plate_number' => $v['plate_number'] ?? null,
+        $apply = DB::connection('site_current')->transaction(function () use ( $doorplate_id, $date, $start_time, $end_time,  $visitor_count, $host_name,  $purpose, $notes, $email_notify, $sms_notify, $reminder_enabled, $reminder_time, $visitors, $reservation_type, $reservation_status, $created_by) {
+            $apply = GuestApply::query()->create([
+                'doorplate_id' => $doorplate_id,
+                'visit_date' => $date,
+                'visit_start_time' => $start_time,
+                'visit_end_time' => $end_time,
+                'guest_count' => $visitor_count,
+                'host_name' => $host_name,
+                'visit_reason' => $purpose,
+                'remark' => $notes ?? '',
+                'is_email_notify' => (bool) ($email_notify ?? false),
+                'is_sms_notify' => (bool) ($sms_notify ?? false),
+                'is_auto_remind' => (bool) ($reminder_enabled ?? false),
+                // 沒開啟提醒時不保留分鐘數，避免殘留舊值
+                'remind_time' => ! empty($reminder_enabled) ? ($reminder_time ?? 0) : 0,
+                'reservation_id' => $this->nextAppliesNo(),
+                'qr_code' => $this->uniqueCode('qr_code', fn () => Str::random(40)),
+                'fast_pass_code' => $this->uniqueCode('fast_pass_code', fn () => (string) random_int(1000000000, 9999999999)),
+                'reservation_type' => $reservation_type,
+                'reservation_status' => $reservation_status,
+                'consent_form' => 0,
+                'created_by' => $created_by,
             ]);
-        }
+
+            foreach ($visitors as $v) {
+                Guest::query()->create([
+                    'guest_applies_id' => $apply->id,
+                    'name' => GuestIdCrypto::maskName($v['name']),
+                    'name_enc' => GuestIdCrypto::encryptText($v['name']),
+                    'company_name' => $v['company_name'] ?? null,
+                    'title' => $v['title'] ?? null,
+                    'phone' => $v['phone'],
+                    'email' => $v['email'] ?? null,
+                    'plate_number' => $v['plate_number'] ?? null,
+                ]);
+            }
+
+            return $apply;
+        });
 
         if($email_notify){
             $guest_first_name = $visitors[0]['name'];
@@ -168,6 +173,13 @@ class GuestApplyService
             throw new RuntimeException(__('api.guest_apply.not_found'), 404);
         }
 
+        $apply->guests->each(function ($guest) {
+            $plain = GuestIdCrypto::decryptText($guest->name_enc);
+            if ($plain !== null) {
+                $guest->setAttribute('name', $plain);
+            }
+        });
+
         return $apply;
     }
 
@@ -189,36 +201,41 @@ class GuestApplyService
         // 其他來源的修改一律回到「修改待審核」（同 initialStatus 的規則）。
         $autoApproved = $byCompanyEmployee && ! $this->approvalRequired($doorplate_id);
 
-        $apply->update([
-            'doorplate_id' => $doorplate_id,
-            'visit_date' => $date,
-            'visit_start_time' => $start_time,
-            'visit_end_time' => $end_time,
-            'guest_count' => $visitor_count,
-            'host_name' => $host_name,
-            'visit_reason' => $purpose,
-            'remark' => $notes ?? null,
-            'is_email_notify' => (bool) ($email_notify ?? false),
-            'is_sms_notify' => (bool) ($sms_notify ?? false),
-            'is_auto_remind' => (bool) ($reminder_enabled ?? false),
-            // 沒開啟提醒時不保留分鐘數，避免殘留舊值
-            'remind_time' => ! empty($reminder_enabled) ? ($reminder_time ?? null) : null,
-            'reservation_status' => $autoApproved ? GuestApply::STATUS_EDIT_APPROVED : GuestApply::STATUS_EDIT_PENDING,
-        ]);
-
-        Guest::query()->where('guest_applies_id', $apply->id)->delete();
-
-        foreach ($visitors as $v) {
-            Guest::query()->create([
-                'guest_applies_id' => $apply->id,
-                'name' => $v['name'],
-                'company_name' => $v['company_name'] ?? null,
-                'title' => $v['title'] ?? null,
-                'phone' => $v['phone'],
-                'email' => $v['email'] ?? null,
-                'plate_number' => $v['plate_number'] ?? null,
+        $apply = DB::connection('site_current')->transaction(function () use ($apply, $doorplate_id, $date, $start_time, $end_time, $visitor_count, $host_name, $purpose, $notes,  $email_notify, $sms_notify, $reminder_enabled, $reminder_time, $visitors, $autoApproved) {
+            $apply->update([
+                'doorplate_id' => $doorplate_id,
+                'visit_date' => $date,
+                'visit_start_time' => $start_time,
+                'visit_end_time' => $end_time,
+                'guest_count' => $visitor_count,
+                'host_name' => $host_name,
+                'visit_reason' => $purpose,
+                'remark' => $notes ?? null,
+                'is_email_notify' => (bool) ($email_notify ?? false),
+                'is_sms_notify' => (bool) ($sms_notify ?? false),
+                'is_auto_remind' => (bool) ($reminder_enabled ?? false),
+                // 沒開啟提醒時不保留分鐘數，避免殘留舊值
+                'remind_time' => ! empty($reminder_enabled) ? ($reminder_time ?? null) : null,
+                'reservation_status' => $autoApproved ? GuestApply::STATUS_EDIT_APPROVED : GuestApply::STATUS_EDIT_PENDING,
             ]);
-        }
+
+            Guest::query()->where('guest_applies_id', $apply->id)->delete();
+
+            foreach ($visitors as $v) {
+                Guest::query()->create([
+                    'guest_applies_id' => $apply->id,
+                    'name' => GuestIdCrypto::maskName($v['name']),
+                    'name_enc' => GuestIdCrypto::encryptText($v['name']),
+                    'company_name' => $v['company_name'] ?? null,
+                    'title' => $v['title'] ?? null,
+                    'phone' => $v['phone'],
+                    'email' => $v['email'] ?? null,
+                    'plate_number' => $v['plate_number'] ?? null,
+                ]);
+            }
+
+            return $apply;
+        });
 
         // 免審核自動「修改已核准」：跟人工審核通過修改一樣上報儀錶板。
         if ($autoApproved) {
@@ -420,7 +437,8 @@ class GuestApplyService
             $apply->loadMissing('guests');
             $guest_check = 2;
             foreach ($apply->guests as $guest) {
-                if (trim((string) $guest->name) === trim($guest_name)) {
+                $guest_name_check = GuestIdCrypto::decryptText($guest->name_enc);
+                if ($guest_name_check === trim($guest_name)) {
                     $guest_check = 1;
                     break;
                 }
@@ -727,7 +745,8 @@ class GuestApplyService
             foreach ($visitors as $v) {
                 Guest::query()->create([
                     'guest_applies_id' => $apply->id,
-                    'name' => $v['name'],
+                    'name' => GuestIdCrypto::maskName($v['name']),
+                    'name_enc' => GuestIdCrypto::encryptText($v['name']),
                     'company_name' => $v['company_name'] ?? null,
                     'title' => $v['title'] ?? null,
                     'phone' => $v['phone'],
@@ -804,7 +823,8 @@ class GuestApplyService
             $apply->loadMissing('guests');
             $guest_check = 2;
             foreach ($apply->guests as $guest) {
-                if (trim((string) $guest->name) === trim($guest_name)) {
+                $guest_name_check = GuestIdCrypto::decryptText($guest->name_enc);
+                if (trim($guest_name_check) === trim($guest_name)) {
                     $guest_check = 1;
                     break;
                 }

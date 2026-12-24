@@ -78,6 +78,9 @@
         <el-table v-loading="loading" :data="rows" class="vrc__table" row-key="id" highlight-current-row :current-row-key="currentId" empty-text="沒有符合條件的訪客記錄" :default-sort="{ prop: 'visit_at', order: 'descending' }" @current-change="handleCurrentChange" @sort-change="handleSortChange">
           <el-table-column type="index" label="序號" width="64" :index="indexMethod" />
           <!-- 預設新到舊(後端本來的順序)；只在新到舊／舊到新之間切換，排序由 api/guest.js 的 fetchVisitRecords 處理。 -->
+          <el-table-column label="預約單號" width="160">
+            <template #default="{ row }">{{ row.reservation_id || '—' }}</template>
+          </el-table-column>
           <el-table-column label="來訪時間" prop="visit_at" width="160" sortable="custom" :sort-orders="['descending', 'ascending']">
             <template #default="{ row }">{{ formatDate(row.visit_date) }} {{ row.visit_start_time }}</template>
           </el-table-column>
@@ -85,6 +88,17 @@
           <el-table-column label="訪客姓名" width="130">
             <template #default="{ row }">
               {{ row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="證件號碼" width="110">
+            <template #default="{ row }">
+                {{
+                    {
+                        twid: row.id_number_masked,
+                        passport: row.passport_number_masked,
+                        insurance: row.passport_number_masked,
+                    }[row.guest_id_type] || '—'
+                }}
             </template>
           </el-table-column>
           <el-table-column label="訪客公司" min-width="170">
@@ -238,7 +252,7 @@ async function loadList(){
     loadError.value = `訪客記錄載入失敗：${result.message}`;
     return;
   }
-  rows.value = result.data.items || [];        
+  rows.value = result.data.items || [];
   total.value = result.data.total ?? rows.value.length;
   // 保留原本選取的那一筆；它不在這一頁了就改選第一筆，右側詳細資料才不會是空的。
   if (!rows.value.some((r) => r.id === currentId.value)){

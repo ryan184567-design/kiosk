@@ -114,10 +114,16 @@ async function verifyFaceImpl() {
 /**
  * 證件掃描（手動 / 重試）：由本機服務呼叫證件掃描器（server/idscanner）
  * 插入證件時的自動掃描結果則經 socket（idcard:result）送達，見 IdentityView
- * @returns {{ name: string, idNumber: string }} idNumber 為遮罩後的值（例 A123****89）
+ * @param {string} [docType] 證件類型：twid（身分證）| passport（護照）
+ * @returns {{ name: string, idNumber: string, docType: string, scanId: string }} idNumber 為遮罩後的值（例 A123****89）；
+ *   scanId 為本機暫存的完整掃描資料代號，報到時帶給本機代理
  */
-async function scanIdCardImpl() {
-  const res = await fetch('/api/idcard/scan', { method: 'POST' })
+async function scanIdCardImpl(docType) {
+  const res = await fetch('/api/idcard/scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ docType }),
+  })
   const body = await res.json().catch(() => ({}))
   if (!res.ok || !body.ok) {
     const err = new Error(body.message || `證件掃描失敗（HTTP ${res.status}）`)
@@ -193,6 +199,15 @@ async function issueBadgeImpl(visit) {
   if (!visit.identity?.idCard?.name) {
     logWarning('API', `無證件姓名（人臉辨識），guest_name 以預約訪客姓名「${guestName}」代替`)
   }
+  // id_card：本機專用，由本機代理換成後端的證號 / 證件影像欄位（見 server/idcardFields.js）
+  //   掃描 → scan_id（完整證號與影像只在本機服務，不經瀏覽器）；手動輸入 → id_number + doc_type；人臉辨識 → 不帶
+  //   本機代理依證件類型送 guest_id_type，號碼放 guest_id_number（身分證 / 健保卡）或 passport_number（護照）
+  const card = visit.identity?.idCard
+  const idCard = card?.manual
+    ? { id_number: card.idNumber, doc_type: card.docType }
+    : card?.scanId
+      ? { scan_id: card.scanId }
+      : undefined
   // reservation_id：後端不使用；離線時本機以它找預約單（離線新增的預約沒有後端 ID）
   const d = await factoryRequest('POST', '/guest/done', {
     body: {
@@ -201,6 +216,7 @@ async function issueBadgeImpl(visit) {
       slot: visit.locker?.id,
       consent_form: visit.agreed ? 1 : 0,
       guest_name: visit.identity.idCard?.name,
+      ...(idCard && { id_card: idCard }),
     },
   })
   if (d.offline) logWarning('API', `離線報到 ${d.reservation_id}，卡號 ${d.access_card_no}，待連線恢復後同步`)
