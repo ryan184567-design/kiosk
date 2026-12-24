@@ -204,6 +204,20 @@ export async function logout() {
   }
 }
 
+export async function updatetime() {
+  const res = await authFetch('/api/user/updateTime', {
+    method: 'PUT',
+  });
+
+  const body = await res.json();
+
+  if (!res.ok || !body.status) {
+    throw new Error(body.error_message || '延後密碼更換期限失敗');
+  }
+
+  return body.data;
+}
+
 export function clearSession() {
   auth.token = null;
   auth.username = null;

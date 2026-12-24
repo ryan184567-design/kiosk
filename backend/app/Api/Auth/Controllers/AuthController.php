@@ -57,6 +57,7 @@ class AuthController extends BaseApiController
      * {"username": "admin", "password": "!@#123456", "portal_key": "admin"}
      * @api-response-field data.access_token string JWT
      * @api-response-field data.expires_at int 過期時間（unix timestamp）
+     * @api-response-field data.check bool 密碼提醒通知
      */
     public function login(Request $request)
     {
@@ -77,6 +78,7 @@ class AuthController extends BaseApiController
         }
 
         return $this->success([
+            'check' => $result['check'],
             'access_token' => $result['token'],
             'expires_at' => $result['expires_at'],
         ]);
@@ -196,6 +198,24 @@ class AuthController extends BaseApiController
         if (! $result['ok']) {
             return $this->fail(ErrorCode::VALIDATION_FAILED, __('api.auth.current_password_incorrect'));
         }
+
+        return $this->success();
+    }
+
+    /**
+     * @api-method PUT
+     * @api-path /api/user/updateTime
+     * @api-tag Auth
+     * @api-summary 修改密碼更新日期
+     * @api-description
+     * 使用者暫不更新密碼時，修改密碼更新時間，延後提醒日期
+     * @api-portal *
+     * @api-no-request-body
+     * @api-response-empty
+     */
+    public function updateTime(Request $request)
+    {
+        $this->auth->updateTime($this->currentUser($request), $request->ip());
 
         return $this->success();
     }

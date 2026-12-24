@@ -25,6 +25,7 @@ Route::middleware('jwt.auth')->group(function () {
     Route::get('/user/profile', [AuthController::class, 'profile']);
     Route::put('/user/profile', [AuthController::class, 'updateProfile']);
     Route::put('/user/password', [AuthController::class, 'changePassword']);
+    Route::put('/user/updateTime', [AuthController::class, 'updateTime']);
 });
 
 // 見 README 6.11 第 2 點：子站端兌換交換碼，本身就是登入機制，不掛 jwt.auth。

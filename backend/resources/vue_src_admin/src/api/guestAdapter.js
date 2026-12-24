@@ -235,7 +235,7 @@ export function adaptReportDay(row) {
   };
 }
 
-// 返回身分證圖檔
+// 返回證件圖檔
 export function adaptRecordDetailIdCard(row) {
   return {
     mime: row.mime,
@@ -243,7 +243,7 @@ export function adaptRecordDetailIdCard(row) {
   };
 }
 
-// 返回身分證字號與姓名
+// 返回證件號碼與姓名
 export function adaptRecordDetailNameId(row) {
   return {
     guest_id_type: row.guest_id_type,

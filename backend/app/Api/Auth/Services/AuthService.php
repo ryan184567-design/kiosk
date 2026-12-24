@@ -14,6 +14,7 @@ use App\Api\User\Models\User;
 use App\Support\Audit\Models\AuditLog;
 use App\Support\Auth\JwtService;
 use App\Support\Portal\Models\Portal;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Hash;
 
 // 子站登入邏輯，見 README 7.2 登入規則、11.1 單帳號單 Token。
@@ -37,6 +38,8 @@ class AuthService
         if (! $portal) {
             return ['ok' => false, 'error' => 'portal_not_found'];
         }
+
+        $check = $this->checkPasswordUpdate($user);
 
         $access = $this->resolvePortalAccess($user, $portal);
 
@@ -67,6 +70,9 @@ class AuthService
             'ip' => $ip,
             'created_at' => now(),
         ]);
+
+        // 密碼更新提醒
+        $issued['check'] = $check;
 
         return $issued;
     }
@@ -140,7 +146,10 @@ class AuthService
             return ['ok' => false, 'error' => 'current_password_incorrect'];
         }
 
-        $user->update(['password' => bcrypt($newPassword)]);
+        $user->update([
+            'password' => bcrypt($newPassword),
+            'password_updated_at' => now(),
+        ]);
 
         // 見 README 15 節第 2 點：審計日誌本身不可以記密碼，這裡的 context
         // 只留「這件事發生了」，不留新／舊密碼的任何片段。
@@ -187,5 +196,45 @@ class AuthService
         ]);
 
         return ['ok' => true, 'token' => $issued['token'], 'expires_at' => $issued['expires_at']];
+    }
+
+    /**
+     * 是否該提醒更換密碼：距離上次更新密碼（沒有紀錄就用帳號建立時間）已滿 6 個月
+     */
+    public function checkPasswordUpdate(User $user): bool
+    {
+        if($user->identity_type_id == 1) return false;
+
+        $baseTime = $user->password_updated_at ?? $user->created_at;
+
+        // 兩個時間都沒有，無從判斷，不提醒
+        if ($baseTime === null) {
+            return false;
+        }
+
+        // 到期日 = 基準日 + 6 個月；用 NoOverflow 避免 8/31 加 6 個月變成 3/3 這類跨月進位
+        $dueDate = Carbon::parse($baseTime)->startOfDay()->addMonthsNoOverflow(6);
+
+        return Carbon::today()->greaterThanOrEqualTo($dueDate);
+    }
+
+    public function updateTime(User $user, ?string $ip = null)
+    {
+        $user->update([
+            'password_updated_at' => now(),
+        ]);
+
+        // 見 README 15 節第 2 點：審計日誌本身不可以記密碼，這裡的 context
+        // 只留「這件事發生了」，不留新／舊密碼的任何片段。
+        AuditLog::query()->create([
+            'user_id' => $user->id,
+            'action' => 'auth.update_time',
+            'target' => "user:{$user->id}",
+            'context' => [],
+            'ip' => $ip,
+            'created_at' => now(),
+        ]);
+
+        return ['ok' => true];
     }
 }

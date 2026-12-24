@@ -97,7 +97,7 @@
                         twid: row.id_number_masked,
                         passport: row.passport_number_masked,
                         insurance: row.passport_number_masked,
-                    }[row.guest_id_type] || '—'
+                    }[row.id_type] || '—'
                 }}
             </template>
           </el-table-column>

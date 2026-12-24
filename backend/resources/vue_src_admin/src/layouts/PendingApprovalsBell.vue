@@ -14,13 +14,15 @@
       <!-- 按鈕外觀沿用 AdminLayout 的 .layout__icon-btn、.layout__badge(那邊是全域樣式)。 -->
       <button type="button" class="layout__icon-btn layout__bell" :aria-label="buttonLabel" :title="buttonLabel" aria-haspopup="dialog" :aria-expanded="open">
         <LineIcon name="bell-fill" />
-        <span v-if="enabled && pendingApprovals > 0" class="layout__badge">{{ badge }}</span>
+        <span v-if="enabled && notificationCount > 0" class="layout__badge">{{ badge }}</span>
       </button>
     </template>
     <div class="bell" role="dialog" aria-label="待審核預約">
       <div class="bell__head">
-        <span class="bell__title">{{ enabled ? '待審核預約' : '通知' }}</span>
-        <span v-if="enabled && total > 0" class="bell__count">共 {{ total }} 筆</span>
+        <span class="bell__title">{{ enabled ? '通知中心' : '通知' }}</span>
+        <span v-if="enabled && notificationTotal > 0" class="bell__count">
+          共 {{ notificationTotal }} 筆
+        </span>
       </div>
       <div v-loading="loading" class="bell__body">
         <p v-if="!enabled" class="bell__empty">目前沒有通知</p>
@@ -28,30 +30,73 @@
           <span>{{ error }}</span>
           <el-button link type="primary" @click="load">重試</el-button>
         </p>
-        <p v-else-if="loaded && !items.length" class="bell__empty">
-          <i class="fa-regular fa-circle-check bell__empty-icon" aria-hidden="true"></i>目前沒有待審核的預約
-        </p>
-        <ul v-else class="bell__list">
-          <li v-for="item in items" :key="item.id">
-            <button type="button" class="bell__item" @click="openItem(item)">
-              <span class="bell__mark" :class="{ 'bell__mark--edit': isEdited(item) }" aria-hidden="true">
-                <i :class="isEdited(item) ? 'fa-regular fa-pen-to-square' : 'fa-regular fa-hourglass-half'"></i>
-              </span>
-              <span class="bell__text">
-                <span class="bell__line">
-                  <span class="bell__name">{{ guestName(item) }}</span>
-                  <span class="bell__host">→ {{ hostName(item) }}</span>
-                  <el-tag v-if="isEdited(item)" size="small" type="warning" class="bell__tag">修改待審核</el-tag>
-                </span>
-                <span class="bell__line bell__meta">
-                  <span>來訪 {{ formatVisitSlot(item) }}</span>
-                  <span class="bell__ago" :title="`申請時間 ${formatDate(item.created_at)} ${formatClock(item.created_at)}`">{{ formatTimeAgo(item.created_at) }}</span>
-                </span>
-              </span>
-            </button>
-          </li>
-        </ul>
-      </div>
+          <template v-else-if="loaded">
+            <!-- 訪客到訪時間即將到期 -->
+            <template v-if="expiringItems.length">
+            <div class="bell__section">
+              <span>訪客時間即將結束</span>
+              <span>{{ expiringItems.length }} 筆</span>
+            </div>
+
+            <ul class="bell__list">
+              <li v-for="item in expiringItems" :key="`expiring-${item.id}`">
+                <button type="button" class="bell__item" @click="openExpiringItem(item)" >
+                  <span class="bell__mark bell__mark--expiring">
+                    <i class="fa-regular fa-clock"></i>
+                  </span>
+                  <span class="bell__text">
+                    <span class="bell__line">
+                      <span class="bell__name">{{ guestName(item) }}</span>
+                      <span class="bell__host">→ {{ hostName(item) }}</span>
+                    </span>
+                    <span class="bell__line bell__meta">
+                      <span>
+                        預計離場 {{ item.visit_date }} {{ item.visit_end_time }}
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </template>
+
+          <!-- 待審核預約 -->
+          <template v-if="items.length">
+            <div class="bell__section">
+              <span>待審核預約</span>
+              <span>{{ total }} 筆</span>
+            </div>
+            <ul class="bell__list">
+              <li v-for="item in items" :key="item.id">
+                <button type="button" class="bell__item" @click="openItem(item)">
+                  <span class="bell__mark" :class="{ 'bell__mark--edit': isEdited(item) }" >
+                    <i :class="isEdited(item) ? 'fa-regular fa-pen-to-square' : 'fa-regular fa-hourglass-half'"></i>
+                  </span>
+                  <span class="bell__text">
+                    <span class="bell__line">
+                      <span class="bell__name">{{ guestName(item) }}</span>
+                      <span class="bell__host">→ {{ hostName(item) }}</span>
+                      <el-tag v-if="isEdited(item)" size="small" type="warning" class="bell__tag" >
+                        修改待審核
+                      </el-tag>
+                    </span>
+                    <span class="bell__line bell__meta">
+                      <span>來訪 {{ formatVisitSlot(item) }}</span>
+                      <span class="bell__ago" :title="`申請時間 ${formatDate(item.created_at)} ${formatClock(item.created_at)}`" >
+                        {{ formatTimeAgo(item.created_at) }}
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            </ul>
+            </template>
+            <!-- 沒有任何通知 -->
+            <p v-if="!items.length && !expiringItems.length" class="bell__empty" >
+              <i class="fa-regular fa-circle-check bell__empty-icon"></i>目前沒有通知
+            </p>
+          </template>
+        </div>
       <button v-if="enabled" type="button" class="bell__foot" @click="openAll">
         查看全部待審核<i class="fa-solid fa-arrow-right bell__foot-icon" aria-hidden="true"></i>
       </button>
@@ -70,10 +115,10 @@ Description: 右上角的通知鈴鐺：紅色數字是待審核預約的筆數�
 // 點一筆＝前往審核頁並選取它(網址帶 ?tab=pending&id=…，審核頁的處理見 ApprovalList 的 takeRouteRequest)。
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { fetchApprovalList } from '../api/guest';
+import { fetchApprovalList, fetchGuestBell } from '../api/guest';
 import { PENDING_STATUSES } from '../pages/guest/constants';
 import { formatClock, formatDate, formatTimeAgo, formatVisitSlot } from '../pages/guest/format';
-import { pendingApprovals, setPendingApprovals } from '../stores/pendingApprovals';
+import { pendingApprovals, guestExpiring, setPendingApprovals } from '../stores/pendingApprovals';
 import LineIcon from '../pages/guest/components/LineIcon.vue';
 const props = defineProps({
   // 選單裡有沒有「訪客審核」(沒有權限或模組未開通就沒有)；沒有時面板只顯示「目前沒有通知」。
@@ -86,12 +131,27 @@ const EDITED_STATUS = 1; // 修改待審核
 const router = useRouter();
 const popoverRef = ref(null);
 const open = ref(false);
+// 訪客到訪時間即將到期通知
+const expiringItems = guestExpiring;
 const items = ref([]);
 const total = ref(0);
 const loading = ref(false);
 const loaded = ref(false);
 const error = ref('');
-const badge = computed(() => (pendingApprovals.value > 99 ? '99+' : String(pendingApprovals.value)));
+// const badge = computed(() => (pendingApprovals.value > 99 ? '99+' : String(pendingApprovals.value)));
+const notificationCount = computed(() => {
+  return pendingApprovals.value + expiringItems.value.length;
+});
+
+const notificationTotal = computed(() => {
+  return total.value + expiringItems.value.length;
+});
+
+const badge = computed(() => (
+  notificationCount.value > 99
+    ? '99+'
+    : String(notificationCount.value)
+));
 const buttonLabel = computed(() => {
   if(!props.enabled) return '通知';
   return pendingApprovals.value > 0 ? `${pendingApprovals.value} 筆待審核預約，點選查看` : '待審核預約';
@@ -112,21 +172,45 @@ function hostName(item){
 let loadSeq = 0;
 async function load(){
   if(!props.enabled) return;
+
   const seq = ++loadSeq;
   loading.value = true;
   error.value = '';
-  const result = await fetchApprovalList({ status: PENDING_STATUSES, page: 1, per_page: MAX_ITEMS, sort_order: 'desc' });
-  if(seq !== loadSeq) return;
-  loading.value = false;
-  if(!result.ok){
-    error.value = `待審核預約載入失敗：${result.message}`;
-    return;
+
+  try {
+    const [approvalResult, bellResult] = await Promise.all([
+      fetchApprovalList({
+        status: PENDING_STATUSES,
+        page: 1,
+        per_page: MAX_ITEMS,
+        sort_order: 'desc'
+      }),
+      fetchGuestBell()
+    ]);
+
+    if(seq !== loadSeq) return;
+
+    if(!approvalResult.ok){ error.value = `待審核預約載入失敗：${approvalResult.message}`; return; }
+
+    if(!bellResult.ok){ error.value = `訪客到期通知載入失敗：${bellResult.message}`; return; }
+
+    // 待審核通知
+    items.value = approvalResult.data.items || [];
+    total.value = approvalResult.data.total ?? items.value.length;
+    // 訪客到期通知
+    expiringItems.value = bellResult.data || [];
+    // 更新原本待審核數量
+    setPendingApprovals(total.value);
+    loaded.value = true;
+
+  } catch(error) {
+    console.error('通知載入失敗：', error);
+    error.value = '通知載入失敗，請稍後再試';
+  } finally {
+    if(seq === loadSeq){
+      loading.value = false;
+    }
   }
-  items.value = result.data.items || [];
-  total.value = result.data.total ?? items.value.length;
-  loaded.value = true;
-  // 這次查到的總數就是最新的，順便更新鈴鐺與側邊欄的數字。
-  setPendingApprovals(total.value);
 }
 function handleOpen(){
   open.value = true;
@@ -141,6 +225,11 @@ function openItem(item){
 }
 function openAll(){
   goApprovals({ tab: 'pending' });
+}
+function openExpiringItem(item) {
+  popoverRef.value?.hide();
+
+  router.push({ name: 'guest-records', query: { id: String(item.id) } });
 }
 </script>
 <style>
@@ -318,5 +407,21 @@ function openAll(){
 }
 .bell__foot-icon{
   font-size: 12px;
+}
+.bell__section{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  background: #f9fafb;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.bell__mark--expiring{
+  color: #b45309;
+  background: #fef3c7;
 }
 </style>

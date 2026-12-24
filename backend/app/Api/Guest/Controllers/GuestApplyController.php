@@ -427,6 +427,34 @@ class GuestApplyController extends BaseApiController
         return $this->success();
     }
 
+    /**
+     * @api-method GET
+     * @api-path /api/guest/applies/bell
+     * @api-tag GuestApply
+     * @api-summary 訪客提醒名單
+     * @api-portal admin
+     * @api-description
+     * 回傳訪客拜訪時間到期前十分鐘的名單
+     * @api-no-request-body
+     * @api-response-field data[].id int 預約單ID
+     * @api-response-field data[].reservation_id string 預約單號
+     * @api-response-field data[].company_name string 拜訪公司
+     * @api-response-field data[].floor int 拜訪樓層
+     * @api-response-field data[].visit_date string 拜訪日期
+     * @api-response-field data[].visit_start_time string 預約時段(起始) HH:mm
+     * @api-response-field data[].visit_end_time string 預約時段(結束) HH:mm
+     * @api-response-field data[].guest_count int 來訪人數
+     * @api-response-field data[].guests array 來訪者名單（整批覆寫），必填，1～10 位
+     * @api-response-field data[].guests[].name string 來訪者姓名，必填，最長 100 字
+     */
+    public function bell(GuestApplyService $service){
+        $data = $service->checkEndTime();
+
+        $result = collect($data)->map(fn (GuestApply $a) => $this->presentBell($a))->all();
+
+        return $this->success($result);
+    }
+
     /** 目前登入者能否修改／取消此預約單：admin 端口（沒有公司身分）不受限，公司端口依公司內身分判斷 */
     private function canModify(GuestApply $apply): bool
     {
@@ -550,6 +578,27 @@ class GuestApplyController extends BaseApiController
                 'guest_name' => $g->name,
                 'guest_company_name' => $g->company_name,
                 'guest_phone' => $g->phone,
+            ])->all(),
+        ];
+    }
+
+    /** 到訪時間到期通知欄位 */
+    private function presentBell(GuestApply $apply): array
+    {
+        $first = $apply->guests->first();
+
+        return [
+            'id' => $apply->id,
+            'reservation_id' => $apply->reservation_id,
+            'company_name' => $apply->doorplate?->company_name,
+            'floor' => $apply->doorplate?->floor,
+            'visit_date' => $apply->visit_date?->format('Y-m-d'),
+            'visit_start_time' => $this->hhmm($apply->visit_start_time),
+            'visit_end_time' => $this->hhmm($apply->visit_end_time),
+            'guest_count' => $apply->guest_count,
+            'guests' => $apply->guests->map(fn (Guest $g) => [
+                'id' => $g->id,
+                'name' => $g->name,
             ])->all(),
         ];
     }

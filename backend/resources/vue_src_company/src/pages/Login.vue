@@ -26,8 +26,8 @@ Description: 公司端口登入頁，固定登入 company 端口；登入後確�
 
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { login, loadProfile, logout, switchToOtherPortal } from '../stores/auth';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { login, loadProfile, logout, switchToOtherPortal, updatetime } from '../stores/auth';
 import { loadCompany } from '../stores/company';
 
 const router = useRouter();
@@ -60,6 +60,38 @@ async function handleSubmit() {
       }
       throw new Error(result.message);
     }
+
+    console.log(loginResult)
+    // 登入 API 提醒需要更換密碼
+    if (loginResult.check === true) {
+      try {
+        await ElMessageBox.confirm(
+          '為了帳號安全，建議您定期更換登入密碼。',
+          '密碼更換提醒',
+          {
+            confirmButtonText: '立即更換',
+            cancelButtonText: '暫不更換',
+            distinguishCancelAndClose: true,
+            type: 'warning',
+            closeOnClickModal: false,
+            closeOnPressEscape: false,
+          }
+        );
+
+        // 點擊立即更換
+        router.push({ name: 'profile' });
+        return;
+
+      } catch(action) {
+        if (action === 'cancel') {
+          // 暫不更換：延後密碼更換期限
+          await updatetime();
+        } else {
+          return;
+        }
+      }
+    }
+
     router.push({ name: 'home' });
   } catch (e) {
     error.value = e.message;
