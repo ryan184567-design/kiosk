@@ -235,7 +235,7 @@ class GuestRecordController extends BaseApiController
                 'twid' => ["身分證", $a->idDocument->guest_id_number_masked],
                 'insurance' => ["健保卡", $a->idDocument->guest_id_number_masked],
                 'passport' => ["護照", $a->idDocument->passport_number_masked],
-                default => ['無', "null"]
+                default => ["無", ""]
             };
 
             $first = $a->guests->first();
@@ -243,7 +243,7 @@ class GuestRecordController extends BaseApiController
             return [
                 $a->reservation_id,
                 $this->visitAt($a),
-                $a->idDocument->guest_name,
+                $a->idDocument?->guest_name,
                 $guest_id[0],
                 $guest_id[1],
                 $first?->company_name,

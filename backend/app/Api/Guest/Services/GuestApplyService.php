@@ -11,6 +11,7 @@ use App\Api\Guest\Models\GuestSlot;
 use App\Api\DataSetting\Models\Doorplate;
 use App\Api\Guest\Models\GuestCompanyMember;
 use App\Api\Guest\Models\GuestKioskReconnect;
+use App\Api\SystemConfig\Models\SystemConfig;
 
 use App\Api\Access\Models\AccessCard;
 use App\Api\Access\Models\AccessCardLog;
@@ -910,11 +911,12 @@ class GuestApplyService
     public function checkEndTime()
     {
         $now = now();
-
+        $setting = SystemConfig::query()->where('cfg_name','leave_remind_minutes')->first();
+        $min = (int)$setting->cfg_value;
         return GuestApply::query()
             ->where('reservation_status', GuestApply::STATUS_CHECKED_IN)
             ->where('visit_date', $now->toDateString())
-            ->whereRaw('TIMESTAMP(visit_date, visit_end_time) < ? ', [$now->copy()->addMinutes(10)])
+            ->whereRaw('TIMESTAMP(visit_date, visit_end_time) < ? ', [$now->copy()->addMinutes($min)])
             ->get();
     }
 
