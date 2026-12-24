@@ -52,6 +52,7 @@ Route::middleware(['module:guest', 'jwt.auth', EnsureGuestCompanyScope::class])-
         Route::middleware('permission.api:api.guest.statusChange')->put('/{id}/status', [GuestApplyController::class, 'statusChange'])->whereNumber('id');
         Route::middleware('permission.api:api.guest.destroy')->delete('/{id}', [GuestApplyController::class, 'destroy'])->whereNumber('id');
         Route::middleware('permission.api:api.guest.leave')->put('{id}/leave', [GuestApplyController::class, 'leave'])->whereNumber('id');
+        Route::middleware('permission.api:api.guest.bell')->get('/bell', [GuestApplyController::class, 'bell']);
     });
 
     // 訪客審核

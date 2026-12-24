@@ -369,3 +369,21 @@ export function approveReservation(id){
 export function rejectReservation(id){
   return putJson(`/api/guest/applies/${id}/status`, { reservation_status: REJECTED_STATUS });
 }
+
+// 到訪日期即將到期的預約單
+export async function fetchGuestBell() {
+  const res = await authFetch('/api/guest/applies/bell', { headers: { Accept: 'application/json', } });
+  const body = await res.json();
+
+  if (!res.ok || !body.status) {
+    return {
+      ok: false,
+      message: body.error_message || '取得訪客到期通知失敗',
+    };
+  }
+
+  return {
+    ok: true,
+    data: body.data || [],
+  };
+}

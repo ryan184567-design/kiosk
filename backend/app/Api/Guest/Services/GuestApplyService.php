@@ -11,7 +11,6 @@ use App\Api\Guest\Models\GuestSlot;
 use App\Api\DataSetting\Models\Doorplate;
 use App\Api\Guest\Models\GuestCompanyMember;
 use App\Api\Guest\Models\GuestKioskReconnect;
-use App\Api\Guest\Support\GuestIdCrypto;
 
 use App\Api\Access\Models\AccessCard;
 use App\Api\Access\Models\AccessCardLog;
@@ -25,7 +24,6 @@ use Illuminate\Support\Facades\Log;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Output\QROutputInterface;
-use PhpParser\Node\Stmt\TryCatch;
 use RuntimeException;
 class GuestApplyService
 {
@@ -132,8 +130,7 @@ class GuestApplyService
             foreach ($visitors as $v) {
                 Guest::query()->create([
                     'guest_applies_id' => $apply->id,
-                    'name' => GuestIdCrypto::maskName($v['name']),
-                    'name_enc' => GuestIdCrypto::encryptText($v['name']),
+                    'name' => $v['name'],
                     'company_name' => $v['company_name'] ?? null,
                     'title' => $v['title'] ?? null,
                     'phone' => $v['phone'],
@@ -172,13 +169,6 @@ class GuestApplyService
         if (! $apply) {
             throw new RuntimeException(__('api.guest_apply.not_found'), 404);
         }
-
-        $apply->guests->each(function ($guest) {
-            $plain = GuestIdCrypto::decryptText($guest->name_enc);
-            if ($plain !== null) {
-                $guest->setAttribute('name', $plain);
-            }
-        });
 
         return $apply;
     }
@@ -224,8 +214,7 @@ class GuestApplyService
             foreach ($visitors as $v) {
                 Guest::query()->create([
                     'guest_applies_id' => $apply->id,
-                    'name' => GuestIdCrypto::maskName($v['name']),
-                    'name_enc' => GuestIdCrypto::encryptText($v['name']),
+                    'name' => $v['name'],
                     'company_name' => $v['company_name'] ?? null,
                     'title' => $v['title'] ?? null,
                     'phone' => $v['phone'],
@@ -437,8 +426,7 @@ class GuestApplyService
             $apply->loadMissing('guests');
             $guest_check = 2;
             foreach ($apply->guests as $guest) {
-                $guest_name_check = GuestIdCrypto::decryptText($guest->name_enc);
-                if ($guest_name_check === trim($guest_name)) {
+                if ($guest->name === trim($guest_name)) {
                     $guest_check = 1;
                     break;
                 }
@@ -745,8 +733,7 @@ class GuestApplyService
             foreach ($visitors as $v) {
                 Guest::query()->create([
                     'guest_applies_id' => $apply->id,
-                    'name' => GuestIdCrypto::maskName($v['name']),
-                    'name_enc' => GuestIdCrypto::encryptText($v['name']),
+                    'name' => $v['name'],
                     'company_name' => $v['company_name'] ?? null,
                     'title' => $v['title'] ?? null,
                     'phone' => $v['phone'],
@@ -823,8 +810,7 @@ class GuestApplyService
             $apply->loadMissing('guests');
             $guest_check = 2;
             foreach ($apply->guests as $guest) {
-                $guest_name_check = GuestIdCrypto::decryptText($guest->name_enc);
-                if (trim($guest_name_check) === trim($guest_name)) {
+                if (trim($guest->name) === trim($guest_name)) {
                     $guest_check = 1;
                     break;
                 }
@@ -917,6 +903,21 @@ class GuestApplyService
 
         return compact('cancelled', 'visited', 'noShow');
     }
+
+    /**
+     * 檢查是否有到訪時間快結束的名單
+     */
+    public function checkEndTime()
+    {
+        $now = now();
+
+        return GuestApply::query()
+            ->where('reservation_status', GuestApply::STATUS_CHECKED_IN)
+            ->where('visit_date', $now->toDateString())
+            ->whereRaw('TIMESTAMP(visit_date, visit_end_time) < ? ', [$now->copy()->addMinutes(10)])
+            ->get();
+    }
+
     /**
      * 寄信通知到訪者預約單已核准
      */

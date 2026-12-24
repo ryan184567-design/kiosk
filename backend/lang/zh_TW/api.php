@@ -164,6 +164,8 @@ return [
             'reservation_id' => '預約單號',
             'visit_at' => '來訪時間',
             'guest_name' => '訪客姓名',
+            'guest_id_type' => '證件類型',
+            'guest_id_number' => '證件號碼',
             'guest_company_name' => '公司名稱',
             'visit_reason' => '來訪事由',
             'host_company_name' => '受訪公司',

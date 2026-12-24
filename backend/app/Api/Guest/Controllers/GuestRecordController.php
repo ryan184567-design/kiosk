@@ -230,12 +230,22 @@ class GuestRecordController extends BaseApiController
         $headers = array_values(__('api.guest_record.export_headers'));
 
         $rows = array_map(function (GuestApply $a) use ($reasons) {
+            $guest_id_type = (string)$a->idDocument?->guest_id_type;
+            $guest_id = match($guest_id_type){
+                'twid' => ["身分證", $a->idDocument->guest_id_number_masked],
+                'insurance' => ["健保卡", $a->idDocument->guest_id_number_masked],
+                'passport' => ["護照", $a->idDocument->passport_number_masked],
+                default => ['無', "null"]
+            };
+
             $first = $a->guests->first();
 
             return [
                 $a->reservation_id,
                 $this->visitAt($a),
-                $first?->name,
+                $a->idDocument->guest_name,
+                $guest_id[0],
+                $guest_id[1],
                 $first?->company_name,
                 $reasons->label($a->visit_reason),
                 $a->doorplate?->company_name,
