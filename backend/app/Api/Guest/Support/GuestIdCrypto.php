@@ -4,7 +4,7 @@
 File: GuestIdCrypto.php
 Author: cliffdean
 Date: 2026-12-22
-Description: 訪客身分證資料的 AES-256-GCM 加解密與脫敏工具（個資法）
+Description: 訪客證件號碼與影像的 AES-256-GCM 加解密與號碼脫敏工具（個資法）
 ***************************************** */
 
 namespace App\Api\Guest\Support;
@@ -50,22 +50,6 @@ class GuestIdCrypto
         }
 
         return self::open(substr($blob, strlen(self::MAGIC)));
-    }
-
-    /** 姓名脫敏：2 字＝王○、3 字以上＝首尾保留、中間以 ○ 取代（王○民、歐○○文）；1 字不處理 */
-    public static function maskName(string $name): string
-    {
-        $chars = mb_str_split(trim($name));
-        $n = count($chars);
-
-        if ($n <= 1) {
-            return implode('', $chars);
-        }
-        if ($n === 2) {
-            return $chars[0].'○';
-        }
-
-        return $chars[0].str_repeat('○', $n - 2).$chars[$n - 1];
     }
 
     /** 身分證號脫敏：保留頭 2 碼、尾 2 碼，中間以 * 取代（10 碼 → F1******19）；過短則全遮 */

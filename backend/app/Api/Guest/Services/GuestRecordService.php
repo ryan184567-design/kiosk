@@ -107,7 +107,7 @@ class GuestRecordService
             }, function ($query) {
                 $query->whereIn('reservation_status', self::RECORD_STATUSES);
             })
-            ->with(['guests', 'doorplate:id,company_name,floor', 'idDocument:guest_applies_id,guest_id_type,guest_name_masked,guest_id_number_masked,passport_number_masked,image_mime'])
+            ->with(['guests', 'doorplate:id,company_name,floor', 'idDocument:id,guest_applies_id,guest_id_type,guest_name,guest_id_number_masked,passport_number_masked,image_mime'])
             ->orderByDesc('visit_date')->orderByDesc('visit_start_time')->orderByDesc('id');
 
         if (! empty($date_from)) {
@@ -153,7 +153,7 @@ class GuestRecordService
     public function show(int $id): GuestApply
     {
         $apply = $this->base()
-            ->with(['guests', 'doorplate:id,company_name,floor', 'idDocument:guest_applies_id,guest_id_type,guest_name_masked,guest_id_number_masked,passport_number_masked,image_mime'])
+            ->with(['guests', 'doorplate:id,company_name,floor', 'idDocument:id,guest_applies_id,guest_id_type,guest_name,guest_id_number_masked,passport_number_masked,image_mime'])
             ->find($id);
 
         if (! $apply) {

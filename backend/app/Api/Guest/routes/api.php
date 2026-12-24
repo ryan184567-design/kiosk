@@ -72,6 +72,7 @@ Route::middleware(['module:guest', 'jwt.auth', EnsureGuestCompanyScope::class])-
 
     // 身分證資料查看日誌
     Route::middleware('permission.api:api.guest.idViewLogs')->get('id-view-logs', [GuestIdController::class, 'idViewLogs']);
+    Route::middleware('permission.api:api.guest.idViewLogs')->get('id-view-logs/summary', [GuestIdController::class, 'idViewLogSummary']);
 
     // 訪客資料清除設定
     Route::prefix('clear')->group(function () {

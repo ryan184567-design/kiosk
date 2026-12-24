@@ -12,6 +12,8 @@ namespace App\Api\Guest\Controllers;
 use App\Api\Guest\Models\Guest;
 use App\Api\Guest\Models\GuestApply;
 use App\Api\Guest\Models\GuestDataClearSetting;
+use App\Api\Guest\Models\GuestIdViewLog;
+use App\Api\Guest\Services\GuestIdService;
 use App\Api\Guest\Services\GuestReasonDictionary;
 use App\Api\Guest\Services\GuestRecordService;
 use App\Support\Api\Concerns\MapsServiceExceptions;
@@ -72,6 +74,7 @@ class GuestRecordController extends BaseApiController
      * - `date_from`／`date_to` 為預約日期區間（含頭尾），兩者皆可單獨使用
      * - `guest_name`、`company_name` 比對來訪者姓名、公司名稱；`visit_reason` 為來訪事由（字典 guest_visit_reason 的值，精確比對）；`keyword` 同時比對單號、受訪人、來訪者姓名、公司、手機、車牌（皆為模糊查詢）
      * - `per_page` 傳 -1 代表不分頁，一次回傳全部符合條件的資料；省略時預設 10
+     * - 回傳的證件資訊（`id_name`、`id_number_masked`、`passport_number_masked`）是脫敏值；JSON 列表每次顯示都會對每位有留存證件資料的人寫一筆查看日誌（`view_list`），可用 `GET /api/guest/id-view-logs` 查詢
      * @api-portal admin,company
      * @api-dict guest_record_status 40=在場中,50=已離場
      * @api-dict guest_visit_reason 1=業務洽談,2=工程維護,3=會議,4=送貨/收發,5=面試,6=參觀訪問,7=設備檢測,99=其他
@@ -92,7 +95,7 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.items[].reservation_status dict:guest_record_status 狀態
      * @api-response-field data.items[].visit_at string 來訪時間（預約日期加起始時間）YYYY-MM-DD HH:mm
      * @api-response-field data.items[].guest_company_name string 來訪者公司名稱，有多位時為第一位，未填為 null
-     * @api-response-field data.items[].id_name_masked string 證件人姓名脫敏值（例 王○民），未留存身分證資料為 null
+     * @api-response-field data.items[].id_name string 證件人姓名（明文，姓名不屬敏感資料），未留存證件資料為 null
      * @api-response-field data.items[].id_type string 證件類型 twid／passport／insurance，未留存為 null
      * @api-response-field data.items[].id_number_masked string 身分證／健保卡號脫敏值（例 F1******19），未留存或護照為 null
      * @api-response-field data.items[].passport_number_masked string 護照號碼脫敏值，非護照為 null
@@ -113,7 +116,7 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.per_page int 每頁筆數，-1 代表不分頁
      * @api-response-field data.current_page int 目前頁碼
      */
-    public function records(Request $request, GuestRecordService $service, TableExporter $exporter, GuestReasonDictionary $reasons)
+    public function records(Request $request, GuestRecordService $service, TableExporter $exporter, GuestReasonDictionary $reasons, GuestIdService $ids)
     {
         $data = $this->validateInput($request, [
             'export' => 'nullable|integer|in:0,1,2',
@@ -152,6 +155,9 @@ class GuestRecordController extends BaseApiController
             (int) ($data['page'] ?? 1),
         );
 
+        // 列表上出現的脫敏證件資訊也要留日誌：對這一頁每位有留存證件資料的人各記一筆
+        $ids->logMaskedView($result['items'], GuestIdViewLog::ACTION_LIST, $this->currentUser($request), $request->ip(), $request->userAgent());
+
         $result['items'] = collect($result['items'])->map(fn (GuestApply $a) => $this->presentListItem($a))->all();
 
         return $this->success($result);
@@ -166,6 +172,7 @@ class GuestRecordController extends BaseApiController
      * 取得單筆訪客記錄（右側「訪客詳細資料」面板）。只有已報到（已到、已離場）的預約單查得到，其餘回 404。
      * **公司端口（company）**：只會查到登入者所屬公司（門牌）的資料，admin 端口不受限。
      * `health_declaration` 為 true 代表訪客在報到時已同意健康聲明（同意書）。
+     * 若這筆有留存證件資料，會顯示脫敏證件資訊並寫一筆查看日誌（`view_detail`）。
      * @api-portal admin,company
      * @api-dict guest_record_status 40=在場中,50=已離場
      * @api-dict guest_visit_reason 1=業務洽談,2=工程維護,3=會議,4=送貨/收發,5=面試,6=參觀訪問,7=設備檢測,99=其他
@@ -182,7 +189,7 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.remark string 備註，未填為 null
      * @api-response-field data.access_card_no string 門禁卡號，尚未配發為 null
      * @api-response-field data.health_declaration bool 健康聲明是否已同意
-     * @api-response-field data.id_name_masked string 證件人姓名脫敏值，未留存身分證資料為 null
+     * @api-response-field data.id_name string 證件人姓名（明文），未留存證件資料為 null
      * @api-response-field data.id_type string 證件類型 twid／passport／insurance，未留存為 null
      * @api-response-field data.id_number_masked string 身分證／健保卡號脫敏值，未留存或護照為 null
      * @api-response-field data.passport_number_masked string 護照號碼脫敏值，非護照為 null
@@ -199,10 +206,13 @@ class GuestRecordController extends BaseApiController
      * @api-response-field data.visitor[].guest_email string Email，未填為 null
      * @api-response-field data.visitor[].guest_plate_number string 車牌號碼，未填為 null
      */
-    public function recordShow(int $id, GuestRecordService $service)
+    public function recordShow(int $id, Request $request, GuestRecordService $service, GuestIdService $ids)
     {
         try {
-            return $this->success($this->presentDetail($service->show($id)));
+            $apply = $service->show($id);
+            $ids->logMaskedView([$apply], GuestIdViewLog::ACTION_DETAIL, $this->currentUser($request), $request->ip(), $request->userAgent());
+
+            return $this->success($this->presentDetail($apply));
         } catch (RuntimeException $e) {
             return $this->failFromService($e);
         }
@@ -267,7 +277,7 @@ class GuestRecordController extends BaseApiController
             'guest_company_name' => $first?->company_name,
             // 身分證脫敏值（列表一律用脫敏值；明文要走 /records/{id}/id-info，會留查看日誌）
             'id_type' => $apply->idDocument?->guest_id_type,
-            'id_name_masked' => $apply->idDocument?->guest_name_masked,
+            'id_name' => $apply->idDocument?->guest_name,
             'id_number_masked' => $apply->idDocument?->guest_id_number_masked,
             'passport_number_masked' => $apply->idDocument?->passport_number_masked,
             'has_id_image' => $apply->idDocument?->image_mime !== null,
@@ -303,7 +313,7 @@ class GuestRecordController extends BaseApiController
             'access_card_no' => $apply->access_card_no,
             'health_declaration' => (bool) $apply->consent_form,
             'id_type' => $apply->idDocument?->guest_id_type,
-            'id_name_masked' => $apply->idDocument?->guest_name_masked,
+            'id_name' => $apply->idDocument?->guest_name,
             'passport_number_masked' => $apply->idDocument?->passport_number_masked,
             'id_number_masked' => $apply->idDocument?->guest_id_number_masked,
             'has_id_image' => $apply->idDocument?->image_mime !== null,
