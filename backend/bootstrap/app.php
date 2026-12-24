@@ -17,7 +17,13 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Env;
 use Illuminate\Validation\ValidationException;
+
+// Windows 的 Apache mod_php 是多執行緒，putenv()／getenv() 屬於整個行程、並非執行緒安全：併發請求時
+// 偶爾讀不到 .env（APP_KEY、JWT 金鑰變空值）而回 500。停用後 env() 只讀寫每個請求獨立的 $_ENV／$_SERVER。
+// 必須在載入 .env 之前呼叫。
+Env::disablePutenv();
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
