@@ -434,7 +434,7 @@ class GuestApplyController extends BaseApiController
      * @api-summary 訪客提醒名單
      * @api-portal admin
      * @api-description
-     * 回傳訪客拜訪時間到期前十分鐘的名單
+     * 回傳訪客拜訪時間到期前通知名單
      * @api-no-request-body
      * @api-response-field data[].id int 預約單ID
      * @api-response-field data[].reservation_id string 預約單號
@@ -585,8 +585,6 @@ class GuestApplyController extends BaseApiController
     /** 到訪時間到期通知欄位 */
     private function presentBell(GuestApply $apply): array
     {
-        $first = $apply->guests->first();
-
         return [
             'id' => $apply->id,
             'reservation_id' => $apply->reservation_id,
@@ -598,7 +596,7 @@ class GuestApplyController extends BaseApiController
             'guest_count' => $apply->guest_count,
             'guests' => $apply->guests->map(fn (Guest $g) => [
                 'id' => $g->id,
-                'name' => $g->name,
+                'name' => $apply->idDocument?->guest_name,
             ])->all(),
         ];
     }

@@ -914,6 +914,7 @@ class GuestApplyService
         $setting = SystemConfig::query()->where('cfg_name','leave_remind_minutes')->first();
         $min = (int)$setting->cfg_value;
         return GuestApply::query()
+            ->with(['guests', 'doorplate:id,company_name,floor', 'idDocument:id,guest_applies_id,guest_name'])
             ->where('reservation_status', GuestApply::STATUS_CHECKED_IN)
             ->where('visit_date', $now->toDateString())
             ->whereRaw('TIMESTAMP(visit_date, visit_end_time) < ? ', [$now->copy()->addMinutes($min)])
