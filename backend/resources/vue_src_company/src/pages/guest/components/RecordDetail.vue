@@ -10,10 +10,13 @@
     <template v-else>
       <div class="rcd__profile">
         <div class="rcd__profile-body">
+          <!-- 姓名：有留存證件時是證件姓名（一筆預約只有一份＝報到代表人），沒有時是預約填的第一位來訪者；後端 2026-12-24 起姓名為明文。
+               公司端口看不到完整證件號碼與影像（後端 id-info／id-image 只開放 admin）。 -->
           <div class="rcd__name">
-            {{ visitor.name || '—' }}
+            {{ row.id_name || visitor.name || '—' }}
             <el-tag :type="status.type" size="small">{{ status.label }}</el-tag>
           </div>
+          <div v-if="Number(row.guest_count) > 1" class="rcd__rep">{{ row.id_type || row.id_name ? '報到代表人' : '第 1 位來訪者' }}（共 {{ row.guest_count }} 人）</div>
           <div class="rcd__line"><LineIcon name="office" />{{ visitor.company_name || '—' }}</div>
           <div class="rcd__line"><LineIcon name="phone" />{{ visitor.phone || '—' }}</div>
           <div class="rcd__line"><LineIcon name="user" />{{ reasonLabel(row.visit_reason) }}</div>
@@ -136,6 +139,11 @@ function formatDateTime(value) {
   font-size: 18px;
   font-weight: 700;
   color: #111827;
+}
+.rcd__rep{
+  margin: -2px 0 4px;
+  font-size: 12px;
+  color: #6b7280;
 }
 .rcd__line{
   display: flex;

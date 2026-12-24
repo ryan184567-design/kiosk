@@ -85,21 +85,15 @@
             <template #default="{ row }">{{ formatDate(row.visit_date) }} {{ row.visit_start_time }}</template>
           </el-table-column>
           <!-- 清單只列第一位訪客；超過 1 人時標出人數，跟上方卡片的「人」對得起來。 -->
+          <!-- 有留存證件時用證件姓名（一筆預約只有一份＝報到代表人），沒留存時用預約填的第一位來訪者姓名；多人時後面標總人數。
+               2026-12-24 起後端姓名改為明文(id_name)，不再脫敏。 -->
           <el-table-column label="訪客姓名" width="130">
             <template #default="{ row }">
-              {{ row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
+              {{ row.id_name || row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
             </template>
           </el-table-column>
           <el-table-column label="證件號碼" width="110">
-            <template #default="{ row }">
-                {{
-                    {
-                        twid: row.id_number_masked,
-                        passport: row.passport_number_masked,
-                        insurance: row.passport_number_masked,
-                    }[row.id_type] || '—'
-                }}
-            </template>
+            <template #default="{ row }">{{ (row.id_type === 'passport' ? row.passport_number_masked : row.id_number_masked) || '—' }}</template>
           </el-table-column>
           <el-table-column label="訪客公司" min-width="170">
             <template #default="{ row }">{{ row.guests?.[0]?.company_name || '—' }}</template>

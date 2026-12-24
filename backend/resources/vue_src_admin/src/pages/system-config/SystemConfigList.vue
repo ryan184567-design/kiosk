@@ -28,7 +28,7 @@ module.json 的 name），不需要改這支檔案。後端用 module_name 標�
 
 import { onMounted, ref } from 'vue';
 import SystemConfigEditor from '../../components/SystemConfigEditor.vue';
-import { authFetch } from '../../stores/auth';
+import { request } from '../../api/http';
 
 const coreTabs = [{ code: 'site_basic', label: '頁面設定' }];
 
@@ -36,16 +36,18 @@ const moduleTabs = ref([...coreTabs]);
 const activeModule = ref(coreTabs[0].code);
 
 onMounted(async () => {
-  const res = await authFetch('/api/system-configs');
-  const body = await res.json();
+  // 用 request()（Callum 2026-12-24）：連不上、後端回 500 頁面時只會回 { ok: false }，不會丟出沒處理的例外；
+  // 讀不到功能模組時維持只有核心分頁，核心分頁照常可用。
+  const result = await request('/api/system-configs', { headers: { Accept: 'application/json' } });
 
-  if (!body.status) {
+  if (!result.ok) {
+    console.warn('功能模組設定分頁載入失敗：', result.message);
     return;
   }
 
   // Map 以 cfg_module 去重；未開通模組的設定項後端本來就不會回傳。
   const modules = new Map(
-    body.data.items.filter((item) => item.module_name).map((item) => [item.cfg_module, item.module_name]),
+    (result.data?.items || []).filter((item) => item.module_name).map((item) => [item.cfg_module, item.module_name]),
   );
 
   moduleTabs.value = [...coreTabs, ...[...modules].map(([code, label]) => ({ code, label }))];

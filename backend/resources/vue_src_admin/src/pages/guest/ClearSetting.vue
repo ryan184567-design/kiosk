@@ -141,7 +141,7 @@ onMounted(load);
 .clr__card{
   max-width: 640px;
   padding: 24px;
-  background: #fff;
+  background-color: #ffffff;
   border: 1px solid #e6eaf0;
   border-radius: 8px;
 }
