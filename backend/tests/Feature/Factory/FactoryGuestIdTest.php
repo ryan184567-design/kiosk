@@ -68,8 +68,12 @@ class FactoryGuestIdTest extends FactoryTestCase
                 'database/migrations/2026_11_30_152020_create_access_card_logs_table.php',
                 'database/migrations/2026_11_27_150000_add_guest_company_portal_tables.php',
                 'database/migrations/2026_11_30_143300_add_check_guest_name_to_guest_applies_table.php',
+                'database/migrations/2024_01_02_000013_create_system_dictionaries_table.php',
+                'database/migrations/2024_01_02_000014_create_system_dictionary_items_table.php',
                 'database/migrations/2026_12_22_100000_create_guest_id_documents_table.php',
                 'database/migrations/2026_12_23_100000_add_id_type_and_passport_to_guest_id_documents_table.php',
+                'database/migrations/2026_12_24_100000_store_guest_name_plain_in_guest_id_documents_table.php',
+                'database/migrations/2026_12_24_110000_change_guest_id_view_logs_to_subject_snapshot.php',
             ]),
         ]);
     }
@@ -175,13 +179,15 @@ class FactoryGuestIdTest extends FactoryTestCase
         $this->assertSame(GuestApply::STATUS_CHECKED_IN, $apply->fresh()->reservation_status);
 
         $doc = GuestIdDocument::query()->where('guest_applies_id', $apply->id)->firstOrFail();
-        $this->assertSame('王○明', $doc->guest_name_masked);
+        $this->assertSame('王小明', $doc->guest_name); // 姓名不屬敏感資料，明文儲存
         $this->assertSame('F1******19', $doc->guest_id_number_masked);
 
-        // 資料庫裡不得出現明文
+        // 資料庫裡證件號碼不得出現明文，姓名則是明文
         $raw = json_encode(DB::table('guest_id_documents')->first(), JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString('F128264419', $raw);
-        $this->assertStringNotContainsString('王小明', $raw);
+        $this->assertStringContainsString('王小明', $raw);
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('guest_id_documents', 'guest_name_masked'));
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('guest_id_documents', 'guest_name_enc'));
 
         // 影像檔存在、副檔名 .enc、內容不是 JPEG 明文
         $files = $this->encFiles();
@@ -252,7 +258,10 @@ class FactoryGuestIdTest extends FactoryTestCase
         $this->assertCount(2, $logs);
         $this->assertSame([7, '測試管理員', $apply->id, $apply->reservation_id, 'view_info', 'success', '10.0.0.9'],
             [$logs[0]->user_id, $logs[0]->user_name, $logs[0]->guest_applies_id, $logs[0]->reservation_id, $logs[0]->action, $logs[0]->result, $logs[0]->ip]);
-        $this->assertSame(['guest_name', 'guest_id_number'], $logs[0]->fields);
+        // 日誌記「查看了誰」：被查看者快照（姓名、證件類型、脫敏證件號），不是欄位清單
+        $this->assertSame(['王小明', 'twid', 'F1******19'], [$logs[0]->guest_name, $logs[0]->guest_id_type, $logs[0]->guest_id_number_masked]);
+        $this->assertNotNull($logs[0]->guest_id_document_id);
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('guest_id_view_logs', 'fields'));
         $this->assertSame('view_image', $logs[1]->action);
         $this->assertNotNull($logs[1]->created_at);
     }
@@ -355,7 +364,7 @@ class FactoryGuestIdTest extends FactoryTestCase
 
         // 日誌只記實際查看的欄位
         $log = GuestIdViewLog::query()->where('action', 'view_info')->firstOrFail();
-        $this->assertSame(['guest_name', 'passport_number'], $log->fields);
+        $this->assertSame(['王小明', 'passport', '31*****78'], [$log->guest_name, $log->guest_id_type, $log->guest_id_number_masked]);
 
         $this->getJson("/api/guest/records/{$apply->id}")->assertOk()
             ->assertJsonPath('data.id_type', 'passport')
@@ -423,6 +432,144 @@ class FactoryGuestIdTest extends FactoryTestCase
         $this->assertSame(0, GuestIdDocument::query()->count());
     }
 
+    public function test_日誌可查某人的資料被誰看過且資料被清除後仍保有快照(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [, $b64] = $this->fakeJpeg();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])->assertStatus(201);
+
+        $service = app(GuestIdService::class);
+        $alice = $this->actingAdmin();
+        $bob = new User(['name' => '另一位管理員']);
+        $bob->id = 9;
+        $service->info($apply->id, $alice, '10.0.0.1', null);
+        $service->info($apply->id, $bob, '10.0.0.2', null);
+        $service->image($apply->id, $bob, '10.0.0.2', null);
+
+        $this->adminHttp();
+
+        // 某人的資料被誰看過：用被查看者姓名查
+        $res = $this->getJson('/api/guest/id-view-logs?guest_name='.urlencode('小明'))->assertOk()->assertJsonPath('data.total', 3);
+        $this->assertEqualsCanonicalizing([7, 9, 9], array_column($res->json('data.items'), 'user_id'));
+        $this->assertSame(['王小明'], array_values(array_unique(array_column($res->json('data.items'), 'guest_name'))));
+
+        // 某個帳號看過誰的資料
+        $this->getJson('/api/guest/id-view-logs?user_id=9')->assertOk()->assertJsonPath('data.total', 2)
+            ->assertJsonPath('data.items.0.guest_id_number_masked', 'F1******19')
+            ->assertJsonPath('data.items.0.ip', '10.0.0.2');
+        $this->getJson('/api/guest/id-view-logs?guest_name='.urlencode('不存在的人'))->assertOk()->assertJsonPath('data.total', 0);
+
+        // 證件資料到期清除後，日誌仍留有被查看者快照
+        $service->purgeByApplyIds([$apply->id]);
+        $this->assertSame(0, GuestIdDocument::query()->count());
+        $this->getJson('/api/guest/id-view-logs?guest_name='.urlencode('王小明'))->assertOk()->assertJsonPath('data.total', 3)
+            ->assertJsonPath('data.items.0.guest_name', '王小明');
+    }
+
+    public function test_列表與詳情顯示脫敏證件資訊也會留日誌(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_type' => 'passport', 'passport_number' => '312345678'])->assertStatus(201);
+        // 另一位已報到、但沒有留存證件資料的訪客：畫面上沒有證件資訊，不記
+        $noDoc = $this->makeApply('33333333', GuestApply::STATUS_CHECKED_IN);
+
+        $this->adminHttp();
+
+        $res = $this->getJson('/api/guest/records?per_page=-1')->assertOk();
+        $this->assertCount(2, $res->json('data.items'));
+
+        $logs = GuestIdViewLog::query()->where('action', 'view_list')->get();
+        $this->assertCount(1, $logs);
+        $this->assertSame([7, '測試管理員', $apply->id, '王小明', 'passport', '31*****78', 'success'],
+            [$logs[0]->user_id, $logs[0]->user_name, $logs[0]->guest_applies_id, $logs[0]->guest_name, $logs[0]->guest_id_type, $logs[0]->guest_id_number_masked, $logs[0]->result]);
+        $this->assertNotNull($logs[0]->guest_id_document_id);
+        $this->assertNotNull($logs[0]->created_at);
+
+        // 詳情：有證件資料記一筆 view_detail；沒有的不記
+        $this->getJson("/api/guest/records/{$apply->id}")->assertOk();
+        $this->getJson("/api/guest/records/{$noDoc->id}")->assertOk();
+        $this->assertSame(1, GuestIdViewLog::query()->where('action', 'view_detail')->count());
+
+        // 每次顯示都記（列表再看一次就再一筆）
+        $this->getJson('/api/guest/records?per_page=10')->assertOk();
+        $this->assertSame(2, GuestIdViewLog::query()->where('action', 'view_list')->count());
+
+        // 日誌查詢可用 action 區分解密／非解密，也能用姓名查「某人的資料被誰看過」
+        $this->getJson('/api/guest/id-view-logs?action=view_list')->assertOk()->assertJsonPath('data.total', 2);
+        $this->getJson('/api/guest/id-view-logs?guest_name='.urlencode('王小明'))->assertOk()->assertJsonPath('data.total', 3);
+        $this->getJson('/api/guest/id-view-logs?action=bogus')->assertStatus(422);
+    }
+
+    public function test_按帳號彙總每個帳號做了什麼(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        [, $b64] = $this->fakeJpeg();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419', 'guest_id_image' => $b64])->assertStatus(201);
+
+        $service = app(GuestIdService::class);
+        $alice = $this->actingAdmin();            // id 7：解密查看號碼＋影像各一次，另有一次查無資料
+        $bob = new User(['name' => '小李']);      // id 9：只看列表
+        $bob->id = 9;
+        $service->info($apply->id, $alice, '10.0.0.1', null);
+        $service->image($apply->id, $alice, '10.0.0.5', null);
+        try {
+            $service->info(999999, $alice, '10.0.0.1', null);
+        } catch (\RuntimeException) {
+        }
+        $service->logMaskedView([GuestApply::query()->with('idDocument')->find($apply->id)], 'view_list', $bob, '10.0.0.2', null);
+
+        $this->adminHttp();
+        $res = $this->getJson('/api/guest/id-view-logs/summary')->assertOk()->assertJsonPath('data.total', 2);
+
+        // 解密次數多的排前面
+        $items = $res->json('data.items');
+        $this->assertSame([7, 9], array_column($items, 'user_id'));
+        $this->assertSame(
+            ['測試管理員', 3, 1, 1, 0, 0, 1, 1, 1, 2],
+            [$items[0]['user_name'], $items[0]['total'], $items[0]['decrypt_info_count'], $items[0]['decrypt_image_count'], $items[0]['list_count'], $items[0]['detail_count'],
+                $items[0]['distinct_decrypted_guests'], $items[0]['failed_count'], $items[0]['distinct_guests'], $items[0]['distinct_ips']]
+        );
+        $this->assertSame(['小李', 1, 0, 0, 1, 0, 0, 0, 1, 1], [$items[1]['user_name'], $items[1]['total'], $items[1]['decrypt_info_count'], $items[1]['decrypt_image_count'],
+            $items[1]['list_count'], $items[1]['detail_count'], $items[1]['distinct_decrypted_guests'], $items[1]['failed_count'], $items[1]['distinct_guests'], $items[1]['distinct_ips']]);
+        $this->assertNotNull($items[0]['first_at']);
+        $this->assertNotNull($items[0]['last_at']);
+
+        // 只看單一帳號、日期範圍
+        $this->getJson('/api/guest/id-view-logs/summary?user_id=9')->assertOk()->assertJsonPath('data.total', 1);
+        $this->getJson('/api/guest/id-view-logs/summary?date_from='.now()->addDay()->toDateString())->assertOk()->assertJsonPath('data.total', 0);
+        // 該帳號的明細
+        $this->getJson('/api/guest/id-view-logs?user_id=7')->assertOk()->assertJsonPath('data.total', 3);
+    }
+
+    public function test_匯出不含證件資訊所以不記日誌(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419'])->assertStatus(201);
+
+        $this->adminHttp();
+        $this->get('/api/guest/records?export=1')->assertOk();
+
+        $this->assertSame(0, GuestIdViewLog::query()->count());
+    }
+
+    public function test_日誌寫入失敗不會讓列表打不開(): void
+    {
+        [$app, $key] = $this->makeApp(['guest.*']);
+        [$apply, $slot] = $this->prepareCheckIn();
+        $this->done($this->bearer($app, $key), $apply, $slot, ['guest_id_number' => 'F128264419'])->assertStatus(201);
+        $this->adminHttp();
+
+        \Illuminate\Support\Facades\Schema::drop('guest_id_view_logs');
+        \Illuminate\Support\Facades\Log::spy();
+
+        $this->getJson('/api/guest/records?per_page=-1')->assertOk()->assertJsonPath('data.items.0.id_number_masked', 'F1******19');
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('error')->withArgs(fn ($m) => str_contains($m, '查看日誌寫入失敗'))->once();
+    }
+
     /** 後台路由：略過 JWT／權限碼（另有專屬測試），以假登入者直接打 HTTP，驗證控制器與路由本身 */
     private function adminHttp(): static
     {
@@ -469,7 +616,7 @@ class FactoryGuestIdTest extends FactoryTestCase
         $this->adminHttp();
 
         $res = $this->getJson("/api/guest/records/{$apply->id}")->assertOk()
-            ->assertJsonPath('data.id_name_masked', '王○明')
+            ->assertJsonPath('data.id_name', '王小明')
             ->assertJsonPath('data.id_number_masked', 'F1******19')
             ->assertJsonPath('data.has_id_image', false);
         $this->assertStringNotContainsString('F128264419', $res->getContent());

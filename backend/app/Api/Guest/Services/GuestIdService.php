@@ -37,7 +37,7 @@ class GuestIdService
     }
 
     /**
-     * 訪客機寫入前的準備：驗證、加密、脫敏、把影像加密後寫檔。回傳要寫入資料表的欄位；
+     * 訪客機寫入前的準備：驗證、證件號碼加密與脫敏（姓名明文）、把影像加密後寫檔。回傳要寫入資料表的欄位；
      * 總開關關閉、或沒有任何身分證資料時回傳 null（欄位一律忽略）。
      * 先寫檔、後寫資料表：之後資料表交易失敗時，呼叫端要呼叫 discard() 清掉檔案。
      *
@@ -78,8 +78,7 @@ class GuestIdService
 
         $attrs = [
             'guest_id_type' => $idType,
-            'guest_name_masked' => GuestIdCrypto::maskName($guestName),
-            'guest_name_enc' => GuestIdCrypto::encryptText($guestName),
+            'guest_name' => mb_substr($guestName, 0, 100),
             'guest_id_number_masked' => $idNumber !== '' ? GuestIdCrypto::maskIdNumber($idNumber) : null,
             'guest_id_number_enc' => $idNumber !== '' ? GuestIdCrypto::encryptText($idNumber) : null,
             'passport_number_masked' => $passportNumber !== '' ? GuestIdCrypto::maskIdNumber($passportNumber) : null,
@@ -126,40 +125,30 @@ class GuestIdService
     }
 
     /**
-     * 後台授權解密查看姓名與身分證號。不論成功與否都寫查看日誌。
+     * 後台授權解密查看證件號碼（姓名為明文一併回傳）。不論成功與否都寫查看日誌。
      *
      * @throws RuntimeException 404 找不到預約單或沒有留存資料
      */
     public function info(int $applyId, ?User $user, ?string $ip, ?string $userAgent): array
     {
-        $fields = ['guest_name'];
-        // 日誌欄位依這筆資料實際有的號碼欄位記錄
-        $docPeek = GuestIdDocument::query()->where('guest_applies_id', $applyId)->first(['guest_id_number_enc', 'passport_number_enc']);
-        if ($docPeek?->guest_id_number_enc !== null) {
-            $fields[] = 'guest_id_number';
-        }
-        if ($docPeek?->passport_number_enc !== null) {
-            $fields[] = 'passport_number';
-        }
-
-        [$apply, $doc] = $this->locate($applyId, GuestIdViewLog::ACTION_INFO, $fields, $user, $ip, $userAgent);
+        [$apply, $doc] = $this->locate($applyId, GuestIdViewLog::ACTION_INFO, $user, $ip, $userAgent);
 
         try {
             $result = [
                 'id' => $apply->id,
                 'reservation_id' => $apply->reservation_id,
                 'guest_id_type' => $doc->guest_id_type,
-                'guest_name' => GuestIdCrypto::decryptText($doc->guest_name_enc),
+                'guest_name' => $doc->guest_name,
                 'guest_id_number' => $doc->guest_id_number_enc !== null ? GuestIdCrypto::decryptText($doc->guest_id_number_enc) : null,
                 'passport_number' => $doc->passport_number_enc !== null ? GuestIdCrypto::decryptText($doc->passport_number_enc) : null,
             ];
         } catch (\DomainException $e) {
-            $this->writeLog($user, $apply, GuestIdViewLog::ACTION_INFO, $fields, GuestIdViewLog::RESULT_ERROR, $ip, $userAgent);
+            $this->writeLog($user, $apply, $doc, GuestIdViewLog::ACTION_INFO, GuestIdViewLog::RESULT_ERROR, $ip, $userAgent);
             Log::error('訪客身分證資料解密失敗', ['guest_applies_id' => $applyId, 'error' => $e->getMessage()]);
             throw new \DomainException(__('api.guest_id.decrypt_failed'), 0, $e);
         }
 
-        $this->writeLog($user, $apply, GuestIdViewLog::ACTION_INFO, $fields, GuestIdViewLog::RESULT_SUCCESS, $ip, $userAgent);
+        $this->writeLog($user, $apply, $doc, GuestIdViewLog::ACTION_INFO, GuestIdViewLog::RESULT_SUCCESS, $ip, $userAgent);
 
         return $result;
     }
@@ -171,7 +160,7 @@ class GuestIdService
      */
     public function image(int $applyId, ?User $user, ?string $ip, ?string $userAgent): array
     {
-        [$apply, $doc] = $this->locate($applyId, GuestIdViewLog::ACTION_IMAGE, ['guest_id_image'], $user, $ip, $userAgent, true);
+        [$apply, $doc] = $this->locate($applyId, GuestIdViewLog::ACTION_IMAGE, $user, $ip, $userAgent, true);
 
         try {
             $blob = $this->disk()->get($doc->image_path);
@@ -180,12 +169,12 @@ class GuestIdService
             }
             $binary = GuestIdCrypto::decryptBinary($blob);
         } catch (\DomainException $e) {
-            $this->writeLog($user, $apply, GuestIdViewLog::ACTION_IMAGE, ['guest_id_image'], GuestIdViewLog::RESULT_ERROR, $ip, $userAgent);
+            $this->writeLog($user, $apply, $doc, GuestIdViewLog::ACTION_IMAGE, GuestIdViewLog::RESULT_ERROR, $ip, $userAgent);
             Log::error('訪客身分證影像解密失敗', ['guest_applies_id' => $applyId, 'error' => $e->getMessage()]);
             throw new \DomainException(__('api.guest_id.decrypt_failed'), 0, $e);
         }
 
-        $this->writeLog($user, $apply, GuestIdViewLog::ACTION_IMAGE, ['guest_id_image'], GuestIdViewLog::RESULT_SUCCESS, $ip, $userAgent);
+        $this->writeLog($user, $apply, $doc, GuestIdViewLog::ACTION_IMAGE, GuestIdViewLog::RESULT_SUCCESS, $ip, $userAgent);
 
         return [
             'id' => $apply->id,
@@ -195,8 +184,57 @@ class GuestIdService
         ];
     }
 
+    /**
+     * 非解密查看的日誌：畫面上出現的是脫敏後的證件資訊（訪客記錄列表、詳情）時，
+     * 對每一位「有留存證件資料」的人各記一筆（沒有證件資料的人畫面上沒有證件資訊，不記），
+     * 這樣才能回答「某人的證件資訊被誰看過」。一次請求用批次寫入。
+     * 記錄失敗只寫系統錯誤日誌、不讓列表打不開（解密查看則是記不了就不回資料）。
+     *
+     * @param iterable<GuestApply> $applies 已預先載入 idDocument 的預約單
+     */
+    public function logMaskedView(iterable $applies, string $action, ?User $user, ?string $ip, ?string $userAgent): void
+    {
+        $now = now();
+        $ua = $userAgent !== null ? mb_substr($userAgent, 0, 255) : null;
+        $rows = [];
+
+        foreach ($applies as $apply) {
+            $doc = $apply->idDocument;
+            if (! $doc) {
+                continue;
+            }
+            $rows[] = [
+                'user_id' => $user?->id,
+                'user_name' => $user?->name,
+                'guest_applies_id' => $apply->id,
+                'reservation_id' => $apply->reservation_id,
+                'guest_id_document_id' => $doc->id,
+                'guest_name' => $doc->guest_name,
+                'guest_id_type' => $doc->guest_id_type,
+                'guest_id_number_masked' => $doc->guest_id_number_masked ?? $doc->passport_number_masked,
+                'action' => $action,
+                'result' => GuestIdViewLog::RESULT_SUCCESS,
+                'ip' => $ip,
+                'user_agent' => $ua,
+                'created_at' => $now,
+            ];
+        }
+
+        if ($rows === []) {
+            return;
+        }
+
+        try {
+            foreach (array_chunk($rows, 500) as $chunk) {
+                GuestIdViewLog::query()->insert($chunk);
+            }
+        } catch (\Throwable $e) {
+            Log::error('訪客證件脫敏資訊查看日誌寫入失敗', ['action' => $action, 'rows' => count($rows), 'error' => $e->getMessage()]);
+        }
+    }
+
     /** 查看日誌列表 */
-    public function logs(?int $applyId, ?string $reservationId, ?int $userId, ?string $action, ?string $dateFrom, ?string $dateTo): Builder
+    public function logs(?int $applyId, ?string $reservationId, ?string $guestName, ?int $userId, ?string $action, ?string $dateFrom, ?string $dateTo): Builder
     {
         $query = GuestIdViewLog::query()->orderByDesc('id');
 
@@ -206,11 +244,55 @@ class GuestIdService
         if (! empty($reservationId)) {
             $query->where('reservation_id', $reservationId);
         }
+        if (! empty($guestName)) {
+            // 被查看者姓名（模糊）：回答「某人的證件資料有誰看過」
+            $query->where('guest_name', 'like', '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $guestName).'%');
+        }
         if ($userId !== null) {
             $query->where('user_id', $userId);
         }
         if (! empty($action)) {
             $query->where('action', $action);
+        }
+        if (! empty($dateFrom)) {
+            $query->where('created_at', '>=', $dateFrom.' 00:00:00');
+        }
+        if (! empty($dateTo)) {
+            $query->where('created_at', '<=', $dateTo.' 23:59:59');
+        }
+
+        return $query;
+    }
+
+    /**
+     * 按帳號彙總：每個帳號在期間內對證件資料做了哪些操作、各幾次、查看了幾位不同的人，
+     * 用來一眼看出誰查得特別多、誰解密過資料。明細用 logs()（user_id 篩選）。
+     * 只算成功的查看（result=success）；查無資料與解密失敗另外列次數，方便發現異常嘗試。
+     */
+    public function logSummary(?string $dateFrom, ?string $dateTo, ?int $userId): Builder
+    {
+        $a = fn (string $act) => 'SUM(CASE WHEN action = \''.$act.'\' AND result = \'success\' THEN 1 ELSE 0 END)';
+
+        $query = GuestIdViewLog::query()
+            ->selectRaw('user_id')
+            ->selectRaw('MAX(user_name) AS user_name')
+            ->selectRaw('COUNT(*) AS total')
+            ->selectRaw($a(GuestIdViewLog::ACTION_INFO).' AS decrypt_info_count')
+            ->selectRaw($a(GuestIdViewLog::ACTION_IMAGE).' AS decrypt_image_count')
+            ->selectRaw($a(GuestIdViewLog::ACTION_LIST).' AS list_count')
+            ->selectRaw($a(GuestIdViewLog::ACTION_DETAIL).' AS detail_count')
+            ->selectRaw('COUNT(DISTINCT CASE WHEN result = \'success\' THEN guest_id_document_id END) AS distinct_guests')
+            ->selectRaw('COUNT(DISTINCT CASE WHEN action IN (\''.GuestIdViewLog::ACTION_INFO.'\', \''.GuestIdViewLog::ACTION_IMAGE.'\') AND result = \'success\' THEN guest_id_document_id END) AS distinct_decrypted_guests')
+            ->selectRaw('SUM(CASE WHEN result <> \'success\' THEN 1 ELSE 0 END) AS failed_count')
+            ->selectRaw('COUNT(DISTINCT ip) AS distinct_ips')
+            ->selectRaw('MIN(created_at) AS first_at')
+            ->selectRaw('MAX(created_at) AS last_at')
+            ->groupBy('user_id')
+            ->orderByRaw('SUM(CASE WHEN action IN (\''.GuestIdViewLog::ACTION_INFO.'\', \''.GuestIdViewLog::ACTION_IMAGE.'\') THEN 1 ELSE 0 END) DESC')
+            ->orderByDesc('total');
+
+        if ($userId !== null) {
+            $query->where('user_id', $userId);
         }
         if (! empty($dateFrom)) {
             $query->where('created_at', '>=', $dateFrom.' 00:00:00');
@@ -240,7 +322,7 @@ class GuestIdService
     }
 
     /** @return array{0: GuestApply, 1: GuestIdDocument} */
-    private function locate(int $applyId, string $action, array $fields, ?User $user, ?string $ip, ?string $userAgent, bool $needImage = false): array
+    private function locate(int $applyId, string $action, ?User $user, ?string $ip, ?string $userAgent, bool $needImage = false): array
     {
         // 公司端口即使被誤給權限也不可查看；這是第二道防線，第一道是路由權限碼不發給公司角色
         if (GuestCompanyContext::doorplateId() !== null) {
@@ -249,28 +331,35 @@ class GuestIdService
 
         $apply = GuestApply::query()->find($applyId);
         if (! $apply) {
-            $this->writeLog($user, null, $action, $fields, GuestIdViewLog::RESULT_NOT_FOUND, $ip, $userAgent, $applyId);
+            $this->writeLog($user, null, null, $action, GuestIdViewLog::RESULT_NOT_FOUND, $ip, $userAgent, $applyId);
             throw new RuntimeException(__('api.guest_id.not_found'), 404);
         }
 
         $doc = GuestIdDocument::query()->where('guest_applies_id', $apply->id)->first();
         if (! $doc || ($needImage && ! $doc->image_path)) {
-            $this->writeLog($user, $apply, $action, $fields, GuestIdViewLog::RESULT_NOT_FOUND, $ip, $userAgent);
+            $this->writeLog($user, $apply, $doc, $action, GuestIdViewLog::RESULT_NOT_FOUND, $ip, $userAgent);
             throw new RuntimeException(__('api.guest_id.not_found'), 404);
         }
 
         return [$apply, $doc];
     }
 
-    private function writeLog(?User $user, ?GuestApply $apply, string $action, array $fields, string $result, ?string $ip, ?string $userAgent, ?int $applyId = null): void
+    /**
+     * 寫查看日誌：記錄「誰（操作者、IP）在何時查看了誰（被查看者姓名、證件類型、脫敏證件號）的證件資料」。
+     * 被查看者資料是當下快照，之後證件資料被清除或修改，日誌仍能回答「某人的資料有誰看過」。
+     */
+    private function writeLog(?User $user, ?GuestApply $apply, ?GuestIdDocument $doc, string $action, string $result, ?string $ip, ?string $userAgent, ?int $applyId = null): void
     {
         GuestIdViewLog::query()->create([
             'user_id' => $user?->id,
             'user_name' => $user?->name,
             'guest_applies_id' => $apply?->id ?? $applyId ?? 0,
             'reservation_id' => $apply?->reservation_id,
+            'guest_id_document_id' => $doc?->id,
+            'guest_name' => $doc?->guest_name,
+            'guest_id_type' => $doc?->guest_id_type,
+            'guest_id_number_masked' => $doc?->guest_id_number_masked ?? $doc?->passport_number_masked,
             'action' => $action,
-            'fields' => $fields,
             'result' => $result,
             'ip' => $ip,
             'user_agent' => $userAgent !== null ? mb_substr($userAgent, 0, 255) : null,

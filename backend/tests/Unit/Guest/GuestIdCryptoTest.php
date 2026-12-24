@@ -74,14 +74,6 @@ class GuestIdCryptoTest extends TestCase
         GuestIdCrypto::encryptText('x');
     }
 
-    public function test_姓名脫敏(): void
-    {
-        $this->assertSame('王○', GuestIdCrypto::maskName('王明'));
-        $this->assertSame('王○民', GuestIdCrypto::maskName('王大民'));
-        $this->assertSame('歐○○文', GuestIdCrypto::maskName('歐陽小文'));
-        $this->assertSame('王', GuestIdCrypto::maskName('王'));
-    }
-
     public function test_身分證號脫敏(): void
     {
         $this->assertSame('F1******19', GuestIdCrypto::maskIdNumber('F128264419'));

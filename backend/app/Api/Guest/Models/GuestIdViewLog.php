@@ -14,8 +14,14 @@ use LogicException;
 
 class GuestIdViewLog extends Model
 {
-    public const ACTION_INFO = 'view_info';
-    public const ACTION_IMAGE = 'view_image';
+    // 解密查看（看到明文）
+    public const ACTION_INFO = 'view_info';     // 解密查看證件號碼
+    public const ACTION_IMAGE = 'view_image';   // 解密查看證件影像
+    // 非解密查看（畫面上出現的是脫敏後的證件資訊）
+    public const ACTION_LIST = 'view_list';     // 訪客記錄列表顯示脫敏證件資訊
+    public const ACTION_DETAIL = 'view_detail'; // 訪客記錄詳情顯示脫敏證件資訊
+
+    public const ACTIONS = [self::ACTION_INFO, self::ACTION_IMAGE, self::ACTION_LIST, self::ACTION_DETAIL];
 
     public const RESULT_SUCCESS = 'success';
     public const RESULT_NOT_FOUND = 'not_found';
@@ -29,13 +35,13 @@ class GuestIdViewLog extends Model
 
     protected $fillable = [
         'user_id', 'user_name', 'guest_applies_id', 'reservation_id',
-        'action', 'fields', 'result', 'ip', 'user_agent', 'created_at',
+        'guest_id_document_id', 'guest_name', 'guest_id_type', 'guest_id_number_masked',
+        'action', 'result', 'ip', 'user_agent', 'created_at',
     ];
 
     protected function casts(): array
     {
         return [
-            'fields' => 'array',
             'created_at' => 'datetime',
         ];
     }

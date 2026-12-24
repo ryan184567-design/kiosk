@@ -61,7 +61,7 @@ composer install --no-interaction --optimize-autoloader --no-dev
 
 ### 訪客身分證留存（個資法）
 
-訪客機掃描身分證後，系統可加密留存姓名、號碼與影像。**預設關閉**，要開啟需在 `.env` 設定：
+訪客機掃描身分證後，系統可加密留存證件號碼（身分證／健保卡／護照）與證件影像；姓名不屬敏感資料，明文儲存。**預設關閉**，要開啟需在 `.env` 設定：
 
 | 設定 | 說明 |
 |---|---|
@@ -72,7 +72,7 @@ composer install --no-interaction --optimize-autoloader --no-dev
 
 - **金鑰遺失＝已留存資料永久無法解密。** 請把金鑰另外備份，不要和資料庫備份放在同一處；也不要與 `APP_KEY` 混用。
 - 加密影像存在 `storage/app/private/uploads/guest_id_images/`，不在 `public` 之下，網址無法直接存取；該目錄請納入備份與權限控管。
-- 查看姓名／身分證號／影像的權限碼為 `api.guest.idInfo`、`api.guest.idImage`，查看日誌為 `api.guest.idViewLogs`，
+- 查看證件號碼／影像的權限碼為 `api.guest.idInfo`、`api.guest.idImage`，查看日誌為 `api.guest.idViewLogs`，
   只授權給後台（admin 端口）必要角色；執行 `php artisan permission:sync-api` 登記權限碼。
 - 到期清除：既有「訪客資料清除設定」排程（`guest:data-clear`）會一併實體刪除身分證密文與加密影像檔；查看日誌依稽核需求保留。
 - 更新程式後需執行資料庫遷移（新增 `guest_id_documents`、`guest_id_view_logs`）。
