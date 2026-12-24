@@ -1095,7 +1095,9 @@ baseline seed（`SiteBaselineSeeder`）會灌兩個字典：`system_cfg_type`（
 
 `SystemConfigList.vue` 改成橫向分頁（`el-tabs`，一個 `cfg_module` 一個分頁）取代舊版的垂直手風琴，每個分頁實際的表格／存檔邏輯抽成獨立元件 `resources/vue_src_admin/src/components/SystemConfigEditor.vue`——只吃一個 `module` prop，自己抓資料（`GET /api/system-configs?module=`）、自己批量存檔（`PUT /api/system-configs/batch`），不依賴外層怎麼安排版面。這支元件是本節開頭「可供各模組複用」設計意圖真正落地的地方：核心系統設定頁掛一個實例、插件設定畫面（見 6.10）也掛一個實例，只是 `module` 參數不同，不用為插件另外刻一份表單或驗證邏輯。
 
-**分頁清單刻意寫死，不是動態查 `system_configs` 有哪些 distinct `cfg_module` 就全部列出來**：這張表跟插件設定共用，若動態列出所有出現過的模組，插件一旦被啟用過（哪怕後來又停用），它的 `cfg_module`（`plugin:{function}:{key}`，見 6.10）就會一起被列成系統設定頁的分頁，兩種完全不同性質的設定混在同一份清單裡——已實測踩過這個坑，現在 `SystemConfigList.vue` 只固定列出核心模組（目前只有 `site_basic`），跟「有哪些設定項存在」一樣是開發階段決定的結構，不是後台資料自己長出來的。
+**分頁清單＝固定的核心分頁＋功能模組分頁**：`site_basic` 固定顯示；`cfg_module` 等於模塊代碼（`module.json` 的 `code`）的設定項，在該模組對目前站點開通時自動出現分頁（名稱取 `module.json` 的 `name`），未開通時 `GET /api/system-configs` 不回傳該模組的設定項。插件（`plugin:{function}:{key}`，見 6.10）與 `sso` 不是功能模組（回傳的 `module_name` 為 null），不會混進系統設定分頁。
+
+**模組新增設定項的做法**（不需要改前端或 `SystemConfigService`）：在模組自己的 migration 呼叫 `App\Api\SystemConfig\Support\ConfigInstaller::ensure('模塊代碼', 'cfg_name', '中文標題', 'cfg_type', '預設值')`，`down()` 呼叫 `remove()`，之後執行 `site:migrate`。`ensure()` 只補缺少的資料，不覆寫後台改過的值。範例見 `2026_12_24_120000_add_guest_leave_remind_minutes_to_system_configs.php`。
 
 **`site_basic` 更名為「頁面設置」（僅顯示名稱，`cfg_module` 資料庫值不變）**，並把原本「只是存著、沒有實際效果」的 5 個設定項全部接上真正的用途（早期版本前端有 snake_case／camelCase 命名對不上的 bug，`Object.assign(siteConfig, body.data)` 永遠套用失敗，已修正為逐欄位明確對應，見 `resources/vue_src/src/stores/site.js`）：
 - `site_name`：套用為 `document.title`（前台、管理後台皆是；管理後台額外顯示在側邊欄 logo 文字旁）。
@@ -1674,7 +1676,7 @@ npm install some-package               # 前端；同樣提交 package-lock.json
 
 ### 20.7 系統設定項、字典、初始資料
 
-- **系統設定（`system_configs`）只開放改「值」不開放改「結構」**：新增設定項要在 `SiteBaselineSeeder` 補一筆（仿 `seedSiteBasicConfig()` 的 `$items`，需指定 `cfg_module`／`cfg_name`／`cfg_type`），程式碼再去讀它。17 種 `cfg_type` 與 `cfg_option` 寫法見 17.1。
+- **系統設定（`system_configs`）只開放改「值」不開放改「結構」**：站台基本設定在 `SiteBaselineSeeder` 補一筆（仿 `seedSiteBasicConfig()` 的 `$items`，需指定 `cfg_module`／`cfg_name`／`cfg_type`）；功能模組的設定項用自己的 migration 呼叫 `ConfigInstaller::ensure()`（見 17.4），程式碼再去讀它。17 種 `cfg_type` 與 `cfg_option` 寫法見 17.1。
 - **字典**：仿 `seedSiteStatusDictionary()` 寫 seed；`dic` 類型設定項的 `cfg_option` 填字典 `code`。也可在後台「資料字典」手建，但只影響該站。
 - **初始身份別／帳號**：身份別在 `SiteBaselineSeeder::run()`；帳號名稱／密碼在 `config/initial_accounts.php`，實際值來自 `.env`（`SITE_SUPER_ADMIN_*`、`SITE_DELEGATION_ROOT_*`、`HQ_ADMIN_*`）。**密碼沒填 seeder 會直接丟例外**。
 - 以上都屬 baseline seed，**既有站要手動重跑**（見 20.0 共通陷阱）。

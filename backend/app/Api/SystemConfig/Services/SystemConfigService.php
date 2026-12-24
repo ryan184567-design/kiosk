@@ -13,6 +13,9 @@ use App\Api\Dictionary\Services\DictionaryService;
 use App\Api\SystemConfig\Models\SystemConfig;
 use App\Api\User\Models\User;
 use App\Support\Audit\Models\AuditLog;
+use App\Support\Module\ModuleAccessService;
+use App\Support\Module\ModuleRegistryService;
+use App\Support\Site\SiteContext;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
@@ -28,12 +31,39 @@ use RuntimeException;
 // 自主管理」的情境不同。
 class SystemConfigService
 {
-    public function __construct(private readonly DictionaryService $dictionaries) {}
+    private ?array $moduleNames = null;
+
+    public function __construct(
+        private readonly DictionaryService $dictionaries,
+        private readonly ModuleAccessService $moduleAccess,
+        private readonly ModuleRegistryService $moduleRegistry,
+    ) {}
+
+    // cfg_module 是功能模組代碼時回傳模組名稱，否則（site_basic、sso、plugin:*）回傳 null。
+    public function moduleName(string $cfgModule): ?string
+    {
+        $this->moduleNames ??= array_column($this->moduleRegistry->scanManifests(), 'name', 'code');
+
+        return $this->moduleNames[$cfgModule] ?? null;
+    }
+
+    // 屬於功能模組但目前站點未開通的 cfg_module（見 README 6.9），查詢時要排除。
+    private function disabledModules(): array
+    {
+        $siteId = app(SiteContext::class)->siteId;
+
+        return SystemConfig::query()->distinct()->pluck('cfg_module')
+            ->filter(fn (string $code) => $this->moduleName($code) !== null
+                && ! $this->moduleAccess->isEnabledForSite($code, $siteId))
+            ->values()
+            ->all();
+    }
 
     public function queryByModule(?string $module): Builder
     {
         return SystemConfig::query()
             ->when($module, fn ($q) => $q->where('cfg_module', $module))
+            ->whereNotIn('cfg_module', $this->disabledModules())
             ->orderBy('cfg_module')
             ->orderBy('sort');
     }

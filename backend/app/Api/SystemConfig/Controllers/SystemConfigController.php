@@ -55,6 +55,7 @@ class SystemConfigController extends BaseApiController
      * @api-portal *
      * @api-response-field data.items[].id int 設定ID
      * @api-response-field data.items[].cfg_module string 所屬模組
+     * @api-response-field data.items[].module_name string cfg_module 為功能模組代碼時的模組名稱，否則為 null；未開通模組的設定項不會回傳
      * @api-response-field data.items[].cfg_name string 設定名稱（英文代碼）
      * @api-response-field data.items[].cfg_title string 中文說明
      * @api-response-field data.items[].cfg_type dict:system_cfg_type 型別，決定 cfg_value 怎麼驗證、cfg_option 怎麼解讀（見上方 description）
@@ -339,6 +340,7 @@ class SystemConfigController extends BaseApiController
         return [
             'id' => $config->id,
             'cfg_module' => $config->cfg_module,
+            'module_name' => $configs->moduleName($config->cfg_module),
             'cfg_name' => $config->cfg_name,
             'cfg_title' => $config->cfg_title,
             'cfg_type' => $config->cfg_type,

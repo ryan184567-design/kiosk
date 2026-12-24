@@ -20,20 +20,34 @@ cfg_module 一個分頁），取代舊版的垂直手風琴——這裡只負責
 外掛管理（見 README 6.10、resources/vue_src_admin/src/pages/plugin）
 底下的 LDAP／SSO 外掛各自的設定畫面管理，不再跟站臺核心設定混在一起。
 
-分頁清單刻意寫死（不是查 system_configs 有哪些 distinct cfg_module 就
-全部列出來）：這張表跟外掛設定共用，若動態列出所有出現過的模組，外掛
-一旦被啟用過（哪怕後來又停用），它的 cfg_module（plugin:xxx:yyy）就會
-一起被列成這裡的分頁，兩種完全不同性質的設定混在同一份清單裡（已實測
-踩過這個坑）。核心系統設定「有哪些分頁」跟「有哪些模組」一樣，都是
-開發階段決定的結構，不是後臺資料自己長出來的，所以固定在這裡維護。
+分頁清單＝固定的核心分頁（頁面設定）＋功能模組分頁。功能模組只要有
+cfg_module 等於模塊代碼的設定項、且該模組已開通，就會自動出現分頁（名稱取
+module.json 的 name），不需要改這支檔案。後端用 module_name 標示哪些是功能
+模組，外掛（plugin:xxx:yyy）與 sso 沒有 module_name，不會混進這裡。
 ***************************************** */
 
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import SystemConfigEditor from '../../components/SystemConfigEditor.vue';
+import { authFetch } from '../../stores/auth';
 
-// 目前核心系統設定只剩「頁面設定」（原 site_basic，見 17.4）；日後若新增
-// 其他核心模組（非外掛），在這裡補一筆即可。
-const moduleTabs = [{ code: 'site_basic', label: '頁面設定' }];
+const coreTabs = [{ code: 'site_basic', label: '頁面設定' }];
 
-const activeModule = ref(moduleTabs[0]?.code || '');
+const moduleTabs = ref([...coreTabs]);
+const activeModule = ref(coreTabs[0].code);
+
+onMounted(async () => {
+  const res = await authFetch('/api/system-configs');
+  const body = await res.json();
+
+  if (!body.status) {
+    return;
+  }
+
+  // Map 以 cfg_module 去重；未開通模組的設定項後端本來就不會回傳。
+  const modules = new Map(
+    body.data.items.filter((item) => item.module_name).map((item) => [item.cfg_module, item.module_name]),
+  );
+
+  moduleTabs.value = [...coreTabs, ...[...modules].map(([code, label]) => ({ code, label }))];
+});
 </script>
