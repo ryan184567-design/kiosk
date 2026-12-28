@@ -921,6 +921,28 @@ class GuestApplyService
             ->get();
     }
 
+    public function extend(int $id, string $end_time)
+    {
+        $apply = DB::connection('site_current')->transaction(function () use ($id, $end_time) {
+            $apply = GuestApply::query()->lockForUpdate()->find($id);
+            if (! $apply) {
+                throw new RuntimeException(__('api.guest_apply.not_found'));
+            }
+
+            if($end_time < $apply->visit_start_time){
+                throw new RuntimeException(__('api.guest_apply.invalid_time_range'));
+            }
+
+            $apply->update(['visit_end_time' => $end_time]);
+
+            $this->accessService->extendAccess($id, $end_time);
+
+            return $apply;
+        });
+
+        return true;
+    }
+
     /**
      * 寄信通知到訪者預約單已核准
      */

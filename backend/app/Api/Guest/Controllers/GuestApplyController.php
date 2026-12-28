@@ -455,6 +455,34 @@ class GuestApplyController extends BaseApiController
         return $this->success($result);
     }
 
+        /**
+     * @api-method PUT
+     * @api-path /api/guest/applies/{id}/extend
+     * @api-tag GuestApply
+     * @api-summary 延長訪客拜訪時間
+     * @api-portal admin
+     * @api-description
+     * 僅修改預約單的到訪結束時間，延長時間只限在當日範圍
+     * 並使用門禁API，延長門禁使用時間
+     * @api-request-field visit_end_time string 預約時段(結束) HH:mm，必填，例如 11:00
+     * @api-request-example {"visit_end_time":"15:00"}
+     * @api-response-empty
+     */
+    public function extend(Request $request, int $id, GuestApplyService $service)
+    {
+        $data = $this->validateInput($request, [
+            'visit_end_time' => 'required|date_format:H:i',
+        ]);
+
+        try {
+            $service->extend($id, $data['visit_end_time']);
+        } catch (RuntimeException $e) {
+            return $this->failFromService($e);
+        }
+
+        return $this->success();
+    }
+
     /** 目前登入者能否修改／取消此預約單：admin 端口（沒有公司身分）不受限，公司端口依公司內身分判斷 */
     private function canModify(GuestApply $apply): bool
     {

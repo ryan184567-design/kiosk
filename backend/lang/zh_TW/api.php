@@ -289,6 +289,7 @@ return [
         'card_in_use' => '卡片正在使用中',
         'not_card_empty' => '目前無卡片可使用',
         'has_person_id' => '訪客卡ID已存在',
+        'extend_access_api_failed' => '延長門禁權限失敗'
     ],
 
 ];

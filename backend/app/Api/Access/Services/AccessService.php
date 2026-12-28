@@ -617,6 +617,56 @@ class AccessService
         return true;
     }
 
+    //卡片延長權限時間 extendAccess
+    public function extendAccess(int $id, string $end_time)
+    {
+        $card = AccessCard::query()->where('guest_applies_id', $id)->first();
+
+        $PersonId = $card->person_id;
+
+        $OrganizeId = $this->get_guest_organize_id();
+        // 获取 API 地址
+        $apiUrl = $this->get_building_plus_url("SetPerson");
+        //先獲取訪客唯一值組織ID
+        $credentials = $this->get_building_plus_credentials();
+
+        $PersonName = str_replace("Guest", "訪客", $PersonId);
+
+        //----------------------------------------------------------------------------//
+        $reserve_date = date('Y/m/d');
+        // 构建要发送的 JSON 数据
+        $jsonData = [
+            "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
+            "PersonId" => $PersonId,//人員ID(先暫時用寫入訪可卡號的唯一ID)
+            "PersonName" => $PersonName, //人員名稱
+            "ValidEndTime" => $reserve_date." ".$end_time, //有效結束時間 例:(2031/03/01 23:59)
+        ];
+
+        Log::info('修改門禁時間', $jsonData);
+        try {
+            $client = new Client();
+            $response = $client->put($apiUrl, [
+                'headers' => [
+                    'Authorization' => "Basic $credentials"//需先將驗證身分轉碼Base64
+                ],
+                'json' => $jsonData,
+            ]);
+
+            // 处理响应结果
+            $result = $response->getBody()->getContents();
+        } catch (\Exception $e) {
+            throw new RuntimeException(__('api.access.url_connection_failed'), 404);
+        }
+
+        $data = json_decode($result, true);
+
+        if (! is_array($data) || (int) ($data['Code'] ?? 0) !== 200) {
+            throw new RuntimeException(__('api.access.extend_access_api_failed'), 404);
+        }
+
+        return true;
+    }
+
     // 新增電梯群組
     public function add_elegroup(string $groupName, array $floorList, string $scheduleId){
         $OrganizeId = $this->get_guest_organize_id();

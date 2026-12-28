@@ -335,7 +335,7 @@ class AccessSampleService extends AccessService
 
         $OrganizeId = $this->get_guest_organize_id();
         // 获取 API 地址
-        $apiUrl = $this->get_building_plus_url("SetPersonOnlyAccess");
+        $apiUrl = $this->get_building_plus_url("SetPerson");
         //先獲取訪客唯一值組織ID
         $credentials = $this->get_building_plus_credentials();
 
@@ -347,6 +347,7 @@ class AccessSampleService extends AccessService
         $jsonData = [
             "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
             "PersonId" => $PersonId,//人員ID(先暫時用寫入訪可卡號的唯一ID)
+            "PersonName" => $PersonName, //人員名稱
             "ValidEnable" => true,//啟用有效時間
             "ValidBeginTime" => $reserve_date." ".$start_time, //有效開始時間 例:(2021/03/01 00:00)
             "ValidEndTime" => $reserve_date." ".$end_time, //有效結束時間 例:(2031/03/01 23:59)
@@ -448,7 +449,7 @@ class AccessSampleService extends AccessService
 
         $updated = $card->update([
                 'reserve_date' => null,
-                'status' => 0,
+                'status' => AccessCard::STATUS_FREE,
                 'updated_at' => Carbon::now(),
                 'guest_applies_id' => 0,
                 'reservation_id' => null
@@ -457,6 +458,36 @@ class AccessSampleService extends AccessService
         if (!$updated) {
             throw new RuntimeException(__('api.access.del_card_failed'), 404);
         }
+
+        return true;
+    }
+
+    //卡片延長權限時間 extendAccess
+    public function extendAccess(int $id, string $end_time)
+    {
+        $card = AccessCard::query()->where('guest_applies_id', $id)->first();
+
+        $PersonId = $card->person_id;
+
+        $OrganizeId = $this->get_guest_organize_id();
+        // 获取 API 地址
+        $apiUrl = $this->get_building_plus_url("SetPerson");
+        //先獲取訪客唯一值組織ID
+        $credentials = $this->get_building_plus_credentials();
+
+        $PersonName = str_replace("Guest", "訪客", $PersonId);
+
+        //----------------------------------------------------------------------------//
+        $reserve_date = date('Y/m/d');
+        // 构建要发送的 JSON 数据
+        $jsonData = [
+            "OrganizeId" => $OrganizeId,//組織(訪客)唯一值ID
+            "PersonId" => $PersonId,//人員ID(先暫時用寫入訪可卡號的唯一ID)
+            "PersonName" => $PersonName, //人員名稱
+            "ValidEndTime" => $reserve_date." ".$end_time, //有效結束時間 例:(2031/03/01 23:59)
+        ];
+
+        Log::info('修改門禁時間', $jsonData);
 
         return true;
     }
@@ -476,7 +507,7 @@ class AccessSampleService extends AccessService
             "OrganizeId" => $OrganizeId,
             "Name" => $groupName, //群組名稱
             "ScheduleId" => $scheduleId, //通行時段ID
-            "Floor" => $floorList, //樓層清單
+            "Floors" => $floorList, //樓層清單
         ];
 
         Log::info('新增電梯群組', $jsonData);
