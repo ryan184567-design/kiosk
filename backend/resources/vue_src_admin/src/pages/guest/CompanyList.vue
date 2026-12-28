@@ -8,7 +8,7 @@
     </div>
     <p class="co-hint">
       一個門牌＝一家公司（公司名稱在「門牌設定」維護）。替公司建立「公司管理員」帳號後，對方可登入公司端口（/company）
-      自行管理員工、指定審核者與審核設定，且只看得到自己公司的資料。審核開關只影響員工從公司端口新增的預約，其他來源的訪客申請一律需要審核。
+      自行管理員工、指定審核者與審核設定，且只看得到自己公司的資料。審核開關會影響員工從公司端口新增、修改的預約，以及訪客在訪客機的現場登記；選「免審」時，兩者都直接核准。其他來源（例如由本後臺代為建立）的預約一律需要審核。
     </p>
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="co-alert" />
     <el-table v-loading="loading" :data="items" empty-text="沒有符合條件的公司" class="co-table--clickable" @row-click="handleRowClick">
@@ -20,7 +20,7 @@
       <el-table-column label="樓層／門牌" width="120">
         <template #default="{ row }">{{ row.floor }}F／{{ row.doorplate }}</template>
       </el-table-column>
-      <el-table-column label="員工預約需審核" width="150" column-key="approval" class-name="co-control">
+      <el-table-column label="預約需審核" width="150" column-key="approval" class-name="co-control">
         <template #default="{ row }">
           <el-switch
             :model-value="row.approval_required"
@@ -178,7 +178,7 @@ async function toggleApproval(row){
     return false;
   }
   row.approval_required = result.data.approval_required;
-  ElMessage.success(`${row.company_name}：員工預約${next ? '需要審核' : '改為免審核'}`);
+  ElMessage.success(`${row.company_name}：預約${next ? '需要審核' : '改為免審核'}`);
   return true;
 }
 

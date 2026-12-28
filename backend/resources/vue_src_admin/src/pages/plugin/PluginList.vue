@@ -36,7 +36,7 @@
             v-else
             :model-value="entry.is_enabled"
             :loading="togglingKey === `${group.function}:${entry.key}`"
-            @change="(val) => handleToggle(group.function, entry, val)"
+            @change="(val) => handleToggle(group, entry, val)"
           />
           <el-button size="small" :disabled="!entry.is_registered" @click="openSettings(group, entry)">設定</el-button>
         </div>
@@ -45,8 +45,8 @@
 
     <el-empty v-if="!loading && catalog.length === 0" description="尚未發現任何外掛（見 app/Plugins 目錄與 config/sso.php）" />
 
-    <el-dialog v-model="settingsVisible" :title="settingsTitle" width="720px">
-      <SystemConfigEditor v-if="settingsModule" :module="settingsModule" />
+    <el-dialog v-model="settingsVisible" :title="settingsTitle" width="720px" :before-close="handleSettingsClose" @closed="settingsModule = ''">
+      <SystemConfigEditor v-if="settingsModule" ref="editorRef" :module="settingsModule" />
     </el-dialog>
   </div>
 </template>
@@ -64,9 +64,10 @@ scope 到不同的 cfg_module，不用為外掛另外刻一份表單。
 ***************************************** */
 
 import { onMounted, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { onBeforeRouteLeave } from 'vue-router';
 import SystemConfigEditor from '../../components/SystemConfigEditor.vue';
-import { authFetch } from '../../stores/auth';
+import { authFetch, isLoggedIn } from '../../stores/auth';
 
 const catalog = ref([]);
 const loading = ref(false);
@@ -96,7 +97,38 @@ async function loadCatalog() {
   }
 }
 
-async function handleToggle(functionCode, entry, enable) {
+const entryName = (entry) => (entry.brand ? `${entry.brand} ${entry.version}` : entry.key);
+
+// 啟用／停用會立刻改變大家的登入方式(Callum 2026-12-28)：先說明後果讓使用者確認。
+async function confirmToggle(group, entry, enable) {
+  const affectsLogin = ['ad', 'sso'].includes(group.function);
+  const name = entryName(entry);
+  let message;
+
+  if (enable) {
+    const current = group.entries.find((item) => item.is_enabled && item.key !== entry.key);
+    message = `啟用「${name}」後立即生效${current ? `，目前啟用中的「${entryName(current)}」會自動停用` : ''}。${affectsLogin ? '這會影響使用者的登入方式，請先確認「設定」已經填好。' : ''}`;
+  } else {
+    message = `停用「${name}」後立即生效${affectsLogin ? '，使用者就不能再透過它登入' : ''}。已填寫的設定值會保留。`;
+  }
+
+  try {
+    await ElMessageBox.confirm(message, `${enable ? '啟用' : '停用'}${group.function_name}`, {
+      type: 'warning',
+      confirmButtonText: enable ? '確定啟用' : '確定停用',
+      cancelButtonText: '取消',
+    });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function handleToggle(group, entry, enable) {
+  if (!(await confirmToggle(group, entry, enable))) return;
+
+  const functionCode = group.function;
   const stateKey = `${functionCode}:${entry.key}`;
   togglingKey.value = stateKey;
 
@@ -117,6 +149,15 @@ async function handleToggle(functionCode, entry, enable) {
     togglingKey.value = '';
   }
 }
+
+const editorRef = ref(null);
+
+async function handleSettingsClose(done) {
+  if (await (editorRef.value?.confirmDiscard() ?? true)) done();
+}
+
+// 視窗開著時按瀏覽器的上一頁，也要提醒。
+onBeforeRouteLeave(() => (isLoggedIn() ? (editorRef.value?.confirmDiscard() ?? true) : true));
 
 function openSettings(group, entry) {
   settingsModule.value = entry.config_module;

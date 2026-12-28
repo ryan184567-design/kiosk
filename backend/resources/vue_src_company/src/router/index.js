@@ -20,7 +20,7 @@ const routes = [
       { path: '', name: 'home', redirect: { name: 'guest-applies' } },
       { path: 'guest/applies', name: 'guest-applies', meta: { title: '預約管理' }, component: () => import('../pages/guest/ReservationList.vue') },
       { path: 'guest/approvals', name: 'guest-approvals', meta: { title: '訪客審核' }, component: () => import('../pages/guest/ApprovalList.vue') },
-      { path: 'guest/records', name: 'guest-records', meta: { title: '訪客紀錄' }, component: () => import('../pages/guest/VisitRecords.vue') },
+      { path: 'guest/records', name: 'guest-records', meta: { title: '訪客紀錄', fullWidth: true }, component: () => import('../pages/guest/VisitRecords.vue') },
       { path: 'company/employees', name: 'company-employees', meta: { title: '員工管理' }, component: () => import('../pages/company/EmployeeList.vue') },
       { path: 'company/setting', name: 'company-setting', meta: { title: '審核設定' }, component: () => import('../pages/company/CompanySetting.vue') },
       { path: 'profile', name: 'profile', meta: { title: '個人資料' }, component: () => import('../pages/Profile.vue') },

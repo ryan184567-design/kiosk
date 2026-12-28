@@ -20,7 +20,7 @@ Description: 子站後臺全域基礎樣式：統一所有 hover 與過渡效果
   --el-transition-function-fast-bezier: var(--app-transition-timing);
 
   /* 主色：依設計稿估算的藍色，只是「預設值」。
-     站臺設定的「主題色」（頁面設置 theme_color）會在執行時由 stores/auth.js 直接寫到
+     站臺設定的「主題色」（頁面設定 theme_color）會在執行時由 stores/auth.js 直接寫到
      <html> 上蓋過這裡（見 applyRuntimeBranding），所以實際顯示的是後臺設定的顏色。 */
   --el-color-primary: #1a62ff;
 
@@ -77,4 +77,55 @@ button,
 .el-table .ascending .caret-wrapper .sort-caret.ascending,
 .el-table .descending .caret-wrapper .sort-caret.descending{
   border-color: var(--el-color-primary);
+}
+
+/* 彈出視窗(el-dialog)全站統一上下左右置中(全螢幕視窗除外)；各視窗不用再自己設 top(設了也不會生效)。
+   置中用 flex＋margin:auto：視窗比畫面高時 auto 會變成 0，頂端不會跑到畫面外，整個視窗可以捲動。 */
+.el-overlay-dialog{
+  display: flex;
+}
+.el-overlay-dialog .el-dialog:not(.is-fullscreen){
+  margin: auto;
+}
+
+/* 彈出視窗(el-dialog)從按下去的按鈕長出來、關閉時縮回按鈕：座標由 dialogOrigin.js 寫到視窗外層(.el-overlay)的 --dlg-x／--dlg-y，
+   視窗外層(.el-overlay-dialog)就是整個畫面大小，transform-origin 直接用這個座標，所以縮放的中心剛好是按鈕。
+   不是點按鈕打開的(沒有座標)就從畫面中央長出來。動畫時間跟全站一致(ease 300ms)；Element 預設的動畫是上下飄移，這裡蓋掉。 */
+:root{
+  --dlg-x: 50vw;
+  --dlg-y: 50vh;
+}
+@keyframes dialog-origin-in{
+  from{
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to{
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes dialog-origin-out{
+  from{
+    opacity: 1;
+    transform: scale(1);
+  }
+  to{
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+.dialog-fade-enter-active .el-overlay-dialog{
+  transform-origin: var(--dlg-x) var(--dlg-y);
+  animation: dialog-origin-in var(--app-transition-duration) var(--app-transition-timing);
+}
+.dialog-fade-leave-active .el-overlay-dialog{
+  transform-origin: var(--dlg-x) var(--dlg-y);
+  animation: dialog-origin-out var(--app-transition-duration) var(--app-transition-timing);
+}
+@media (prefers-reduced-motion: reduce){
+  .dialog-fade-enter-active .el-overlay-dialog,
+  .dialog-fade-leave-active .el-overlay-dialog{
+    animation: none;
+  }
 }

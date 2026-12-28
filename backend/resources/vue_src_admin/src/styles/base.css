@@ -20,7 +20,7 @@ Description: 子站後臺全域基礎樣式：統一所有 hover 與過渡效果
   --el-transition-function-fast-bezier: var(--app-transition-timing);
 
   /* 主色：依設計稿估算的藍色，只是「預設值」。
-     站臺設定的「主題色」（頁面設置 theme_color）會在執行時由 stores/auth.js 直接寫到
+     站臺設定的「主題色」（頁面設定 theme_color）會在執行時由 stores/auth.js 直接寫到
      <html> 上蓋過這裡（見 applyRuntimeBranding），所以實際顯示的是後臺設定的顏色。 */
   --el-color-primary: #1a62ff;
 
@@ -79,14 +79,17 @@ button,
   border-color: var(--el-color-primary);
 }
 
-/* 懸浮視窗(el-dialog)全站統一：最高佔畫面 90%，上下各留 5%；標題和下方按鈕固定，內容超出時只捲中間這一塊，
-   後面的畫面不跟著捲。各視窗不用再自己設 top 或內容高度。全螢幕視窗不受影響。 */
+/* 彈出視窗(el-dialog)全站統一：上下左右置中，最高佔畫面 90%(上下至少各留 5%)；標題和下方按鈕固定，內容超出時只捲中間這一塊，
+   後面的畫面不跟著捲。各視窗不用再自己設 top(設了也不會生效)或內容高度。全螢幕視窗不受影響。
+   置中用 flex＋margin:auto：視窗比畫面高時 auto 會變成 0，頂端不會跑到畫面外。 */
+.el-overlay-dialog{
+  display: flex;
+}
 .el-overlay-dialog .el-dialog:not(.is-fullscreen){
   display: flex;
   flex-direction: column;
   max-height: 90vh;
-  margin-top: 5vh;
-  margin-bottom: 0;
+  margin: auto;
 }
 .el-overlay-dialog .el-dialog__header,.el-overlay-dialog .el-dialog__footer{
   flex: none;
@@ -97,10 +100,52 @@ button,
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* 左右多留一點：輸入框的外框不會被裁掉，捲軸也不會貼著欄位。有自訂內距的視窗(例如預約視窗)可以覆蓋。 */
+/* 左右多留一點：輸入欄位的外框不會被裁掉，捲軸也不會貼著欄位。有自訂內距的視窗(例如預約視窗)可以覆蓋。 */
 .el-dialog__body{
   padding-right: 10px;
   padding-left: 2px;
   margin-right: -8px;
   margin-left: -2px;
+}
+
+/* 彈出視窗(el-dialog)從按下去的按鈕長出來、關閉時縮回按鈕：座標由 dialogOrigin.js 寫到視窗外層(.el-overlay)的 --dlg-x／--dlg-y，
+   視窗外層(.el-overlay-dialog)就是整個畫面大小，transform-origin 直接用這個座標，所以縮放的中心剛好是按鈕。
+   不是點按鈕打開的(沒有座標)就從畫面中央長出來。動畫時間跟全站一致(ease 300ms)；Element 預設的動畫是上下飄移，這裡蓋掉。 */
+:root{
+  --dlg-x: 50vw;
+  --dlg-y: 50vh;
+}
+@keyframes dialog-origin-in{
+  from{
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to{
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes dialog-origin-out{
+  from{
+    opacity: 1;
+    transform: scale(1);
+  }
+  to{
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+.dialog-fade-enter-active .el-overlay-dialog{
+  transform-origin: var(--dlg-x) var(--dlg-y);
+  animation: dialog-origin-in var(--app-transition-duration) var(--app-transition-timing);
+}
+.dialog-fade-leave-active .el-overlay-dialog{
+  transform-origin: var(--dlg-x) var(--dlg-y);
+  animation: dialog-origin-out var(--app-transition-duration) var(--app-transition-timing);
+}
+@media (prefers-reduced-motion: reduce){
+  .dialog-fade-enter-active .el-overlay-dialog,
+  .dialog-fade-leave-active .el-overlay-dialog{
+    animation: none;
+  }
 }

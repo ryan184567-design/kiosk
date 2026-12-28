@@ -1,25 +1,44 @@
 <template>
   <div class="role-list">
-    <div class="role-list__toolbar">
-      <el-button type="primary" @click="openCreate">新增角色</el-button>
-      <el-button @click="loadRoles">重新整理</el-button>
-    </div>
+    <section class="ds__card">
+      <div class="ds__toolbar">
+        <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：角色名稱" clearable>
+          <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
+        </el-input>
+        <div class="ds__actions">
+          <el-button :loading="loading" @click="loadRoles">
+            <i v-if="!loading" class="fa-solid fa-rotate ds__icon" aria-hidden="true"></i>重新整理
+          </el-button>
+          <el-button type="primary" @click="openCreate">
+            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增角色
+          </el-button>
+        </div>
+      </div>
 
-    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" style="margin-bottom: 16px" />
+      <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadRoles" />
 
-    <el-table :data="roles" v-loading="loading" border>
-      <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column prop="name" label="角色名稱" />
-      <el-table-column label="權限碼數量" width="120">
-        <template #default="{ row }">{{ row.permission_codes.length }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="160">
-        <template #default="{ row }">
-          <el-button size="small" @click="openEdit(row)">編輯</el-button>
-          <el-button size="small" type="danger" @click="handleDelete(row)">刪除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-table v-loading="loading" :data="pageRows" :empty-text="roles.length ? '沒有符合條件的角色' : '還沒有角色，請按「新增角色」建立'">
+        <el-table-column prop="name" label="角色名稱" min-width="200" />
+        <el-table-column label="權限數量" width="120" align="center">
+          <template #default="{ row }">{{ row.permission_codes.length }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="180" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openEdit(row)">
+              <i class="fa-regular fa-pen-to-square ds__icon" aria-hidden="true"></i>編輯
+            </el-button>
+            <el-button link type="danger" @click="handleDelete(row)">
+              <i class="fa-regular fa-trash-can ds__icon" aria-hidden="true"></i>刪除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-if="visibleRows.length > PAGE_SIZE" class="ds__pager">
+        <span>共 {{ visibleRows.length }} 個</span>
+        <el-pagination v-model:current-page="page" :page-size="PAGE_SIZE" :total="visibleRows.length" layout="prev, pager, next" />
+      </div>
+    </section>
 
     <el-dialog v-model="dialogVisible" :title="editing ? '編輯角色' : '新增角色'" width="720px">
       <el-form label-width="100px">
@@ -29,7 +48,10 @@
         <el-form-item label="權限">
           <div class="perm-picker">
             <div class="perm-picker__toolbar">
-              <el-input v-model="permFilterText" placeholder="搜尋權限（模組、說明、權限碼）" clearable size="small" style="width: 280px" />
+              <el-input v-model="permFilterText" placeholder="搜尋功能或模組名稱" clearable size="small" class="perm-picker__search" />
+              <el-button size="small" @click="setAllExpanded(true)">全部展開</el-button>
+              <el-button size="small" @click="setAllExpanded(false)">全部收合</el-button>
+              <el-checkbox v-model="showCodes" size="small">顯示權限代碼</el-checkbox>
               <span class="perm-picker__count">已選 {{ form.permission_codes.length }} 筆</span>
             </div>
             <!-- 三層勾選樹：端口（根節點）－模組－介面，勾選父節點會連帶勾選整個
@@ -40,7 +62,7 @@
               :data="permissionTree"
               node-key="id"
               show-checkbox
-              default-expand-all
+              :default-expanded-keys="['portal-root']"
               :filter-node-method="filterPermNode"
               class="perm-picker__tree"
               @check="syncCheckedCodes"
@@ -49,7 +71,8 @@
                 <span class="perm-node">
                   <el-tag v-if="data.verbType" :type="data.verbType" size="small" disable-transitions>{{ data.verbLabel }}</el-tag>
                   <span class="perm-node__label">{{ data.label }}</span>
-                  <code v-if="data.code" class="perm-node__code">{{ data.code }}</code>
+                  <code v-if="data.code && showCodes" class="perm-node__code">{{ data.code }}</code>
+                  <span v-if="selectedCount(data)" class="perm-node__selected">已選 {{ selectedCount(data) }}</span>
                 </span>
               </template>
             </el-tree>
@@ -79,13 +102,21 @@ Description: 角色管理頁面（列表、新增、編輯、刪除），見 REA
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../../stores/auth';
+import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
+import { PAGE_SIZE, useListPaging } from '../../components/useListPaging';
 
-// 模組代碼目前沒有站臺層級的「模組名稱」API 可查（見 MenuList.vue 同一個
-// 限制），先用跟後臺側邊欄一致的中文名稱對照；沒對照到的模組代碼原樣顯示。
+// 模組代碼 → 中文分類名稱(對照側邊欄)。後端新增模組時要在這裡補一筆，沒對照到的原樣顯示代碼。
 const MODULE_LABELS = {
+  access: '門禁設定',
+  advertisement: '廣告管理',
   auth: '登入／個人資料',
+  data_setting: '基本資料設定',
   dictionary: '資料字典',
+  factory: '廠商 App',
+  guest: '訪客管理',
   menu: '選單管理',
+  plugin: '外掛管理',
+  portal: '端口管理',
   role: '角色管理',
   site: '站臺設定',
   system_config: '系統環境設定',
@@ -93,6 +124,7 @@ const MODULE_LABELS = {
 };
 
 const roles = ref([]);
+const { keyword, page, visibleRows, pageRows } = useListPaging(roles, (row) => [row.name]);
 const permissions = ref([]);
 const catalogPortal = ref(null);
 const loading = ref(false);
@@ -107,7 +139,27 @@ const permFilterText = ref('');
 
 watch(permFilterText, (val) => {
   permTreeRef.value?.filter(val);
+  // 清掉搜尋就收回只看模組清單，不然剛才展開的會一直開著。
+  if (!val) setAllExpanded(false);
 });
+
+const showCodes = ref(false);
+
+// 根節點(端口)固定展開，只展開／收合各模組。
+function setAllExpanded(expanded) {
+  const nodes = Object.values(permTreeRef.value?.store?.nodesMap || {});
+
+  for (const node of nodes) {
+    if (node.data.id !== 'portal-root') node.expanded = expanded;
+  }
+}
+
+// 模組收合時也看得出裡面勾了幾個。
+function selectedCount(data) {
+  if (!String(data.id).startsWith('module:')) return 0;
+
+  return data.children.filter((child) => form.permission_codes.includes(child.id)).length;
+}
 
 // 依權限碼最後一段推斷增/刪/改/查，讓同一個模組底下的介面能依 CRUD
 // 意義排在一起、貼上顏色標籤，而不是照代碼字母序雜亂排列。
@@ -134,7 +186,8 @@ const permissionTree = computed(() => {
     modules[perm.module_code].children.push({
       id: perm.code,
       code: perm.code,
-      label: perm.summary || perm.code,
+      // 後端說明裡給工程師看的「（供…）」註記拿掉。
+      label: (perm.summary || perm.code).replace(/（供[^）]*）/g, ''),
       verbLabel: verb.label,
       verbType: verb.type,
       order: verb.order,
@@ -155,12 +208,14 @@ const permissionTree = computed(() => {
   return [{ id: 'portal-root', label: `端口：${portalName}`, children: moduleNodes }];
 });
 
-function filterPermNode(value, data) {
+function filterPermNode(value, data, node) {
   if (!value) return true;
 
   const keyword = value.toLowerCase();
+  // 搜到模組名稱時，底下的權限也要一起顯示。
+  const moduleLabel = String(node.parent?.data?.id || '').startsWith('module:') ? node.parent.data.label : '';
 
-  return (data.label || '').toLowerCase().includes(keyword) || (data.code || '').toLowerCase().includes(keyword);
+  return [data.label, data.code, moduleLabel].some((text) => String(text || '').toLowerCase().includes(keyword));
 }
 
 // el-tree 沒有反向的「checked-keys 變動」事件可以直接雙向綁定 form，
@@ -205,6 +260,7 @@ async function loadPermissionCatalog() {
 function applyCheckedKeys() {
   permFilterText.value = '';
   nextTick(() => {
+    setAllExpanded(false);
     permTreeRef.value?.setCheckedKeys(form.permission_codes);
   });
 }
@@ -281,13 +337,8 @@ onMounted(() => {
 });
 </script>
 
+<style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>
-.role-list__toolbar {
-  margin-bottom: 16px;
-  display: flex;
-  gap: 8px;
-}
-
 .perm-picker {
   width: 100%;
   border: 1px solid #dcdfe6;
@@ -296,6 +347,7 @@ onMounted(() => {
 
 .perm-picker__toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -303,7 +355,21 @@ onMounted(() => {
   border-bottom: 1px solid #ebeef5;
 }
 
+.perm-picker__search {
+  width: 200px;
+}
+
+.perm-picker__toolbar .el-button + .el-button {
+  margin-left: 0;
+}
+
+.perm-node__selected {
+  color: var(--el-color-primary);
+  font-size: 12px;
+}
+
 .perm-picker__count {
+  margin-left: auto;
   color: #909399;
   font-size: 12px;
   white-space: nowrap;

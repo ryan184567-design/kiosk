@@ -1,30 +1,51 @@
 <template>
   <div class="user-list">
-    <div class="user-list__toolbar">
-      <el-button type="primary" @click="openGrant">新增使用者</el-button>
-      <el-button @click="loadUsers">重新整理</el-button>
-    </div>
+    <section class="ds__card">
+      <div class="ds__toolbar">
+        <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：帳號／姓名／角色" clearable>
+          <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
+        </el-input>
+        <div class="ds__actions">
+          <el-button :loading="loading" @click="loadUsers">
+            <i v-if="!loading" class="fa-solid fa-rotate ds__icon" aria-hidden="true"></i>重新整理
+          </el-button>
+          <el-button type="primary" @click="openGrant">
+            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增使用者
+          </el-button>
+        </div>
+      </div>
 
-    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" style="margin-bottom: 16px" />
+      <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadUsers" />
 
-    <el-table :data="users" v-loading="loading" border>
-      <el-table-column prop="user_id" label="ID" width="80" />
-      <el-table-column prop="username" label="帳號" width="160" />
-      <el-table-column prop="name" label="姓名" width="160" />
-      <el-table-column label="端口角色">
-        <template #default="{ row }">
-          <el-tag v-if="row.is_portal_admin" type="warning">端口管理員</el-tag>
-          <span v-else>{{ row.role_name || '—' }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="280">
-        <template #default="{ row }">
-          <el-button size="small" @click="openEditAccess(row)">編輯權限</el-button>
-          <el-button size="small" @click="openResetPassword(row)">重設密碼</el-button>
-          <el-button size="small" type="danger" @click="handleRevoke(row)">撤銷存取</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-table v-loading="loading" :data="pageRows" :empty-text="users.length ? '沒有符合條件的使用者' : '還沒有使用者，請按「新增使用者」建立'">
+        <el-table-column prop="username" label="帳號" min-width="160" />
+        <el-table-column prop="name" label="姓名" min-width="160" />
+        <el-table-column label="端口角色" min-width="200">
+          <template #default="{ row }">
+            <el-tag v-if="row.is_portal_admin" type="warning">端口管理員</el-tag>
+            <span v-else>{{ row.role_name || '—' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="340" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openEditAccess(row)">
+              <i class="fa-regular fa-pen-to-square ds__icon" aria-hidden="true"></i>編輯權限
+            </el-button>
+            <el-button link type="primary" @click="openResetPassword(row)">
+              <i class="fa-solid fa-key ds__icon" aria-hidden="true"></i>重設密碼
+            </el-button>
+            <el-button link type="danger" @click="handleRevoke(row)">
+              <i class="fa-solid fa-user-slash ds__icon" aria-hidden="true"></i>撤銷存取
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-if="visibleRows.length > PAGE_SIZE" class="ds__pager">
+        <span>共 {{ visibleRows.length }} 位</span>
+        <el-pagination v-model:current-page="page" :page-size="PAGE_SIZE" :total="visibleRows.length" layout="prev, pager, next" />
+      </div>
+    </section>
 
     <el-dialog v-model="grantDialogVisible" title="新增使用者" width="560px">
       <el-form label-width="110px">
@@ -143,8 +164,11 @@ Description: 使用者管理頁面（目前端口的存取名單，見 README 7.
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../../stores/auth';
+import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
+import { PAGE_SIZE, useListPaging } from '../../components/useListPaging';
 
 const users = ref([]);
+const { keyword, page, visibleRows, pageRows } = useListPaging(users, (row) => [row.username, row.name, row.is_portal_admin ? '端口管理員' : row.role_name]);
 const roles = ref([]);
 const identityTypes = ref([]);
 const loading = ref(false);
@@ -413,13 +437,8 @@ onMounted(() => {
 });
 </script>
 
+<style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>
-.user-list__toolbar {
-  margin-bottom: 16px;
-  display: flex;
-  gap: 8px;
-}
-
 .user-list__hint {
   font-size: 12px;
   color: var(--el-text-color-secondary);

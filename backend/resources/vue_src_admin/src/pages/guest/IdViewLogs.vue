@@ -3,7 +3,7 @@
     <!-- 篩選 -->
     <section class="ivl__card ivl__filters">
       <p class="ivl__note">
-        <i class="fa-solid fa-circle-info ivl__note-icon" aria-hidden="true"></i>記錄誰在什麼時間看過哪位訪客的證件資料：查看完整號碼、查看證件影像，以及在訪客記錄的列表、詳細資料看到脫敏後的證件資訊；紀錄只增不改，無法刪除。
+        <i class="fa-solid fa-circle-info ivl__note-icon" aria-hidden="true"></i>記錄誰在什麼時間看過哪位訪客的證件資料：查看完整號碼、查看證件影像，以及在訪客記錄的列表、詳細資料看到隱碼後的證件資訊；紀錄只增不改，無法刪除。
       </p>
       <div class="ivl__filter-row">
         <label class="ivl__field">

@@ -1,33 +1,52 @@
 <template>
   <div class="dict-list">
-    <div class="dict-list__toolbar">
-      <el-button type="primary" @click="openCreate">新增字典</el-button>
-      <el-button @click="loadDictionaries">重新整理</el-button>
-    </div>
+    <section class="ds__card">
+      <div class="ds__toolbar">
+        <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：代碼／名稱／說明" clearable>
+          <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
+        </el-input>
+        <div class="ds__actions">
+          <el-button :loading="loading" @click="loadDictionaries">
+            <i v-if="!loading" class="fa-solid fa-rotate ds__icon" aria-hidden="true"></i>重新整理
+          </el-button>
+          <el-button type="primary" @click="openCreate">
+            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增字典
+          </el-button>
+        </div>
+      </div>
 
-    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" style="margin-bottom: 16px" />
+      <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadDictionaries" />
 
-    <el-table :data="dictionaries" v-loading="loading" border>
-      <el-table-column prop="id" label="ID" width="80" />
-      <el-table-column prop="code" label="代碼" width="180" />
-      <el-table-column prop="name" label="名稱" width="180" />
-      <el-table-column prop="description" label="說明" />
-      <el-table-column label="項目數" width="90">
-        <template #default="{ row }">{{ row.items_count }}</template>
-      </el-table-column>
-      <el-table-column label="狀態" width="90">
-        <template #default="{ row }">
-          <el-tag :type="row.is_enabled ? 'success' : 'info'">{{ row.is_enabled ? '啟用' : '停用' }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="220">
-        <template #default="{ row }">
-          <el-button size="small" @click="openItems(row)">項目管理</el-button>
-          <el-button size="small" @click="openEdit(row)">編輯</el-button>
-          <el-button size="small" type="danger" @click="handleDelete(row)">刪除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-table v-loading="loading" :data="pageRows" :empty-text="dictionaries.length ? '沒有符合條件的字典' : '還沒有字典，請按「新增字典」建立'">
+        <el-table-column prop="name" label="名稱" min-width="150" />
+        <el-table-column prop="code" label="代碼" min-width="180" />
+        <el-table-column prop="description" label="說明" min-width="260" />
+        <el-table-column prop="items_count" label="項目數" width="90" align="center" />
+        <el-table-column label="狀態" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.is_enabled ? 'success' : 'info'">{{ row.is_enabled ? '啟用' : '停用' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="260" align="center">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openItems(row)">
+              <i class="fa-solid fa-list ds__icon" aria-hidden="true"></i>項目管理
+            </el-button>
+            <el-button link type="primary" @click="openEdit(row)">
+              <i class="fa-regular fa-pen-to-square ds__icon" aria-hidden="true"></i>編輯
+            </el-button>
+            <el-button link type="danger" @click="handleDelete(row)">
+              <i class="fa-regular fa-trash-can ds__icon" aria-hidden="true"></i>刪除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div v-if="visibleRows.length > PAGE_SIZE" class="ds__pager">
+        <span>共 {{ visibleRows.length }} 筆</span>
+        <el-pagination v-model:current-page="page" :page-size="PAGE_SIZE" :total="visibleRows.length" layout="prev, pager, next" />
+      </div>
+    </section>
 
     <el-dialog v-model="dialogVisible" :title="editing ? '編輯字典' : '新增字典'" width="500px">
       <el-form label-width="90px">
@@ -55,7 +74,7 @@
       <div class="dict-list__toolbar">
         <el-button type="primary" size="small" @click="openItemCreate">新增項目</el-button>
       </div>
-      <el-table :data="items" v-loading="itemsLoading" border>
+      <el-table :data="items" v-loading="itemsLoading">
         <el-table-column prop="value" label="值" width="160" />
         <el-table-column prop="label" label="顯示文字" width="200" />
         <el-table-column label="狀態" width="90">
@@ -65,8 +84,12 @@
         </el-table-column>
         <el-table-column label="操作">
           <template #default="{ row }">
-            <el-button size="small" @click="openItemEdit(row)">編輯</el-button>
-            <el-button size="small" type="danger" @click="handleItemDelete(row)">刪除</el-button>
+            <el-button link type="primary" @click="openItemEdit(row)">
+              <i class="fa-regular fa-pen-to-square ds__icon" aria-hidden="true"></i>編輯
+            </el-button>
+            <el-button link type="danger" @click="handleItemDelete(row)">
+              <i class="fa-regular fa-trash-can ds__icon" aria-hidden="true"></i>刪除
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -104,8 +127,11 @@ Description: 資料字典管理頁面（類型 CRUD ＋ 項目 CRUD），見 REA
 import { reactive, ref, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../../stores/auth';
+import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
+import { PAGE_SIZE, useListPaging } from '../../components/useListPaging';
 
 const dictionaries = ref([]);
+const { keyword, page, visibleRows, pageRows } = useListPaging(dictionaries, (row) => [row.code, row.name, row.description]);
 const loading = ref(false);
 const loadError = ref('');
 const dialogVisible = ref(false);
@@ -294,6 +320,7 @@ async function handleItemDelete(row) {
 onMounted(loadDictionaries);
 </script>
 
+<style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>
 .dict-list__toolbar {
   margin-bottom: 16px;

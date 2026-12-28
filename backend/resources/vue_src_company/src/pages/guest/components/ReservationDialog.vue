@@ -3,7 +3,6 @@
     :model-value="modelValue"
     class="rsv-dialog"
     width="1080px"
-    top="4vh"
     :show-close="false"
     :close-on-click-modal="false"
     @update:model-value="emit('update:modelValue', $event)"

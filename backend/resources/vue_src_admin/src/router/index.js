@@ -31,7 +31,7 @@ const routes = [
       { path: 'profile', name: 'profile', meta: { title: '個人資料' }, component: () => import('../pages/Profile.vue') },
       // 訪客管理模組：路徑對應後端 app/Api/Guest/module.json 的選單 path。
       { path: 'guest/approvals', name: 'guest-approvals', meta: { title: '訪客審核' }, component: () => import('../pages/guest/ApprovalList.vue') },
-      { path: 'guest/records', name: 'guest-records', meta: { title: '訪客記錄' }, component: () => import('../pages/guest/VisitRecords.vue') },
+      { path: 'guest/records', name: 'guest-records', meta: { title: '訪客記錄', fullWidth: true }, component: () => import('../pages/guest/VisitRecords.vue') },
       { path: 'guest/reports', name: 'guest-reports', meta: { title: '統計報表' }, component: () => import('../pages/guest/StatisticsReport.vue') },
       { path: 'guest/applies', name: 'guest-applies', meta: { title: '預約管理' }, component: () => import('../pages/guest/ReservationList.vue') },
       { path: 'guest/slots', name: 'guest-slots', meta: { title: '證件櫃' }, component: () => import('../pages/guest/SlotList.vue') },

@@ -1,75 +1,77 @@
 <template>
   <div class="factory-logs">
-    <div class="factory-logs__toolbar">
-      <el-input v-model="filters.app_id" placeholder="app_id" clearable style="width: 190px" @keyup.enter="search" @clear="search" />
-      <el-input v-model="filters.module" placeholder="業務模組，如 guest" clearable style="width: 160px" @keyup.enter="search" @clear="search" />
-      <el-input v-model="filters.action" placeholder="具體方法，如 FactoryGuestApplyController@index" clearable style="width: 320px" @keyup.enter="search" @clear="search" />
-      <el-select v-model="filters.type" placeholder="類型" clearable style="width: 130px" @change="search">
-        <el-option v-for="(label, value) in typeLabels" :key="value" :label="label" :value="value" />
-      </el-select>
-      <el-select v-model="filters.success" placeholder="結果" clearable style="width: 100px" @change="search">
-        <el-option label="成功" :value="1" />
-        <el-option label="失敗" :value="0" />
-      </el-select>
-      <el-date-picker
-        v-model="range"
-        type="datetimerange"
-        value-format="YYYY-MM-DD HH:mm:ss"
-        :default-time="[new Date(2000, 0, 1, 0, 0, 0), new Date(2000, 0, 1, 23, 59, 59)]"
-        start-placeholder="開始時間"
-        end-placeholder="結束時間"
-        style="width: 360px"
-        @change="search"
-      />
-      <el-button type="primary" @click="search">查詢</el-button>
-      <el-button @click="reset">清除條件</el-button>
-    </div>
+    <section class="ds__card">
+      <div class="ds__toolbar">
+        <el-input v-model="filters.app_id" class="factory-logs__filter" placeholder="app_id" clearable @keyup.enter="search" @clear="search" />
+        <el-input v-model="filters.module" class="factory-logs__filter" placeholder="模組，如 guest" clearable @keyup.enter="search" @clear="search" />
+        <el-input v-model="filters.action" class="factory-logs__filter" placeholder="方法名稱" title="例如 FactoryGuestApplyController@index" clearable @keyup.enter="search" @clear="search" />
+        <el-select v-model="filters.type" class="factory-logs__option" placeholder="全部類型" clearable @change="search">
+          <el-option v-for="(label, value) in typeLabels" :key="value" :label="label" :value="value" />
+        </el-select>
+        <el-select v-model="filters.success" class="factory-logs__option" placeholder="全部結果" clearable @change="search">
+          <el-option label="成功" :value="1" />
+          <el-option label="失敗" :value="0" />
+        </el-select>
+        <el-date-picker
+          v-model="range"
+          class="factory-logs__range"
+          type="datetimerange"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          :default-time="[new Date(2000, 0, 1, 0, 0, 0), new Date(2000, 0, 1, 23, 59, 59)]"
+          start-placeholder="開始時間"
+          end-placeholder="結束時間"
+          @change="search"
+        />
+        <div class="ds__actions">
+          <el-button @click="reset">清除條件</el-button>
+          <el-button type="primary" :loading="loading" @click="search">
+            <i v-if="!loading" class="fa-solid fa-magnifying-glass ds__icon" aria-hidden="true"></i>查詢
+          </el-button>
+        </div>
+      </div>
 
-    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" style="margin-bottom: 16px" />
+      <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
 
-    <el-table :data="logs" v-loading="loading" border>
-      <el-table-column prop="created_at" label="時間" width="170" />
-      <el-table-column prop="app_id" label="app_id" min-width="170" />
-      <el-table-column label="類型" width="100">
-        <template #default="{ row }">{{ typeLabels[row.type] || row.type }}</template>
-      </el-table-column>
-      <el-table-column prop="module" label="業務模組" width="110">
-        <template #default="{ row }">{{ row.module || '—' }}</template>
-      </el-table-column>
-      <el-table-column prop="action" label="具體方法" min-width="240">
-        <template #default="{ row }">{{ row.action || '—' }}</template>
-      </el-table-column>
-      <el-table-column label="請求" min-width="220">
-        <template #default="{ row }">
-          <span v-if="row.method" class="factory-logs__method">{{ row.method }}</span>{{ row.path || '' }}
-        </template>
-      </el-table-column>
-      <el-table-column label="結果" width="110">
-        <template #default="{ row }">
-          <el-tag :type="row.success ? 'success' : 'danger'">{{ row.success ? '成功' : '失敗' }}</el-tag>
-          <span v-if="row.status_code" class="factory-logs__code">{{ row.status_code }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="耗時" width="90">
-        <template #default="{ row }">{{ row.duration_ms === null || row.duration_ms === undefined ? '—' : `${row.duration_ms} ms` }}</template>
-      </el-table-column>
-      <el-table-column prop="ip" label="來源 IP" width="130" />
-      <el-table-column prop="reason" label="原因／操作" min-width="170" />
-      <el-table-column label="詳細" width="80" fixed="right">
-        <template #default="{ row }">
-          <el-button v-if="row.type === 'call'" size="small" @click="openDetail(row)">詳細</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <el-table v-loading="loading" :data="logs" empty-text="沒有符合條件的記錄" :row-class-name="rowClass" @row-click="handleRowClick">
+        <el-table-column label="時間" width="170">
+          <!-- 整列都能點開詳細資料；時間做成按鈕，只用鍵盤的人也能打開。 -->
+          <template #default="{ row }">
+            <button v-if="hasDetail(row)" type="button" class="ds__rowname" :aria-label="`查看 ${row.created_at} 的詳細資料`" @click.stop="openDetail(row)">{{ row.created_at }}</button>
+            <span v-else>{{ row.created_at }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="app_id／來源 IP" min-width="180">
+          <template #default="{ row }">
+            <p class="factory-logs__line">{{ row.app_id }}</p>
+            <p class="factory-logs__sub">{{ row.ip || '—' }}</p>
+          </template>
+        </el-table-column>
+        <el-table-column label="類型" min-width="110">
+          <template #default="{ row }">
+            <p class="factory-logs__line">{{ typeLabels[row.type] || row.type }}</p>
+            <p v-if="row.reason" class="factory-logs__sub">{{ reasonLabels[row.reason] || row.reason }}</p>
+          </template>
+        </el-table-column>
+        <el-table-column label="請求／處理方法" min-width="260">
+          <template #default="{ row }">
+            <p class="factory-logs__line"><span v-if="row.method" class="factory-logs__method">{{ row.method }}</span>{{ row.path || '—' }}</p>
+            <p class="factory-logs__sub">{{ [row.module, row.action].filter(Boolean).join('｜') || '—' }}</p>
+          </template>
+        </el-table-column>
+        <el-table-column label="結果／耗時" width="120">
+          <template #default="{ row }">
+            <el-tag :type="row.success ? 'success' : 'danger'">{{ row.success ? '成功' : '失敗' }}</el-tag>
+            <span v-if="row.status_code" class="factory-logs__code">{{ row.status_code }}</span>
+            <p class="factory-logs__sub">{{ row.duration_ms === null || row.duration_ms === undefined ? '—' : `${row.duration_ms} ms` }}</p>
+          </template>
+        </el-table-column>
+      </el-table>
 
-    <el-pagination
-      v-model:current-page="page"
-      class="factory-logs__pager"
-      layout="total, prev, pager, next"
-      :page-size="perPage"
-      :total="total"
-      @current-change="load"
-    />
+      <div v-if="total > perPage" class="ds__pager">
+        <span>共 {{ total }} 筆</span>
+        <el-pagination v-model:current-page="page" layout="prev, pager, next" :page-size="perPage" :total="total" @current-change="load" />
+      </div>
+    </section>
 
     <el-dialog v-model="detailVisible" title="API 呼叫詳細資料" width="900px">
       <div v-loading="detailLoading">
@@ -123,8 +125,10 @@ Description: App 記錄搜尋（依 app_id、業務模組、具體方法、結�
 
 import { computed, onMounted, reactive, ref } from 'vue';
 import { fetchLogDetail, fetchLogs } from '../../api/factory';
+import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 
 const typeLabels = { token: '簽發 token', scope_denied: '權限被拒', call: 'API 呼叫', admin: '後臺操作' };
+const reasonLabels = { non_2xx: '非 2xx 回應', debug: '除錯模式' };
 
 const logs = ref([]);
 const loading = ref(false);
@@ -175,6 +179,16 @@ const detailVisible = ref(false);
 const detailLoading = ref(false);
 const detailError = ref('');
 const detail = ref(null);
+
+// 只有「API 呼叫」有詳細資料(傳入參數與回應)，其他類型點了沒有反應。
+const hasDetail = (row) => row.type === 'call';
+const rowClass = ({ row }) => (hasDetail(row) ? 'factory-logs__row--open' : '');
+
+function handleRowClick(row) {
+  // 拖曳選取文字(例如要複製 app_id)時不開。
+  if (!hasDetail(row) || window.getSelection()?.toString()) return;
+  openDetail(row);
+}
 
 async function openDetail(row) {
   detail.value = null;
@@ -242,6 +256,7 @@ function pretty(text) {
 onMounted(load);
 </script>
 
+<style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>
 .factory-logs__method {
   display: inline-block;
@@ -288,15 +303,35 @@ onMounted(load);
   font-size: 12px;
 }
 
-.factory-logs__toolbar {
-  margin-bottom: 16px;
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+:deep(.factory-logs__row--open) {
+  cursor: pointer;
 }
 
-.factory-logs__pager {
-  margin-top: 16px;
-  justify-content: flex-end;
+:deep(.factory-logs__row--open:hover) .ds__rowname {
+  color: var(--el-color-primary);
+}
+
+.factory-logs__filter {
+  width: 180px;
+}
+
+.factory-logs__option {
+  width: 130px;
+}
+
+.factory-logs__range.el-date-editor {
+  flex: 0 1 360px;
+}
+
+.factory-logs__line,
+.factory-logs__sub {
+  margin: 0;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.factory-logs__sub {
+  font-size: 12px;
+  color: #6b7280;
 }
 </style>

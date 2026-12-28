@@ -54,6 +54,10 @@ export function deleteReservation(id){
 export function leaveReservation(id){
   return request(`/api/guest/applies/${id}/leave`, { method: 'PUT', headers: { Accept: 'application/json' } });
 }
+// PUT /api/guest/applies/{id}/extend：延長拜訪結束時間('HH:mm'，只限當天)，後端會一起延長門禁卡的使用時間。需要 api.guest.extend 權限。
+export function extendReservation(id, visit_end_time){
+  return putJson(`/api/guest/applies/${id}/extend`, { visit_end_time });
+}
 // GET /api/dictionaries/guest_visit_reason/items：來訪事由字典(預約單的 visit_reason 存項目的 value)。
 // 回傳陣列 [{ id, value, label, is_enabled, sort }]；轉換與快取見 pages/guest/useVisitReasons.js。
 export function fetchVisitReasonItems(){
@@ -112,15 +116,15 @@ export function saveClearSetting(id, payload){
 export function fetchIdViewLogs(params = {}){
   return request(`/api/guest/id-view-logs?${toQuery(params)}`, { headers: { Accept: 'application/json' } });
 }
-// 操作者下拉選單：GET /api/users(列出目前端口有存取權的使用者，需要 api.user.index 權限)。
-// 回傳 [{ value: user_id, label: 姓名(帳號) }]；沒有權限或讀取失敗時由頁面隱藏這個篩選。
+// 操作者下拉選單：GET /api/guest/id-view-logs/summary(按帳號彙總，權限同查閱紀錄 api.guest.idViewLogs)。
+// 列出實際有查閱紀錄的帳號(含公司端口、已移除權限的帳號)。
+// 回傳 [{ value: user_id, label: user_name }]；讀取失敗或還沒有任何紀錄時由頁面隱藏這個篩選。
 export async function fetchIdViewOperators(){
-  const result = await request('/api/users?per_page=-1', { headers: { Accept: 'application/json' } });
+  const result = await request('/api/guest/id-view-logs/summary?per_page=-1', { headers: { Accept: 'application/json' } });
   if(!result.ok)return result;
-  const options = (result.data?.items || []).map((u) => ({
-    value: u.user_id,
-    label: u.username && u.username !== u.name ? `${u.name}(${u.username})` : u.name,
-  }));
+  const options = (result.data?.items || [])
+    .filter((u) => u.user_id != null)
+    .map((u) => ({ value: u.user_id, label: u.user_name || `帳號 ${u.user_id}` }));
   return{ ok: true, data: options, message: '' };
 }
 // 待審核(狀態 0 待審核、1 修改待審核)的總筆數，給預約管理「待審核」頁籤、右上角鈴鐺與側邊欄「訪客審核」的紅色數字用。

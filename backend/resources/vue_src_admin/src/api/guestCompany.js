@@ -27,7 +27,7 @@ export function fetchCompanies(params = {}){
   return request(`/api/guest/companies?${toQuery(params)}`, JSON_ACCEPT);
 }
 
-// PUT /api/guest/companies/{doorplateId}/setting：員工新增預約是否需要審核（其他來源的訪客申請一律需要審核）。
+// PUT /api/guest/companies/{doorplateId}/setting：員工預約與訪客機現場登記是否需要審核（其他來源的預約一律需要審核）。
 export function saveCompanyApproval(doorplateId, approvalRequired){
   return putJson(`/api/guest/companies/${doorplateId}/setting`, { approval_required: approvalRequired });
 }

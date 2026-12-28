@@ -1,28 +1,19 @@
 <template>
   <div class="config-editor">
-    <div class="config-editor__toolbar">
-      <el-button type="primary" size="small" :loading="saving" @click="handleSaveAll">儲存</el-button>
-      <el-button size="small" @click="loadConfigs">重新整理</el-button>
-    </div>
-
-    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" style="margin-bottom: 16px" />
+    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" class="config-editor__error" />
     <el-empty v-if="!loading && items.length === 0" description="此模組尚無設定項" />
 
-    <el-table v-else :data="items" v-loading="loading" border>
-      <el-table-column prop="cfg_title" label="說明" width="200" />
-      <el-table-column prop="cfg_name" label="代碼" width="200" />
-      <el-table-column prop="cfg_type" label="類型" width="120">
-        <template #default="{ row }">{{ typeLabel(row.cfg_type) }}</template>
-      </el-table-column>
-      <el-table-column label="值">
-        <template #default="{ row }">
+    <!-- 一個設定一列：左邊名稱、右邊欄位。只有一個輸入框的表單按 Enter 會整頁送出，所以擋掉 submit。 -->
+    <el-form v-else v-loading="loading" class="config-editor__form" label-width="160px" label-position="left" @submit.prevent>
+      <el-form-item v-for="row in items" :key="row.id" :label="sentenceOf(row)?.label ?? row.cfg_title">
+        <div class="config-editor__control">
+          <span v-if="sentenceOf(row)">{{ sentenceOf(row).before }}</span>
           <!-- 見 17.2：單選下拉（enum 由 cfg_option、dic 由字典）的選項已隨
                GET /api/system-configs 的 options 欄位自動帶出，不用另外
                呼叫字典 API。字典無可用選項時顯示提示。 -->
           <el-select
             v-if="isSelectType(row, false)"
             v-model="row._value"
-            style="width: 100%"
             :placeholder="row.options.length ? '請選擇' : '（選項來源不存在或為空）'"
           >
             <el-option v-for="opt in row.options" :key="opt.value" :label="optionLabel(opt)" :value="opt.value" />
@@ -30,7 +21,6 @@
           <el-select
             v-else-if="isSelectType(row, true)"
             v-model="row._value"
-            style="width: 100%"
             multiple
             :placeholder="row.options.length ? '請選擇（可多選）' : '（選項來源不存在或為空）'"
           >
@@ -40,14 +30,13 @@
           <el-input-number
             v-else-if="row.cfg_type === 'int'"
             v-model="row._value"
-            style="width: 100%"
+            :min="sentenceOf(row)?.min"
             :precision="0"
             :value-on-null="null"
           />
           <el-input-number
             v-else-if="row.cfg_type === 'float'"
             v-model="row._value"
-            style="width: 100%"
             :precision="numericOption(row.cfg_option)"
             :value-on-null="null"
           />
@@ -57,14 +46,12 @@
             :type="row.cfg_type === 'datetime' ? 'datetime' : 'date'"
             :format="pickerFormat(row)"
             :value-format="pickerFormat(row)"
-            style="width: 100%"
           />
           <el-time-picker
             v-else-if="row.cfg_type === 'time'"
             v-model="row._value"
             :format="pickerFormat(row)"
             :value-format="pickerFormat(row)"
-            style="width: 100%"
           />
           <el-color-picker v-else-if="row.cfg_type === 'color'" v-model="row._value" />
           <el-input
@@ -101,9 +88,17 @@
             </div>
           </div>
           <el-input v-else v-model="row._value" :maxlength="numericOption(row.cfg_option) ?? undefined" />
-        </template>
-      </el-table-column>
-    </el-table>
+          <span v-if="sentenceOf(row)">{{ sentenceOf(row).after }}</span>
+        </div>
+        <p v-if="sentenceOf(row)" class="config-editor__hint">{{ sentenceOf(row).hint }}</p>
+      </el-form-item>
+    </el-form>
+
+    <div class="config-editor__footer">
+      <el-button type="primary" :loading="saving" :disabled="items.length === 0" @click="handleSaveAll">儲存</el-button>
+      <el-button @click="handleReload">重新整理</el-button>
+      <span v-if="isDirty" class="config-editor__dirty">有尚未儲存的變更</span>
+    </div>
 
     <input ref="uploadInputRef" type="file" accept="image/*" style="display: none" @change="onFileSelected" />
     <ImageCropDialog
@@ -127,8 +122,8 @@ Description: 系統環境設定的可複用編輯區塊，見 README 17.4。只�
 型別渲染／驗證邏輯，不用為外掛另外刻一份表單。
 ***************************************** */
 
-import { onMounted, reactive, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../stores/auth';
 import ImageCropDialog from './ImageCropDialog.vue';
 
@@ -141,32 +136,19 @@ const loading = ref(false);
 const loadError = ref('');
 const saving = ref(false);
 
-// 類型中文名（顯示欄位）。清單與後端 SystemConfig::TYPE_TITLES／
-// system_cfg_type 字典同步；介面固定渲染這 17 種（見 17.1），未知類型
-// 一律 fallback 成文字輸入欄位，不會白屏。
-const TYPE_LABELS = {
-  string: '單行文字',
-  textarea: '多行文字',
-  int: '整數',
-  float: '小數',
-  bool: '布林開關',
-  enum: '下拉選項',
-  multi: '多選',
-  dic: '字典下拉',
-  dic_multi: '字典多選',
-  date: '日期',
-  datetime: '日期時間',
-  time: '時間',
-  email: '信箱',
-  url: '網址',
-  color: '色碼',
-  password: '密碼／金鑰',
-  json: 'JSON 結構',
-  image: '圖片上傳',
+// 句子型的設定(Callum 2026-12-28)：念起來就知道在設什麼。鍵是「模組.代碼」；沒列在這裡的照 cfg_title 顯示。
+const SENTENCES = {
+  'guest.leave_remind_minutes': {
+    label: '離場提醒',
+    before: '離場前',
+    after: '分鐘提醒',
+    hint: '訪客預定離場時間前幾分鐘，列入通知鈴鐺和儀表板的「即將結束」。超過預定時間仍未離場，一律列為「已超時」。',
+    min: 0,
+  },
 };
 
-function typeLabel(type) {
-  return TYPE_LABELS[type] ?? type;
+function sentenceOf(row) {
+  return SENTENCES[`${props.module}.${row.cfg_name}`];
 }
 
 function optionLabel(opt) {
@@ -239,10 +221,12 @@ async function loadConfigs() {
     // SystemConfigController::present），不把已存的密碼／金鑰明文吐回
     // 前端；has_value 讓輸入欄位顯示「已設定」提示，使用者留白送出＝不更動
     // 既有值，不是把它清空（見 handleSaveAll 過濾邏輯）。
-    items.value = body.data.items.map((item) => ({
-      ...item,
-      _value: isSelectType(item, true) ? parseMultiValue(item.cfg_value) : (item.cfg_value ?? ''),
-    }));
+    items.value = body.data.items.map((item) => {
+      const row = { ...item, _value: isSelectType(item, true) ? parseMultiValue(item.cfg_value) : (item.cfg_value ?? '') };
+      row._saved = comparableValue(row);
+
+      return row;
+    });
   } finally {
     loading.value = false;
   }
@@ -251,6 +235,59 @@ async function loadConfigs() {
 function serializeValue(row) {
   return isSelectType(row, true) ? JSON.stringify(row._value ?? []) : String(row._value ?? '');
 }
+
+// 判斷有沒有改過(Callum 2026-12-28)：輸入元件掛載時可能把字串轉成數字、把空值轉成關閉，
+// 直接比字串會誤判成「改過了」，所以依類型轉成同一種寫法再比。
+function comparableValue(row) {
+  if (row.cfg_type === 'bool') return row._value === '1' ? '1' : '0';
+
+  if (row.cfg_type === 'int' || row.cfg_type === 'float') {
+    return row._value === '' || row._value === null || row._value === undefined ? '' : String(Number(row._value));
+  }
+
+  return serializeValue(row);
+}
+
+// 圖片是上傳當下就生效，不算未儲存；密碼留白代表不更改。
+const isDirty = computed(() => items.value.some((row) => {
+  if (row.cfg_type === 'image') return false;
+  if (row.cfg_type === 'password') return Boolean(row._value);
+
+  return comparableValue(row) !== row._saved;
+}));
+
+// 沒改過直接放行；改過就問，回傳 true 代表可以丟掉。
+async function confirmDiscard() {
+  if (!isDirty.value) return true;
+
+  try {
+    await ElMessageBox.confirm('設定有尚未儲存的變更，離開後會遺失。', '尚未儲存', {
+      type: 'warning',
+      confirmButtonText: '放棄變更',
+      cancelButtonText: '繼續編輯',
+    });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function handleReload() {
+  if (await confirmDiscard()) await loadConfigs();
+}
+
+// 重新整理網頁、關閉分頁時由瀏覽器跳出提醒(文字由瀏覽器決定)。
+function handleBeforeUnload(event) {
+  if (!isDirty.value) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+
+onMounted(() => window.addEventListener('beforeunload', handleBeforeUnload));
+onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnload));
+
+defineExpose({ confirmDiscard });
 
 // image 類型的上傳與裁切各自即時生效（見下方 triggerUpload/openCropDialog），
 // 不透過這裡的整批儲存，也沒有可以送出的 _value 文字，一律排除。
@@ -353,6 +390,8 @@ async function handleSaveAll() {
       .filter((row) => row.cfg_type !== 'image')
       .filter((row) => row.cfg_type !== 'password' || row._value !== '');
     const requestItems = toSave.map((row) => ({ id: row.id, value: serializeValue(row) }));
+    // 以送出當下的內容當「已儲存」：等回應的期間又改的，仍算未儲存。
+    const sent = new Map(toSave.map((row) => [row.id, comparableValue(row)]));
 
     if (requestItems.length === 0) {
       ElMessage.info('沒有變更需要儲存');
@@ -381,6 +420,9 @@ async function handleSaveAll() {
 
         row.cfg_value = updated.cfg_value;
         row.has_value = updated.has_value;
+        row._saved = sent.get(row.id);
+        // 密碼存好就清空輸入欄位(留白＝不更改)。
+        if (row.cfg_type === 'password') row._value = '';
       }
     }
 
@@ -395,10 +437,57 @@ onMounted(loadConfigs);
 </script>
 
 <style scoped>
-.config-editor__toolbar {
+.config-editor__error {
   margin-bottom: 16px;
+}
+
+.config-editor__form {
+  min-height: 80px;
+}
+
+.config-editor__control {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+}
+
+/* 欄位寬度依內容長短，不撐滿整列。 */
+.config-editor__control > :deep(.el-input),
+.config-editor__control > :deep(.el-select),
+.config-editor__control > :deep(.el-date-editor) {
+  width: 360px;
+  max-width: 100%;
+}
+
+.config-editor__control > :deep(.el-textarea) {
+  width: 560px;
+  max-width: 100%;
+}
+
+.config-editor__control > :deep(.el-input-number) {
+  width: 140px;
+}
+
+.config-editor__hint {
+  width: 100%;
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+.config-editor__footer {
   display: flex;
   gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.config-editor__dirty {
+  align-self: center;
+  font-size: 13px;
+  color: var(--el-color-warning);
 }
 
 .config-editor__image-cell {

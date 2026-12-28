@@ -45,8 +45,8 @@
                     </span>
                     <span class="bell__text">
                       <span class="bell__line">
-                        <span class="bell__name">{{ guestName(item) }}</span>
-                        <span class="bell__host">→ {{ hostName(item) }}</span>
+                        <span class="bell__name">{{ visitorName(item) }}</span>
+                        <span class="bell__host">→ {{ visitorHost(item) }}</span>
                       </span>
                       <span class="bell__line bell__meta">
                         <span>預計 {{ item.visit_end_time || '—' }} 離場</span>
@@ -72,8 +72,8 @@
                   </span>
                   <span class="bell__text">
                     <span class="bell__line">
-                      <span class="bell__name">{{ guestName(item) }}</span>
-                      <span class="bell__host">→ {{ hostName(item) }}</span>
+                      <span class="bell__name">{{ visitorName(item) }}</span>
+                      <span class="bell__host">→ {{ visitorHost(item) }}</span>
                       <el-tag v-if="isEdited(item)" size="small" type="warning" class="bell__tag" >
                         修改待審核
                       </el-tag>
@@ -109,7 +109,7 @@ Description: 右上角的通知鈴鐺：紅色數字是「訪客已超時」「�
 // 點一筆＝前往訪客記錄並選取它(網址帶 ?id=…，處理見 VisitRecords 的 takeRouteRequest)。
 // 面板底部原本的「查看全部待審核」已拿掉(Callum 2026-12-24)：通知種類變多，只放待審核的入口會讓人誤會；待審核要看全部請走側邊欄。
 // 鈴鐺的數字是「還沒處理的筆數」(審核完才會變少)，不是「還沒看過的通知」：後端沒有通知資料表，也沒有已讀／未讀的 API。
-// 面板每次打開才查(不跟著每分鐘的數字一起查)，只顯示申請時間最新的 MAX_ITEMS 筆(面板沒有捲軸，高度隨筆數增加)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
+// 面板每次打開才查(不跟著每分鐘的數字一起查)，依申請時間由新到舊列出全部(面板最高為螢幕的 80%，超過就在面板內捲動，不顯示捲軸)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
 // 點一筆＝前往審核頁並選取它(網址帶 ?tab=pending&id=…，審核頁的處理見 ApprovalList 的 takeRouteRequest)。
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -117,6 +117,7 @@ import { fetchApprovalList, fetchGuestBell } from '../api/guest';
 import { PENDING_STATUSES } from '../pages/guest/constants';
 import { formatClock, formatDate, formatTimeAgo, formatVisitSlot } from '../pages/guest/format';
 import { pendingApprovals, guestExpiring, setPendingApprovals } from '../stores/pendingApprovals';
+import { describeOverdue, describeRemaining, visitEndTime, visitorHost, visitorName } from './expiringText';
 import LineIcon from '../pages/guest/components/LineIcon.vue';
 const props = defineProps({
   // 選單裡有沒有「訪客審核」(沒有權限或模組未開通就沒有)；沒有時面板只顯示「目前沒有通知」。
@@ -124,7 +125,6 @@ const props = defineProps({
   // 訪客審核頁的路徑(對應後端 module.json 的選單 path)。
   approvalsPath: { type: String, required: true },
 });
-const MAX_ITEMS = 10;
 const EDITED_STATUS = 1; // 修改待審核
 const router = useRouter();
 const popoverRef = ref(null);
@@ -153,30 +153,14 @@ const badge = computed(() => (
 // 分「已超時／即將結束」用的現在時間：打開面板、清單每分鐘更新時跟著更新，「還剩／已超過幾分鐘」才不會停在舊的時間。
 const now = ref(Date.now());
 watch(expiringItems, () => { now.value = Date.now(); });
-// 預計離場的時間點(毫秒)。visit_date 是 'YYYY-MM-DD'、visit_end_time 是 'HH:mm'，當本地時間解析；讀不懂回 NaN。
-function endTimeOf(item){
-  return new Date(`${item.visit_date}T${String(item.visit_end_time ?? '').slice(0, 5)}:00`).getTime();
-}
-function describeRemaining(item){
-  const ms = endTimeOf(item) - now.value;
-  return Number.isNaN(ms) ? '' : `還剩 ${Math.max(1, Math.ceil(ms / 60000))} 分鐘`;
-}
-function describeOverdue(item){
-  const minutes = Math.floor((now.value - endTimeOf(item)) / 60000);
-  if(Number.isNaN(minutes)) return '';
-  if(minutes < 1) return '剛超過';
-  if(minutes < 60) return `已超過 ${minutes} 分鐘`;
-  const rest = minutes % 60;
-  return `已超過 ${Math.floor(minutes / 60)} 小時${rest ? ` ${rest} 分鐘` : ''}`;
-}
 // 依預計離場時間由早到晚排：已超時最久的、最快要結束的排最上面。讀不懂時間的歸在「即將結束」(後端已經篩過，不會漏掉)。
-const sortedExpiring = computed(() => [...expiringItems.value].sort((a, b) => (endTimeOf(a) || 0) - (endTimeOf(b) || 0)));
-const overdueItems = computed(() => sortedExpiring.value.filter((item) => endTimeOf(item) <= now.value));
-const endingItems = computed(() => sortedExpiring.value.filter((item) => !(endTimeOf(item) <= now.value)));
+const sortedExpiring = computed(() => [...expiringItems.value].sort((a, b) => (visitEndTime(a) || 0) - (visitEndTime(b) || 0)));
+const overdueItems = computed(() => sortedExpiring.value.filter((item) => visitEndTime(item) <= now.value));
+const endingItems = computed(() => sortedExpiring.value.filter((item) => !(visitEndTime(item) <= now.value)));
 // 沒有資料的那一區不顯示。
 const timeGroups = computed(() => [
-  { key: 'overdue', title: '訪客已超時', items: overdueItems.value, icon: 'fa-solid fa-circle-exclamation', markClass: 'bell__mark--overdue', agoClass: 'bell__ago--overdue', describe: describeOverdue },
-  { key: 'ending', title: '訪客時間即將結束', items: endingItems.value, icon: 'fa-regular fa-clock', markClass: 'bell__mark--expiring', agoClass: '', describe: describeRemaining },
+  { key: 'overdue', title: '訪客已超時', items: overdueItems.value, icon: 'fa-solid fa-circle-exclamation', markClass: 'bell__mark--overdue', agoClass: 'bell__ago--overdue', describe: (item) => describeOverdue(item, now.value) },
+  { key: 'ending', title: '訪客時間即將結束', items: endingItems.value, icon: 'fa-regular fa-clock', markClass: 'bell__mark--expiring', agoClass: '', describe: (item) => describeRemaining(item, now.value) },
 ].filter((group) => group.items.length > 0));
 // 滑鼠移上去的提示要跟紅色數字對得起來：每種通知都列出來。
 const buttonLabel = computed(() => {
@@ -189,15 +173,6 @@ const buttonLabel = computed(() => {
 });
 function isEdited(item){
   return item.reservation_status === EDITED_STATUS;
-}
-function guestName(item){
-  const name = item.guests?.[0]?.name || '(未填姓名)';
-  const count = item.guest_count ?? item.guests?.length ?? 1;
-  return count > 1 ? `${name} 等 ${count} 人` : name;
-}
-function hostName(item){
-  const company = item.company_name || '(未指定受訪公司)';
-  return item.floor ? `${company} ${item.floor}F` : company;
 }
 // 連續開關面板時，只採用最後一次查詢的結果。
 let loadSeq = 0;
@@ -213,7 +188,7 @@ async function load(){
       fetchApprovalList({
         status: PENDING_STATUSES,
         page: 1,
-        per_page: MAX_ITEMS,
+        per_page: -1,
         sort_order: 'desc'
       }),
       fetchGuestBell()
@@ -289,6 +264,7 @@ function openExpiringItem(item) {
   flex-direction: column;
   width: 360px;
   max-width: calc(100vw - 32px);
+  max-height: 80vh;
   color: #1f2937;
 }
 .bell__head{
@@ -309,7 +285,14 @@ function openExpiringItem(item) {
   color: #6b7280;
 }
 .bell__body{
+  flex: 1 1 auto;
   min-height: 88px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.bell__body::-webkit-scrollbar{
+  display: none;
 }
 .bell__empty,
 .bell__error{

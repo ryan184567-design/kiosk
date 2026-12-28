@@ -1,8 +1,8 @@
 <template>
-  <div class="config-list">
-    <el-tabs v-model="activeModule" tab-position="top">
+  <div class="config-list ds__card">
+    <el-tabs v-model="activeModule" tab-position="top" :before-leave="confirmDiscard">
       <el-tab-pane v-for="tab in moduleTabs" :key="tab.code" :label="tab.label" :name="tab.code">
-        <SystemConfigEditor v-if="activeModule === tab.code" :module="tab.code" />
+        <SystemConfigEditor v-if="activeModule === tab.code" :ref="setEditor" :module="tab.code" />
       </el-tab-pane>
     </el-tabs>
   </div>
@@ -27,13 +27,25 @@ module.json 的 name），不需要改這支檔案。後端用 module_name 標�
 ***************************************** */
 
 import { onMounted, ref } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 import SystemConfigEditor from '../../components/SystemConfigEditor.vue';
 import { request } from '../../api/http';
+import { isLoggedIn } from '../../stores/auth';
 
 const coreTabs = [{ code: 'site_basic', label: '頁面設定' }];
 
 const moduleTabs = ref([...coreTabs]);
 const activeModule = ref(coreTabs[0].code);
+
+// 目前分頁的編輯區塊；切分頁會把它整個換掉，沒儲存的內容會消失，所以切換、離開前都先確認(Callum 2026-12-28)。
+let editor = null;
+function setEditor(instance) {
+  if (instance) editor = instance;
+}
+function confirmDiscard() {
+  return editor?.confirmDiscard() ?? true;
+}
+onBeforeRouteLeave(() => (isLoggedIn() ? confirmDiscard() : true));
 
 onMounted(async () => {
   // 用 request()（Callum 2026-12-24）：連不上、後端回 500 頁面時只會回 { ok: false }，不會丟出沒處理的例外；
@@ -53,3 +65,11 @@ onMounted(async () => {
   moduleTabs.value = [...coreTabs, ...[...modules].map(([code, label]) => ({ code, label }))];
 });
 </script>
+
+<style scoped src="../data-setting/data-setting.css"></style>
+<style scoped>
+/* 表單頁不需要整個內容區那麼寬，限寬靠左。 */
+.config-list {
+  max-width: 960px;
+}
+</style>

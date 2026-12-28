@@ -1,48 +1,30 @@
 <template>
   <div class="menu-list">
-    <el-card shadow="never" class="menu-list__card">
-      <template #header>
-        <div class="menu-list__toolbar">
-          <div class="menu-list__toolbar-group">
-            <span class="menu-list__portal-label">端口</span>
-            <el-select v-model="selectedPortalId" style="width: 200px" @change="loadMenus">
-              <el-option v-for="p in portals" :key="p.id" :label="`${p.name}（${p.portal_key}）`" :value="p.id" />
-            </el-select>
-            <el-input
-              v-model="keyword"
-              placeholder="搜尋標題／識別碼／路徑"
-              clearable
-              style="width: 220px"
-              :prefix-icon="Search"
-            />
-          </div>
-          <div class="menu-list__toolbar-group">
-            <el-button-group>
-              <el-button @click="toggleExpand(true)">全部展開</el-button>
-              <el-button @click="toggleExpand(false)">全部收合</el-button>
-            </el-button-group>
-            <el-button @click="loadMenus">
-              <el-icon><Refresh /></el-icon>
-              <span>重新整理</span>
-            </el-button>
-            <el-button @click="openCreate('group')">
-              <el-icon><FolderAdd /></el-icon>
-              <span>新增分組選單</span>
-            </el-button>
-            <el-button type="primary" @click="openCreate('function')">
-              <el-icon><Plus /></el-icon>
-              <span>新增功能選單</span>
-            </el-button>
-          </div>
+    <section class="ds__card">
+      <div class="ds__toolbar">
+        <el-select v-model="selectedPortalId" class="ds__select menu-list__portal" aria-label="端口" @change="loadMenus">
+          <el-option v-for="p in portals" :key="p.id" :label="`${p.name}（${p.portal_key}）`" :value="p.id" />
+        </el-select>
+        <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：標題／識別碼／路徑" clearable>
+          <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
+        </el-input>
+        <div class="ds__actions menu-list__actions">
+          <el-button @click="toggleExpand(true)">全部展開</el-button>
+          <el-button @click="toggleExpand(false)">全部收合</el-button>
+          <el-button :loading="loading" @click="loadMenus">
+            <i v-if="!loading" class="fa-solid fa-rotate ds__icon" aria-hidden="true"></i>重新整理
+          </el-button>
+          <el-button @click="openCreate('group')">
+            <i class="fa-solid fa-folder-plus ds__icon" aria-hidden="true"></i>新增分組選單
+          </el-button>
+          <el-button type="primary" @click="openCreate('function')">
+            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增功能選單
+          </el-button>
         </div>
-      </template>
+      </div>
 
-      <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon style="margin-bottom: 16px" />
-      <el-alert type="info" :closable="false" show-icon class="menu-list__hint">
-        <template #title>
-          選單固定兩層：第一層可以是<strong>功能選單</strong>（直接點選開頁）或<strong>分組選單</strong>（無功能、只用來展開第二層，側邊欄可見性由子選單決定）；拖曳節點可調整排序／改掛父節點，已有子節點的項目不能再掛到別的節點底下，子節點也不能再掛子節點。
-        </template>
-      </el-alert>
+      <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadMenus" />
+      <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>選單固定兩層：第一層可以是<strong>功能選單</strong>（直接點選開頁）或<strong>分組選單</strong>（只用來展開第二層，側邊欄看不看得到由子選單決定）。拖曳可調整順序或改掛父節點；已有子節點的項目不能掛到別的節點底下，子節點底下也不能再掛子節點。</p>
 
       <el-tree
         v-if="visibleTree.length"
@@ -95,21 +77,15 @@
             </div>
 
             <div class="menu-node__actions">
-              <el-tooltip content="新增子選單" placement="top">
-                <el-button size="small" circle :disabled="data.parent_id !== null" @click.stop="openCreateChild(data)">
-                  <el-icon><Plus /></el-icon>
-                </el-button>
-              </el-tooltip>
-              <el-tooltip content="編輯" placement="top">
-                <el-button size="small" circle @click.stop="openEdit(data)">
-                  <el-icon><EditPen /></el-icon>
-                </el-button>
-              </el-tooltip>
-              <el-tooltip content="刪除" placement="top">
-                <el-button size="small" circle type="danger" plain @click.stop="handleDelete(data)">
-                  <el-icon><Delete /></el-icon>
-                </el-button>
-              </el-tooltip>
+              <el-button link type="primary" :disabled="data.parent_id !== null" @click.stop="openCreateChild(data)">
+                <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增子選單
+              </el-button>
+              <el-button link type="primary" @click.stop="openEdit(data)">
+                <i class="fa-regular fa-pen-to-square ds__icon" aria-hidden="true"></i>編輯
+              </el-button>
+              <el-button link type="danger" @click.stop="handleDelete(data)">
+                <i class="fa-regular fa-trash-can ds__icon" aria-hidden="true"></i>刪除
+              </el-button>
             </div>
           </div>
         </template>
@@ -118,7 +94,7 @@
         v-else-if="!loading"
         description="目前端口尚無任何選單——第一層可放「功能選單」（綁模組、有實際頁面），或「分組選單」（無功能，只用來展開第二層）"
       />
-    </el-card>
+    </section>
 
     <el-dialog v-model="dialogVisible" :title="editing ? '編輯選單' : '新增選單'" width="640px">
       <el-form label-width="110px">
@@ -224,9 +200,10 @@ AdminLayout.vue 已改成從這裡讀出的資料動態渲染側邊欄），選�
 
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Delete, EditPen, FolderAdd, Menu, Plus, Position, Refresh, Search } from '@element-plus/icons-vue';
+import { Menu, Position } from '@element-plus/icons-vue';
 import * as Icons from '@element-plus/icons-vue';
 import { authFetch } from '../../stores/auth';
+import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 
 const flatMenus = ref([]);
 const portals = ref([]);
@@ -563,39 +540,18 @@ onMounted(async () => {
 });
 </script>
 
+<style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>
-.menu-list__card :deep(.el-card__header) {
-  padding: 16px 20px;
+.menu-list__portal {
+  width: 200px;
 }
 
-.menu-list__card :deep(.el-card__body) {
-  padding: 20px;
-}
-
-.menu-list__toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.menu-list__actions {
   flex-wrap: wrap;
 }
 
-.menu-list__toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.menu-list__portal-label {
-  color: #909399;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.menu-list__hint {
-  margin-bottom: 16px;
-  line-height: 1.6;
+.menu-list__actions .el-button + .el-button {
+  margin-left: 0;
 }
 
 .menu-form__hint {

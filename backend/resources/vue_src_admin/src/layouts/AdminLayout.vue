@@ -85,15 +85,18 @@
         </div>
       </header>
       <main class="layout__main">
-        <div class="layout__heading">
-          <h1 class="layout__title">{{ pageTitle }}</h1>
-          <nav v-if="activeGroup" class="layout__crumbs" aria-label="麵包屑">
-            <span>{{ activeGroup.title }}</span>
-            <LineIcon name="chevron-right" class="layout__crumb-sep" />
-            <span>{{ pageTitle }}</span>
-          </nav>
+        <!-- 標題、麵包屑和頁面內容一起限寬置中；頂端列和頁尾維持滿版。 -->
+        <div class="layout__content" :class="{ 'layout__content--full': route.meta.fullWidth }">
+          <div class="layout__heading">
+            <h1 class="layout__title">{{ pageTitle }}</h1>
+            <nav v-if="activeGroup" class="layout__crumbs" aria-label="麵包屑">
+              <span>{{ activeGroup.title }}</span>
+              <LineIcon name="chevron-right" class="layout__crumb-sep" />
+              <span>{{ pageTitle }}</span>
+            </nav>
+          </div>
+          <router-view />
         </div>
-        <router-view />
       </main>
       <!-- 見 README 17.4：頁尾文案（設定項 footer_text）在管理後臺也顯示，
            跟前臺用同一份設定，避免兩邊文案不一致。 -->
@@ -485,6 +488,16 @@ onUnmounted(stopPendingApprovalsPolling);
   flex: 1;
   padding: 4px 24px 24px;
   overflow-y: auto;
+  /* 有沒有捲軸都預留位置，置中的內容才不會在換頁時左右跳動。 */
+  scrollbar-gutter: stable;
+}
+.layout__content{
+  max-width: 1440px;
+  margin: 0 auto;
+}
+/* 欄位很多的頁面(路由 meta.fullWidth)維持滿版。 */
+.layout__content--full{
+  max-width: none;
 }
 .layout__heading{
   display: flex;

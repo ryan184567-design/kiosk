@@ -66,7 +66,7 @@ Date: 2026-11-26
 Description: 右上角的通知鈴鐺：紅色數字是待審核預約的筆數，點了展開最新幾筆待審核，再點一筆或「查看全部」前往訪客審核。
 ***************************************** */
 // 鈴鐺的數字是「還沒處理的筆數」（審核完才會變少），不是「還沒看過的通知」：後端沒有通知資料表，也沒有已讀／未讀的 API。
-// 面板每次打開才查（不跟著每分鐘的數字一起查），只顯示申請時間最新的 MAX_ITEMS 筆(面板沒有捲軸，高度隨筆數增加)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
+// 面板每次打開才查（不跟著每分鐘的數字一起查），依申請時間由新到舊列出全部(面板最高為螢幕的 80%，超過就在面板內捲動，不顯示捲軸)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
 // 點一筆＝前往審核頁並選取它（網址帶 ?tab=pending&id=…，審核頁的處理見 ApprovalList 的 takeRouteRequest）。
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -81,7 +81,6 @@ const props = defineProps({
   // 訪客審核頁的路徑（對應後端 module.json 的選單 path）。
   approvalsPath: { type: String, required: true },
 });
-const MAX_ITEMS = 10;
 const EDITED_STATUS = 1; // 修改待審核
 const router = useRouter();
 const popoverRef = ref(null);
@@ -115,7 +114,7 @@ async function load(){
   const seq = ++loadSeq;
   loading.value = true;
   error.value = '';
-  const result = await fetchApprovalList({ status: PENDING_STATUSES, page: 1, per_page: MAX_ITEMS, sort_order: 'desc' });
+  const result = await fetchApprovalList({ status: PENDING_STATUSES, page: 1, per_page: -1, sort_order: 'desc' });
   if(seq !== loadSeq) return;
   loading.value = false;
   if(!result.ok){
@@ -171,6 +170,7 @@ function openAll(){
   flex-direction: column;
   width: 360px;
   max-width: calc(100vw - 32px);
+  max-height: 80vh;
   color: #1f2937;
 }
 .bell__head{
@@ -191,7 +191,14 @@ function openAll(){
   color: #6b7280;
 }
 .bell__body{
+  flex: 1 1 auto;
   min-height: 88px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.bell__body::-webkit-scrollbar{
+  display: none;
 }
 .bell__empty,
 .bell__error{

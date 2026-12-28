@@ -17,6 +17,7 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
 // 才能覆蓋它的過渡變數。
 import './styles/base.css';
 import { installDialogScrollReset } from './dialogScrollReset';
+import { installDialogOrigin } from './dialogOrigin';
 import App from './App.vue';
 import { createAppRouter } from './router';
 import { fetchPortalConfig, fetchSiteCode } from './stores/auth';
@@ -46,5 +47,6 @@ Promise.all([fetchSiteCode(), fetchPortalConfig()]).then(([siteCode]) => {
   const router = createAppRouter(resolveBase(siteCode));
 
   installDialogScrollReset();
+  installDialogOrigin();
   createApp(App).use(router).use(ElementPlus, { locale: zhTw }).mount('#app');
 });
