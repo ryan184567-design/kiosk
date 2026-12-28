@@ -8,10 +8,13 @@
           <h1 class="visitor-slip__title">訪客單</h1>
           <div v-if="record.guests.length > 1" class="visitor-slip__count">第 {{ index + 1 }} 位，共 {{ record.guests.length }} 位</div>
         </header>
-        <div class="visitor-slip__name">{{ guest.name || '—' }}</div>
+        <!-- 姓名(後端 2026-12-24 起為明文)：只有一位訪客時優先印證件姓名(id_name)，沒留存證件就印預約填的姓名；
+             多人時每張印各自預約填的姓名，證件只有一份(報到代表人)，另外列在下方。 -->
+        <div class="visitor-slip__name">{{ (record.guests.length === 1 && record.id_name) || guest.name || '—' }}</div>
         <div class="visitor-slip__company">{{ guest.company_name || '—' }}</div>
         <dl class="visitor-slip__list">
           <div><dt>預約單號</dt><dd>{{ record.reservation_id || '—' }}</dd></div>
+          <div v-if="record.guests.length > 1 && record.id_name"><dt>報到代表人</dt><dd>{{ record.id_name }}</dd></div>
           <div><dt>受訪公司</dt><dd>{{ record.company_name || '—' }}</dd></div>
           <div><dt>受訪樓層</dt><dd>{{ floorText }}</dd></div>
           <div><dt>受訪人</dt><dd>{{ record.host_name || '—' }}</dd></div>

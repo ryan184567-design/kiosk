@@ -10,21 +10,27 @@
     <template v-else>
       <div class="rcd__profile">
         <div class="rcd__profile-body">
+          <!-- 姓名：有留存證件時是證件姓名(一筆預約只有一份＝報到代表人)，沒有時是預約填的第一位來訪者；後端 2026-12-24 起姓名為明文。
+               證件號碼預設顯示脫敏值，按眼睛「顯示完整號碼」才呼叫 id-info 取完整號碼。
+               後端紀錄：列表、打開這筆、顯示完整號碼、查看證件都會各記一筆資料查閱紀錄。 -->
           <div class="rcd__name">
-            {{ visitor.guest_name  || '—' }}
+            {{ displayName }}
             <el-tag :type="status.type" size="small">{{ status.label }}</el-tag>
-            <el-button type="primary" link size="small" :disabled="!row" :loading="loadingIdCard" @click="handleViewIdCard" >
-              <el-icon><Picture /></el-icon>
-              查看證件
+          </div>
+          <div v-if="Number(row.guest_count) > 1" class="rcd__rep">{{ hasIdDocument ? '報到代表人' : '第 1 位來訪者' }}(共 {{ row.guest_count }} 人)</div>
+          <div class="rcd__line">
+            <LineIcon name="id-card" />
+            <span v-if="idTypeLabel" class="rcd__id-type">{{ idTypeLabel }}</span>{{ displayIdNumber }}
+          </div>
+          <div class="rcd__id-actions">
+            <el-button type="primary" link size="small" :disabled="!hasIdDocument" :loading="revealing" @click="toggleReveal">
+              <LineIcon :name="revealed ? 'eye-off' : 'eye'" class="rcd__icon" />{{ revealed ? '隱藏完整號碼' : '顯示完整號碼' }}
+            </el-button>
+            <el-button type="primary" link size="small" :disabled="!row.has_id_image" :loading="loadingIdCard" @click="handleViewIdCard">
+              <el-icon class="rcd__icon"><Picture /></el-icon>查看證件
             </el-button>
           </div>
-          <div class="rcd__line"><LineIcon name="id-card" />
-            {{
-                visitor.guest_id_type === 'passport'
-                ? visitor.passport_number || '—'
-                : visitor.guest_id_number || '—'
-            }}
-          </div>
+          <p class="rcd__id-hint">{{ hasIdDocument ? '瀏覽這筆資料、顯示完整號碼、查看證件都會記錄在「資料查閱紀錄」。' : '這筆訪客沒有留存證件資料。' }}</p>
           <div class="rcd__line"><LineIcon name="office" />{{ visitor.company_name || '—' }}</div>
           <div class="rcd__line"><LineIcon name="phone" />{{ visitor.phone || '—' }}</div>
           <div class="rcd__line"><LineIcon name="user" />{{ reasonLabel(row.visit_reason) }}</div>
@@ -59,6 +65,7 @@
         <LineIcon name="logout" class="rcd__icon" />離場
       </el-button>
     </div>
+    <p v-if="isFutureVisit" class="rcd__leave-hint">預約日期還沒到，不能離場。</p>
   </aside>
   <el-dialog v-model="idCardVisible" title="訪客證件" width="650px" :close-on-click-modal="true" destroy-on-close>
     <div class="id-card-preview">
@@ -71,102 +78,104 @@
 File: RecordDetail.vue
 Author: Callum
 Date: 2026-11-19
-Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印由父層處理（2026-11-27 拿掉「編輯」：後端沒有修改訪客記錄的 API）。
+Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印由父層處理(2026-11-27 拿掉「編輯」：後端沒有修改訪客記錄的 API)。
 ***************************************** */
 import { computed, watch, ref } from 'vue';
 import { RECORD_STATUS } from '../constants';
 import { ElMessage } from 'element-plus';
-import { formatClock, formatDate } from '../format';
+import { formatClock, formatDate, todayString } from '../format';
 import { useVisitReasons } from '../useVisitReasons';
 import LineIcon from './LineIcon.vue';
 import { Picture } from '@element-plus/icons-vue';
-import { fetchVisitRecordDetailIdCard } from '../../../api/guest';
-import { fetchVisitRecordDetailNameId } from '../../../api/guest';
-
+import { fetchVisitRecordDetailIdCard, fetchVisitRecordDetailNameId } from '../../../api/guest';
 const { reasonLabel } = useVisitReasons();
 const props = defineProps({
-  // 目前選取的訪客記錄（列表單筆資料），沒有選取時為 null。
+  // 目前選取的訪客記錄(列表單筆資料)，沒有選取時為 null。
   row: { type: Object, default: null },
   leaving: { type: Boolean, default: false },
 });
 const emit = defineEmits(['close', 'print', 'leave']);
-// 詳細資料顯示第一位來訪者。
-const nameId = ref({});
-const visitor = computed(() => {
-  const original = props.row?.guests?.[0] || {};
-
-  return {
-    ...original,
-    ...nameId.value,
-  };
-});
-// const visitor = computed(() => props.row?.guests?.[0] || {});
+// 公司、電話、車牌顯示第一位來訪者。
+const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
-// 已選取且尚未離場時才可按離場（若你的業務規則是「在場中」才可離場，可再依 status 調整）。
-const canLeave = computed(() => Boolean(props.row) && !props.row?.check_out_at && ![50, 60, 70].includes(Number(props.row?.reservation_status)));
+// ── 證件資料 ──
+// 後端訪客記錄 API：id_type(twid 身分證／insurance 健保卡／passport 護照)、id_name(證件姓名，明文)、
+// id_number_masked（身分證、健保卡脫敏值）、passport_number_masked（護照脫敏值）、has_id_image；沒有留存時都是 null。
+const ID_TYPE_LABELS = { twid: '身分證', insurance: '健保卡', passport: '護照' };
+const revealed = ref(null); // id-info 回來的完整資料 { guest_id_type, guest_id_number, passport_number, ... }；null＝號碼顯示脫敏值
+const revealingId = ref(null); // 正在讀完整資料的那一筆 id；換到別筆時那一筆的按鈕不顯示讀取中
+const revealing = computed(() => revealingId.value !== null && revealingId.value === props.row?.id);
+const hasIdDocument = computed(() => Boolean(props.row?.id_type || props.row?.id_name));
+const idType = computed(() => revealed.value?.guest_id_type || props.row?.id_type || null);
+const idTypeLabel = computed(() => ID_TYPE_LABELS[idType.value] || '');
+const displayName = computed(() => props.row?.id_name || visitor.value.name || '—');
+const displayIdNumber = computed(() => {
+  const passport = idType.value === 'passport';
+  if(revealed.value) return (passport ? revealed.value.passport_number : revealed.value.guest_id_number) || '—';
+  return (passport ? props.row?.passport_number_masked : props.row?.id_number_masked) || '—';
+});
+// 例外離場（沒有入場紀錄，給訪客機離線時報到的訪客用）只限來訪日期是今天以前的；未來的預約不可能已經到場。
+const isFutureVisit = computed(() => Boolean(props.row) && !props.row.check_in_at && Boolean(props.row.visit_date) && props.row.visit_date > todayString());
+// 已選取且尚未離場才可按離場。
+const canLeave = computed(() => Boolean(props.row) && !props.row?.check_out_at && ![50, 60, 70].includes(Number(props.row?.reservation_status)) && !isFutureVisit.value);
 // '2026-11-08 15:32:00' → '2026/11/08 15:32'；沒有值（例如還沒離場）顯示 —。
-function formatDateTime(value) {
+function formatDateTime(value){
   return value ? `${formatDate(value)} ${formatClock(value)}` : '—';
 }
-
 const idCardVisible = ref(false);
 const idCardImage = ref('');
 const loadingIdCard = ref(false);
-async function handleViewIdCard() {
-  if (!props.row?.id || loadingIdCard.value) return;
-
+async function handleViewIdCard(){
+  const id = props.row?.id;
+  if(!id || loadingIdCard.value)return;
   loadingIdCard.value = true;
-
-  try {
-    const result = await fetchVisitRecordDetailIdCard(props.row.id);
-
-    if (!result.ok) {
+  try{
+    const result = await fetchVisitRecordDetailIdCard(id);
+    if(props.row?.id !== id)return;
+    if(!result.ok){
       ElMessage.error(result.message || '證件讀取失敗');
       return;
     }
-
     const data = result.data;
-
-    if (!data?.image_base64) {
+    if(!data?.image_base64){
       ElMessage.warning('目前沒有證件照片');
       return;
     }
-
     idCardImage.value = `data:${data.mime};base64,${data.image_base64}`;
     idCardVisible.value = true;
-
-  } catch (error) {
+  }catch(error){
     ElMessage.error('證件讀取失敗');
-  } finally {
+  }finally{
     loadingIdCard.value = false;
   }
 }
-
+// 按眼睛「顯示完整號碼」才呼叫 id-info（後端每按一次記一筆查閱紀錄）；「隱藏完整號碼」只換回脫敏值，不呼叫 API。
+// 沒有留存證件時按鈕停用，不會多記「查無資料」；回應回來時若已換到別筆就丟掉。
+async function toggleReveal(){
+  if(revealed.value){
+    revealed.value = null;
+    return;
+  }
+  const id = props.row?.id;
+  if(!id || revealing.value)return;
+  revealingId.value = id;
+  const result = await fetchVisitRecordDetailNameId(id);
+  if(revealingId.value === id)revealingId.value = null;
+  if(props.row?.id !== id)return;
+  if(!result.ok){
+    ElMessage.error(`無法讀取完整資料：${result.message}`);
+    return;
+  }
+  revealed.value = result.data;
+}
+// 換到別筆就回到脫敏值（完整資料只顯示在按下的那一筆），也收起證件影像。
 watch(
   () => props.row?.id,
-  async (id) => {
-    nameId.value = {};
-
-    if (!id) return;
-
-    try {
-      const result = await fetchVisitRecordDetailNameId(id);
-
-      if (!result.ok) return;
-
-      const data = result.data;
-
-      nameId.value = {
-        ...(data?.guest_name ? { guest_name: data.guest_name } : {}),
-        ...(data?.guest_id_type ? { guest_id_type: data.guest_id_type } : {}),
-        ...(data?.guest_id_number ? { guest_id_number: data.guest_id_number } : {}),
-        ...(data?.passport_number ? { passport_number: data.passport_number } : {}),
-      };
-    } catch (error) {
-      console.error('讀取訪客姓名與身分證號失敗：', error);
-    }
+  () => {
+    revealed.value = null;
+    idCardVisible.value = false;
+    idCardImage.value = '';
   },
-  { immediate: true }
 );
 </script>
 <style scoped>
@@ -302,16 +311,37 @@ watch(
   display: flex;
   font-size: 14px;
 }
-.rcd__name {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.rcd__rep{
+  margin: -2px 0 4px;
+  font-size: 12px;
+  color: #6b7280;
 }
-.rcd__name-actions {
+.rcd__id-type{
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #4b5563;
+  background: #f3f4f6;
+  border-radius: 4px;
+}
+.rcd__id-actions{
   display: flex;
+  gap: 4px;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  margin: 2px 0 0 28px;
+}
+.rcd__id-actions .el-button + .el-button{
+  margin-left: 8px;
+}
+.rcd__id-hint{
+  margin: 2px 0 6px 28px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+.rcd__leave-hint{
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #9ca3af;
+  text-align: right;
 }
 </style>

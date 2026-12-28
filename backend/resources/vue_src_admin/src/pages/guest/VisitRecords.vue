@@ -85,21 +85,15 @@
             <template #default="{ row }">{{ formatDate(row.visit_date) }} {{ row.visit_start_time }}</template>
           </el-table-column>
           <!-- 清單只列第一位訪客；超過 1 人時標出人數，跟上方卡片的「人」對得起來。 -->
+          <!-- 有留存證件時用證件姓名（一筆預約只有一份＝報到代表人），沒留存時用預約填的第一位來訪者姓名；多人時後面標總人數。
+               2026-12-24 起後端姓名改為明文(id_name)，不再脫敏。 -->
           <el-table-column label="訪客姓名" width="130">
             <template #default="{ row }">
-              {{ row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
+              {{ row.id_name || row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
             </template>
           </el-table-column>
           <el-table-column label="證件號碼" width="110">
-            <template #default="{ row }">
-                {{
-                    {
-                        twid: row.id_number_masked,
-                        passport: row.passport_number_masked,
-                        insurance: row.insurance_number_masked,
-                    }[row.id_type] || '—'
-                }}
-            </template>
+            <template #default="{ row }">{{ (row.id_type === 'passport' ? row.passport_number_masked : row.id_number_masked) || '—' }}</template>
           </el-table-column>
           <el-table-column label="公司名稱" min-width="170">
             <template #default="{ row }">{{ row.guests?.[0]?.company_name || '—' }}</template>
@@ -153,6 +147,7 @@ Date: 2026-11-19
 Description: 訪客記錄頁(統計卡片、篩選、已進場訪客列表與詳細資料)。
 ***************************************** */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox  } from 'element-plus';
 import { exportVisitRecords, fetchVisitRecordDetail, fetchVisitRecords, fetchVisitSummary, leaveReservation } from '../../api/guest';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
@@ -169,6 +164,10 @@ import { GRID_DATE_ICON } from './components/dateIcon';
 const { reasonLabel, reasonOptions } = useVisitReasons();
 // 完成訪客＝已離場(50)，後端的累計數也是這樣算。
 const COMPLETED_STATUS = 50;
+const IN_SITE_STATUS = 40; // 在場中
+const route = useRoute();
+const router = useRouter();
+const ownPath = route.path;
 // 統計卡片的日期區間，與後端算法一致(週一到週日)，點卡片查出來的預約才對得上卡片的數字。
 const QUICK_RANGES = {
   today: () => [todayString(), todayString()],
@@ -332,40 +331,45 @@ async function handlePrint(row){
   }
   printRecord.value = result.data;
 }
-async function handleLeave(row) {
-  if (!row?.id) return;
-
-  // 離場前確認
-  try {
+async function handleLeave(row){
+  if(!row?.id)return;
+  // 離場前確認；沒有入場紀錄的是「例外離場」（給訪客機離線時報到的訪客用，後端不處理門禁卡與證件櫃），要講清楚。
+  const message = row.check_in_at
+    ? '確定要將這筆訪客記錄設定為已離場嗎？'
+    : '這位訪客沒有入場紀錄（例如訪客機離線時報到），確定要做「例外離場」嗎？';
+  try{
       await ElMessageBox.confirm(
-          '確定要將這筆訪客記錄設定為已離場嗎？',
-          '離場確認',
+          message,
+          row.check_in_at ? '離場確認' : '例外離場確認',
           {
               confirmButtonText: '確定離場',
               cancelButtonText: '取消',
               type: 'warning',
           }
       );
-  } catch {
+  }catch{
       return;
   }
-
   isLeaving.value = true;
-  try {
-    await leaveReservation(row.id);
+  try{
+    // 後端失敗（例如連不到門禁系統）時要講出原因；不檢查的話畫面只會重新整理，那筆仍是在場中，看不出失敗。
+    const result = await leaveReservation(row.id);
+    if(!result.ok){
+      ElMessage.error(`離場失敗：${result.message}`);
+      return;
+    }
+    ElMessage.success(`${row.reservation_id || '這筆訪客'} 已離場`);
     await reloadAll();
-
     // 重新抓取右側面板的詳細資料
-    if (currentId.value === row.id) {
+    if(currentId.value === row.id){
       const result = await fetchVisitRecordDetail(row.id);
-
-      if (result.ok && currentId.value === row.id) {
+      if(result.ok && currentId.value === row.id){
         detail.value = result.data;
-      } else if (!result.ok) {
+      }else if(!result.ok){
         ElMessage.error(`訪客詳細資料更新失敗：${result.message}`);
       }
     }
-  } finally {
+  }finally{
     isLeaving.value = false;
   }
 }
@@ -374,9 +378,40 @@ watch(currentId, async (id) => {
   detail.value = null;
   if(id === null)return;
   const result = await fetchVisitRecordDetail(id);
-  if (result.ok && currentId.value === id) detail.value = result.data;
+  if(result.ok && currentId.value === id)detail.value = result.data;
 });
-onMounted(reloadAll);
+// 右上角鈴鐺「訪客時間即將結束」點一筆會帶 ?id=…(做法同 ApprovalList 的 takeRouteRequest)：
+// 讀完就清掉網址參數，重新整理或按上一頁不會再跳一次。
+function takeRouteRequest(){
+  if(route.path !== ownPath || !route.query.id)return null;
+  const id = Number(route.query.id) || null;
+  router.replace({ path: route.path, query: {} });
+  return id;
+}
+// 選取指定的那一筆；目前列表沒有它，就套用「今天＋在場中」再查(時間快結束的訪客一定符合，條件顯示在篩選列上看得到)。
+// 不用單筆 API 先查它在哪裡：後端每查一次列表或單筆都會寫一筆資料查閱紀錄，多查只會讓紀錄變多。
+async function focusRecord(id){
+  // 先記住要選的那一筆：loadList 只在它不在列表裡時才改選第一筆，才不會先多抓一次第一筆的詳細資料。
+  currentId.value = id;
+  if(!rows.value.some((r) => r.id === id)){
+    Object.assign(filters, emptyFilters(), { range: QUICK_RANGES.today(), status: IN_SITE_STATUS });
+    Object.assign(applied, copyFilters(filters));
+    page.value = 1;
+    await loadList();
+  }
+  if(rows.value.some((r) => r.id === id))return;
+  if(!loadError.value)ElMessage.warning('找不到這筆在場中的訪客(可能已經離場，或不在第 1 頁)，請調整條件查詢');
+}
+watch(() => route.query.id, () => {
+  const id = takeRouteRequest();
+  if(id)focusRecord(id);
+});
+onMounted(() => {
+  const id = takeRouteRequest();
+  if(!id)return reloadAll();
+  loadSummary();
+  return focusRecord(id);
+});
 </script>
 <style scoped>
 .vrc__notice{

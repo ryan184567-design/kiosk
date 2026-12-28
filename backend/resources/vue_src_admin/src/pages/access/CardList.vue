@@ -158,12 +158,15 @@ const holders = ref(new Map()); // 預約單號 → 在場訪客
 const holderLoading = ref(false);
 const holderError = ref('');
 let holderTicket = 0; // 連按重新整理時只採用最後一次的結果
+// 姓名：有留存證件時用證件姓名（報到代表人，後端 2026-12-24 起為明文），沒有時用預約填的第一位來訪者；
+// 多人時第一位訪客不一定是代表人，所以只有一位時才附公司名稱。
 function toHolder(record){
   const guest = record.guests?.[0];
-  const name = guest?.name || '—';
-  const others = Number(record.guest_count) > 1 ? ` 等 ${record.guest_count} 人` : '';
-  return {
-    visitor: `${name}${guest?.company_name ? `（${guest.company_name}）` : ''}${others}`,
+  const name = record.id_name || guest?.name || '—';
+  const multiple = Number(record.guest_count) > 1;
+  const company = !multiple && guest?.company_name ? `(${guest.company_name})` : '';
+  return{
+    visitor: `${name}${company}${multiple ? ` 等 ${record.guest_count} 人` : ''}`,
     host: `${record.company_name || '—'}${record.floor ? ` ${record.floor}F` : ''}`,
     checkInAt: record.check_in_at ? `${formatDate(record.check_in_at)} ${formatClock(record.check_in_at)}` : '—',
   };
@@ -222,11 +225,9 @@ const addRules = {
     {
       validator: (_r, v, done) => {
         if (!v || !/^[a-zA-Z0-9]+$/.test(v)) return done();
-
         const exists = cards.value.some((c) =>
             String(c.person_id || '').toLowerCase() === String(v).toLowerCase()
         );
-
         return done(
             exists ? new Error('這個訪客卡 ID 已經新增過了') : undefined
         );
@@ -346,8 +347,7 @@ onMounted(load);
 </script>
 <style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>
-.crd__line,
-.crd__sub{
+.crd__line,.crd__sub{
   margin: 0;
   line-height: 1.5;
 }

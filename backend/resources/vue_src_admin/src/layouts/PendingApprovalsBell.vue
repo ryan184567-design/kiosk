@@ -17,7 +17,7 @@
         <span v-if="enabled && notificationCount > 0" class="layout__badge">{{ badge }}</span>
       </button>
     </template>
-    <div class="bell" role="dialog" aria-label="待審核預約">
+    <div class="bell" role="dialog" aria-label="通知中心">
       <div class="bell__head">
         <span class="bell__title">{{ enabled ? '通知中心' : '通知' }}</span>
         <span v-if="enabled && notificationTotal > 0" class="bell__count">
@@ -31,34 +31,32 @@
           <el-button link type="primary" @click="load">重試</el-button>
         </p>
           <template v-else-if="loaded">
-            <!-- 訪客到訪時間即將到期 -->
-            <template v-if="expiringItems.length">
-            <div class="bell__section">
-              <span>訪客時間即將結束</span>
-              <span>{{ expiringItems.length }} 筆</span>
-            </div>
-
-            <ul class="bell__list">
-              <li v-for="item in expiringItems" :key="`expiring-${item.id}`">
-                <button type="button" class="bell__item" @click="openExpiringItem(item)" >
-                  <span class="bell__mark bell__mark--expiring">
-                    <i class="fa-regular fa-clock"></i>
-                  </span>
-                  <span class="bell__text">
-                    <span class="bell__line">
-                      <span class="bell__name">{{ guestName(item) }}</span>
-                      <span class="bell__host">→ {{ hostName(item) }}</span>
+            <!-- 在場中的訪客：先列「已超時」，再列「時間即將結束」 -->
+            <template v-for="group in timeGroups" :key="group.key">
+              <div class="bell__section">
+                <span>{{ group.title }}</span>
+                <span>{{ group.items.length }} 筆</span>
+              </div>
+              <ul class="bell__list">
+                <li v-for="item in group.items" :key="`${group.key}-${item.id}`">
+                  <button type="button" class="bell__item" @click="openExpiringItem(item)">
+                    <span class="bell__mark" :class="group.markClass">
+                      <i :class="group.icon" aria-hidden="true"></i>
                     </span>
-                    <span class="bell__line bell__meta">
-                      <span>
-                        預計離場 {{ item.visit_date }} {{ item.visit_end_time }}
+                    <span class="bell__text">
+                      <span class="bell__line">
+                        <span class="bell__name">{{ guestName(item) }}</span>
+                        <span class="bell__host">→ {{ hostName(item) }}</span>
+                      </span>
+                      <span class="bell__line bell__meta">
+                        <span>預計 {{ item.visit_end_time || '—' }} 離場</span>
+                        <span class="bell__ago" :class="group.agoClass">{{ group.describe(item) }}</span>
                       </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            </ul>
-          </template>
+                  </button>
+                </li>
+              </ul>
+            </template>
 
           <!-- 待審核預約 -->
           <template v-if="items.length">
@@ -97,9 +95,6 @@
             </p>
           </template>
         </div>
-      <button v-if="enabled" type="button" class="bell__foot" @click="openAll">
-        查看全部待審核<i class="fa-solid fa-arrow-right bell__foot-icon" aria-hidden="true"></i>
-      </button>
     </div>
   </el-popover>
 </template>
@@ -108,12 +103,15 @@
 File: PendingApprovalsBell.vue
 Author: Callum
 Date: 2026-11-26
-Description: 右上角的通知鈴鐺：紅色數字是待審核預約的筆數，點了展開最新幾筆待審核，再點一筆或「查看全部」前往訪客審核。
+Description: 右上角的通知鈴鐺：紅色數字是「訪客已超時」「訪客時間即將結束」「待審核預約」的筆數總和；點了展開清單，點一筆前往訪客記錄或訪客審核。
 ***************************************** */
+// 已超時／時間即將結束：後端回的是今天在場中、預計離場時間在系統設定的提醒分鐘數內(預設 10)或已經過了的訪客，前端再用現在時間分成兩區。
+// 點一筆＝前往訪客記錄並選取它(網址帶 ?id=…，處理見 VisitRecords 的 takeRouteRequest)。
+// 面板底部原本的「查看全部待審核」已拿掉(Callum 2026-12-24)：通知種類變多，只放待審核的入口會讓人誤會；待審核要看全部請走側邊欄。
 // 鈴鐺的數字是「還沒處理的筆數」(審核完才會變少)，不是「還沒看過的通知」：後端沒有通知資料表，也沒有已讀／未讀的 API。
 // 面板每次打開才查(不跟著每分鐘的數字一起查)，只顯示申請時間最新的 MAX_ITEMS 筆(面板沒有捲軸，高度隨筆數增加)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
 // 點一筆＝前往審核頁並選取它(網址帶 ?tab=pending&id=…，審核頁的處理見 ApprovalList 的 takeRouteRequest)。
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { fetchApprovalList, fetchGuestBell } from '../api/guest';
 import { PENDING_STATUSES } from '../pages/guest/constants';
@@ -152,9 +150,42 @@ const badge = computed(() => (
     ? '99+'
     : String(notificationCount.value)
 ));
+// 分「已超時／即將結束」用的現在時間：打開面板、清單每分鐘更新時跟著更新，「還剩／已超過幾分鐘」才不會停在舊的時間。
+const now = ref(Date.now());
+watch(expiringItems, () => { now.value = Date.now(); });
+// 預計離場的時間點(毫秒)。visit_date 是 'YYYY-MM-DD'、visit_end_time 是 'HH:mm'，當本地時間解析；讀不懂回 NaN。
+function endTimeOf(item){
+  return new Date(`${item.visit_date}T${String(item.visit_end_time ?? '').slice(0, 5)}:00`).getTime();
+}
+function describeRemaining(item){
+  const ms = endTimeOf(item) - now.value;
+  return Number.isNaN(ms) ? '' : `還剩 ${Math.max(1, Math.ceil(ms / 60000))} 分鐘`;
+}
+function describeOverdue(item){
+  const minutes = Math.floor((now.value - endTimeOf(item)) / 60000);
+  if(Number.isNaN(minutes)) return '';
+  if(minutes < 1) return '剛超過';
+  if(minutes < 60) return `已超過 ${minutes} 分鐘`;
+  const rest = minutes % 60;
+  return `已超過 ${Math.floor(minutes / 60)} 小時${rest ? ` ${rest} 分鐘` : ''}`;
+}
+// 依預計離場時間由早到晚排：已超時最久的、最快要結束的排最上面。讀不懂時間的歸在「即將結束」(後端已經篩過，不會漏掉)。
+const sortedExpiring = computed(() => [...expiringItems.value].sort((a, b) => (endTimeOf(a) || 0) - (endTimeOf(b) || 0)));
+const overdueItems = computed(() => sortedExpiring.value.filter((item) => endTimeOf(item) <= now.value));
+const endingItems = computed(() => sortedExpiring.value.filter((item) => !(endTimeOf(item) <= now.value)));
+// 沒有資料的那一區不顯示。
+const timeGroups = computed(() => [
+  { key: 'overdue', title: '訪客已超時', items: overdueItems.value, icon: 'fa-solid fa-circle-exclamation', markClass: 'bell__mark--overdue', agoClass: 'bell__ago--overdue', describe: describeOverdue },
+  { key: 'ending', title: '訪客時間即將結束', items: endingItems.value, icon: 'fa-regular fa-clock', markClass: 'bell__mark--expiring', agoClass: '', describe: describeRemaining },
+].filter((group) => group.items.length > 0));
+// 滑鼠移上去的提示要跟紅色數字對得起來：每種通知都列出來。
 const buttonLabel = computed(() => {
   if(!props.enabled) return '通知';
-  return pendingApprovals.value > 0 ? `${pendingApprovals.value} 筆待審核預約，點選查看` : '待審核預約';
+  const parts = [];
+  if(overdueItems.value.length > 0) parts.push(`${overdueItems.value.length} 筆訪客已超時`);
+  if(endingItems.value.length > 0) parts.push(`${endingItems.value.length} 筆訪客時間即將結束`);
+  if(pendingApprovals.value > 0) parts.push(`${pendingApprovals.value} 筆待審核預約`);
+  return parts.length ? `${parts.join('、')}，點選查看` : '通知中心';
 });
 function isEdited(item){
   return item.reservation_status === EDITED_STATUS;
@@ -192,19 +223,19 @@ async function load(){
 
     if(!approvalResult.ok){ error.value = `待審核預約載入失敗：${approvalResult.message}`; return; }
 
-    if(!bellResult.ok){ error.value = `訪客到期通知載入失敗：${bellResult.message}`; return; }
-
     // 待審核通知
     items.value = approvalResult.data.items || [];
     total.value = approvalResult.data.total ?? items.value.length;
-    // 訪客到期通知
-    expiringItems.value = bellResult.data || [];
+    // 訪客到期通知：查不到(例如角色沒有 api.guest.bell 權限)時不擋待審核，沿用上一次的清單。
+    if(bellResult.ok) expiringItems.value = bellResult.data;
+    else console.warn('訪客到期通知載入失敗：', bellResult.message);
     // 更新原本待審核數量
     setPendingApprovals(total.value);
     loaded.value = true;
 
-  } catch(error) {
-    console.error('通知載入失敗：', error);
+  } catch(err) {
+    // 變數不能叫 error，否則會蓋掉上面的 error ref，錯誤訊息顯示不出來。
+    console.error('通知載入失敗：', err);
     error.value = '通知載入失敗，請稍後再試';
   } finally {
     if(seq === loadSeq){
@@ -214,6 +245,7 @@ async function load(){
 }
 function handleOpen(){
   open.value = true;
+  now.value = Date.now();
   load();
 }
 function goApprovals(query){
@@ -222,9 +254,6 @@ function goApprovals(query){
 }
 function openItem(item){
   goApprovals({ tab: 'pending', id: String(item.id) });
-}
-function openAll(){
-  goApprovals({ tab: 'pending' });
 }
 function openExpiringItem(item) {
   popoverRef.value?.hide();
@@ -329,7 +358,7 @@ function openExpiringItem(item) {
   background: #f5f7fb;
   outline: none;
 }
-/* 左邊的狀態圖示：待審核用沙漏、修改待審核用編輯圖示，顏色都取警示色(跟列表的狀態標籤同一色系)。 */
+/* 左邊的狀態圖示：待審核用沙漏、修改待審核用編輯圖示，顏色都取警示色(跟列表的狀態標籤同一色系)；即將結束、已超時見下方 --expiring／--overdue。 */
 .bell__mark{
   display: inline-flex;
   flex: none;
@@ -384,29 +413,9 @@ function openExpiringItem(item) {
 .bell__ago{
   flex: none;
 }
-.bell__foot{
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  justify-content: center;
-  padding: 12px 16px;
-  font: inherit;
-  font-size: 14px;
+.bell__ago--overdue{
   font-weight: 600;
-  color: var(--el-color-primary);
-  cursor: pointer;
-  background: #fff;
-  border: 0;
-  border-top: 1px solid #eef0f4;
-  transition: background-color var(--app-transition-duration) var(--app-transition-timing);
-}
-.bell__foot:hover,
-.bell__foot:focus-visible{
-  background: #f5f7fb;
-  outline: none;
-}
-.bell__foot-icon{
-  font-size: 12px;
+  color: #b42318;
 }
 .bell__section{
   display: flex;
@@ -423,5 +432,10 @@ function openExpiringItem(item) {
 .bell__mark--expiring{
   color: #b45309;
   background: #fef3c7;
+}
+/* 已超時：驚嘆號圖示＋錯誤色(和面板的錯誤訊息同一色)，跟「即將結束」的時鐘、警示色分得開。 */
+.bell__mark--overdue{
+  color: #b42318;
+  background: #fee4e2;
 }
 </style>
