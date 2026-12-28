@@ -450,7 +450,7 @@ class FactoryGuestApplyController extends BaseApiController
      * @api-request-field data[].guest_id_number string 證件號碼，選填，規則同 /api/factory/guest/done
      * @api-request-field data[].passport_number string 護照號碼，guest_id_type 為 passport 時必填，規則同 /api/factory/guest/done
      * @api-request-field data[].guest_id_image string 身分證影像 base64，選填，規則同 /api/factory/guest/done；收到後立即加密存檔，離線佇列不保留明文
-     * @api-request-example {"kiosk_id":"KIOSK-01","data":[{"reservation_id": "GA202612010001","card_number":"1234588888","slot": 2, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "王大明"},{"reservation_id": "GK2026120100011","card_number":"1234588889", "slot": 3, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "李小華"}]}
+     * @api-request-example {"kiosk_id":"KIOSK-01","data":[{"reservation_id": "GA202612010001","card_number":"1234588888","slot": 2, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "王大明", "guest_id_type": "twid", "guest_id_number": "F123456789", "guest_id_image": "/9j/4AAQSkZJRgABAQEAYABgAAD" },{"reservation_id": "GK2026120100011","card_number":"1234588889", "slot": 3, "consent_form": 1,"check_in_at":"2026-12-01 11:08:12", "guest_name": "李小華", "guest_id_type": "passport", "passport_number": "330012345", "guest_id_image": "/9j/4AAQSkZJRgABAQEAYABgAAD"}]}
      * @api-response-field data.id int 預約單ID
      * @api-response-field data.reservation_id string 預約單號
      * @api-response-field data.guest_count int 訪客人數

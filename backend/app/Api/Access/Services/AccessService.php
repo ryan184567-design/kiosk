@@ -618,9 +618,18 @@ class AccessService
     }
 
     //卡片延長權限時間 extendAccess
-    public function extendAccess(int $id, string $end_time)
+    public function extendAccess(int $card_no, string $end_time)
     {
-        $card = AccessCard::query()->where('guest_applies_id', $id)->first();
+        $card = AccessCard::query()->where('card_number', $card_no)->first();
+
+        if (!$card) {
+            throw new RuntimeException(__('api.access.card_not_found'), 404);
+        }
+
+        // 如果為純數字代表，非一般訪客卡，不做權限移除
+        if (ctype_digit($card->person_id)) {
+            return true;
+        }
 
         $PersonId = $card->person_id;
 

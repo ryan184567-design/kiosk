@@ -935,7 +935,7 @@ class GuestApplyService
 
             $apply->update(['visit_end_time' => $end_time]);
 
-            $this->accessService->extendAccess($id, $end_time);
+            $this->accessService->extendAccess($apply->access_card_no, $end_time);
 
             return $apply;
         });
