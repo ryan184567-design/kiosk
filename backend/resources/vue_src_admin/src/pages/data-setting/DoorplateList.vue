@@ -50,7 +50,7 @@
         <el-pagination v-model:current-page="page" :page-size="PER_PAGE" :total="filtered.length" layout="prev, pager, next" background />
       </div>
     </section>
-    <el-dialog v-model="dialogVisible" :title="editing ? '編輯門牌' : '新增門牌'" width="460px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :before-close="confirmClose" :title="editing ? '編輯門牌' : '新增門牌'" width="460px">
       <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="公司名稱" prop="company_name">
           <el-input v-model="form.company_name" maxlength="255" />
@@ -91,6 +91,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { addDoorplate, deleteDoorplate, fetchDoorplateList, updateDoorplate } from '../../api/dataSetting';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import StatCard from '../guest/components/StatCard.vue';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 const PER_PAGE = 20;
 // 使用狀態：1 啟用中（訪客機只列出這種），其他視為停用。
 const STATUS_ON = 1;
@@ -176,7 +177,7 @@ async function handleSave(){
       return;
     }
     if(editing.value && !items.value.some((d) => d.id === editing.value.id)){
-      ElMessage.warning('這個門牌已經被刪除，列表已重新整理');
+      ElMessage.warning('這個門牌已經被刪除，清單已重新整理');
       dialogVisible.value = false;
       return;
     }
@@ -209,5 +210,7 @@ async function handleDelete(row){
   await load();
 }
 onMounted(load);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialogVisible.value, () => form, { busy: () => saving.value });
 </script>
 <style scoped src="./data-setting.css"></style>

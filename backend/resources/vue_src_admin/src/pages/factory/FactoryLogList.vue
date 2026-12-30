@@ -36,7 +36,7 @@
         <el-table-column label="時間" width="170">
           <!-- 整列都能點開詳細資料；時間做成按鈕，只用鍵盤的人也能打開。 -->
           <template #default="{ row }">
-            <button v-if="hasDetail(row)" type="button" class="ds__rowname" :aria-label="`查看 ${row.created_at} 的詳細資料`" @click.stop="openDetail(row)">{{ row.created_at }}</button>
+            <button v-if="hasDetail(row)" type="button" class="ds__rowname" :aria-label="`檢視 ${row.created_at} 的詳細資料`" @click.stop="openDetail(row)">{{ row.created_at }}</button>
             <span v-else>{{ row.created_at }}</span>
           </template>
         </el-table-column>
@@ -225,7 +225,7 @@ const requestSections = computed(() => {
 
   const blocks = [
     ['完整 URL', req.url],
-    ['客戶端（IP、User-Agent、Referer…）', req.client],
+    ['用戶端（IP、User-Agent、Referer…）', req.client],
     ['路由參數', req.route_params],
     ['GET 參數（query）', req.query],
     ['POST 表單（form）', req.form],

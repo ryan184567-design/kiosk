@@ -1,13 +1,13 @@
 <template>
   <div class="config-editor">
-    <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" class="config-editor__error" />
-    <el-empty v-if="!loading && items.length === 0" description="此模組尚無設定項" />
+    <LoadErrorAlert v-if="loadError" class="config-editor__error" :message="loadError" @retry="loadConfigs" />
+    <el-empty v-if="!loading && !loadError && items.length === 0" :description="emptyText" />
 
     <!-- 一個設定一列：左邊名稱、右邊欄位。只有一個輸入框的表單按 Enter 會整頁送出，所以擋掉 submit。 -->
     <el-form v-else v-loading="loading" class="config-editor__form" label-width="160px" label-position="left" @submit.prevent>
-      <el-form-item v-for="row in items" :key="row.id" :label="sentenceOf(row)?.label ?? row.cfg_title">
+      <el-form-item v-for="row in items" :key="row.id" :label="textOf(row)?.label ?? row.cfg_title">
         <div class="config-editor__control">
-          <span v-if="sentenceOf(row)">{{ sentenceOf(row).before }}</span>
+          <span v-if="textOf(row)?.before">{{ textOf(row).before }}</span>
           <!-- 見 17.2：單選下拉（enum 由 cfg_option、dic 由字典）的選項已隨
                GET /api/system-configs 的 options 欄位自動帶出，不用另外
                呼叫字典 API。字典無可用選項時顯示提示。 -->
@@ -30,7 +30,7 @@
           <el-input-number
             v-else-if="row.cfg_type === 'int'"
             v-model="row._value"
-            :min="sentenceOf(row)?.min"
+            :min="textOf(row)?.min"
             :precision="0"
             :value-on-null="null"
           />
@@ -68,13 +68,11 @@
             type="textarea"
             :rows="row.cfg_style?.rows || 3"
           />
-          <!-- image 類型不走這裡的文字輸入/整批儲存，改由上傳/裁切兩支
-               專用端點各自即時生效（見 README 17.5），只在這裡顯示縮圖
-               預覽、這個欄位的規格摘要（讀 image_spec）跟兩個操作按鈕。 -->
+          <!-- image 類型：選檔與裁切只先暫存在畫面上，按「儲存」才送到上傳／裁切端點(見 saveImage)。 -->
           <div v-else-if="row.cfg_type === 'image'" class="config-editor__image-cell">
             <el-image
-              v-if="row.cfg_value"
-              :src="row.cfg_value"
+              v-if="row._preview || row.cfg_value"
+              :src="row._preview || row.cfg_value"
               fit="contain"
               class="config-editor__image-preview"
             />
@@ -82,21 +80,22 @@
             <div class="config-editor__image-meta">
               <span class="config-editor__image-spec">{{ imageSpecText(row) }}</span>
               <div class="config-editor__image-actions">
-                <el-button size="small" :loading="row._uploading" @click="triggerUpload(row)">上傳圖片</el-button>
-                <el-button size="small" :disabled="!row.has_value" @click="openCropDialog(row)">編輯圖片</el-button>
+                <el-button size="small" :disabled="saving" @click="triggerUpload(row)">上傳圖片</el-button>
+                <el-button size="small" :disabled="saving || (!row.has_value && !row._file)" @click="openCropDialog(row)">編輯圖片</el-button>
               </div>
+              <span v-if="hasPendingImage(row)" class="config-editor__pending">新圖片尚未儲存</span>
             </div>
           </div>
           <el-input v-else v-model="row._value" :maxlength="numericOption(row.cfg_option) ?? undefined" />
-          <span v-if="sentenceOf(row)">{{ sentenceOf(row).after }}</span>
+          <span v-if="textOf(row)?.after">{{ textOf(row).after }}</span>
         </div>
-        <p v-if="sentenceOf(row)" class="config-editor__hint">{{ sentenceOf(row).hint }}</p>
+        <p v-if="textOf(row)?.hint" class="config-editor__hint">{{ textOf(row).hint }}</p>
       </el-form-item>
     </el-form>
 
-    <div class="config-editor__footer">
+    <div v-if="items.length" class="config-editor__footer">
       <el-button type="primary" :loading="saving" :disabled="items.length === 0" @click="handleSaveAll">儲存</el-button>
-      <el-button @click="handleReload">重新整理</el-button>
+      <el-button :disabled="saving || items.length === 0" @click="handleReset">重設</el-button>
       <span v-if="isDirty" class="config-editor__dirty">有尚未儲存的變更</span>
     </div>
 
@@ -105,6 +104,8 @@
       v-model="cropDialogVisible"
       :config-id="cropRow?.id"
       :spec="cropRow?.image_spec"
+      :file="cropRow?._file"
+      :params="cropRow?._crop"
       @cropped="handleCropped"
     />
   </div>
@@ -120,15 +121,19 @@ Description: 系統環境設定的可複用編輯區塊，見 README 17.4。只�
 版面——核心系統設定頁（SystemConfigList.vue）用它拼出橫向分頁，外掛
 設定畫面（見 README 6.10）也直接掛一個實例、換一個 module 就能用同一套
 型別渲染／驗證邏輯，不用為外掛另外刻一份表單。
+Modified: Callum 2026-12-29 圖片不再選了就生效，和其他欄位一樣按「儲存」才套用；加「重設」。
 ***************************************** */
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { authFetch } from '../stores/auth';
+import { authFetch, fetchSiteCode } from '../stores/auth';
 import ImageCropDialog from './ImageCropDialog.vue';
+import LoadErrorAlert from '../pages/guest/components/LoadErrorAlert.vue';
 
 const props = defineProps({
   module: { type: String, required: true },
+  emptyText: { type: String, default: '此模組尚無設定項' }, // 沒有任何設定項時的說明
+  exclude: { type: Array, default: () => [] }, // 不在這裡顯示的 cfg_name(別處已經有操作入口)
 });
 
 const items = ref([]);
@@ -136,8 +141,13 @@ const loading = ref(false);
 const loadError = ref('');
 const saving = ref(false);
 
-// 句子型的設定(Callum 2026-12-28)：念起來就知道在設什麼。鍵是「模組.代碼」；沒列在這裡的照 cfg_title 顯示。
-const SENTENCES = {
+// 畫面上自訂的欄位文字(Callum 2026-12-29)：名稱、前後接的字(念起來就知道在設什麼)、說明。
+// 鍵是「模組.代碼」；沒列在這裡的照 cfg_title 顯示。
+const FIELD_TEXT = {
+  'site_basic.site_status': {
+    label: '網站狀態',
+    hint: '選「維護中」時，前臺網頁會改顯示維護頁；子站後臺和公司入口仍可正常使用。',
+  },
   'guest.leave_remind_minutes': {
     label: '離場提醒',
     before: '離場前',
@@ -147,14 +157,14 @@ const SENTENCES = {
   },
 };
 
-function sentenceOf(row) {
-  return SENTENCES[`${props.module}.${row.cfg_name}`];
+function textOf(row) {
+  return FIELD_TEXT[`${props.module}.${row.cfg_name}`];
 }
 
 function optionLabel(opt) {
-  // enum 的 label 就是值本身，dic 的 label 是字典的中文名稱；兩者相同時
-  // 只顯示一次，避免「啟用中（啟用中）」這種重複文字。
-  return opt.value === opt.label ? opt.label : `${opt.label}（${opt.value}）`;
+  // enum 的 label 就是值本身，dic 的 label 是字典的中文名稱；只顯示 label，
+  // 字典代碼(例如 1、0)是程式用的，不給使用者看。
+  return opt.label;
 }
 
 // cfg_option 在 string/textarea/int 是最大長度、float 是小數位數，
@@ -206,6 +216,7 @@ function pickerFormat(row) {
 async function loadConfigs() {
   loading.value = true;
   loadError.value = '';
+  items.value.forEach(clearPendingImage);
 
   try {
     const res = await authFetch(`/api/system-configs?module=${encodeURIComponent(props.module)}`);
@@ -221,12 +232,16 @@ async function loadConfigs() {
     // SystemConfigController::present），不把已存的密碼／金鑰明文吐回
     // 前端；has_value 讓輸入欄位顯示「已設定」提示，使用者留白送出＝不更動
     // 既有值，不是把它清空（見 handleSaveAll 過濾邏輯）。
-    items.value = body.data.items.map((item) => {
+    items.value = body.data.items.filter((item) => !props.exclude.includes(item.cfg_name)).map((item) => {
       const row = { ...item, _value: isSelectType(item, true) ? parseMultiValue(item.cfg_value) : (item.cfg_value ?? '') };
       row._saved = comparableValue(row);
+      row._savedValue = copyValue(row._value); // 「重設」要還原成這個值
+      Object.assign(row, { _file: null, _crop: null, _preview: '' }); // 圖片暫存：選的檔案、裁切參數、預覽網址
 
       return row;
     });
+  } catch {
+    loadError.value = '載入設定失敗，請確認網路後重試';
   } finally {
     loading.value = false;
   }
@@ -248,13 +263,30 @@ function comparableValue(row) {
   return serializeValue(row);
 }
 
-// 圖片是上傳當下就生效，不算未儲存；密碼留白代表不更改。
+const copyValue = (value) => (Array.isArray(value) ? [...value] : value);
+const hasPendingImage = (row) => Boolean(row._file || row._crop);
+
+// 丟掉還沒儲存的圖片；檔案預覽用的 blob 網址要收回。
+function clearPendingImage(row) {
+  if (row._preview?.startsWith('blob:')) URL.revokeObjectURL(row._preview);
+  Object.assign(row, { _file: null, _crop: null, _preview: '' });
+}
+
+// 密碼留白代表不更改。
 const isDirty = computed(() => items.value.some((row) => {
-  if (row.cfg_type === 'image') return false;
+  if (row.cfg_type === 'image') return hasPendingImage(row);
   if (row.cfg_type === 'password') return Boolean(row._value);
 
   return comparableValue(row) !== row._saved;
 }));
+
+// 重設：回到上次儲存的內容，不重新向後端讀取。
+function handleReset() {
+  for (const row of items.value) {
+    if (row.cfg_type === 'image') clearPendingImage(row);
+    else row._value = copyValue(row._savedValue);
+  }
+}
 
 // 沒改過直接放行；改過就問，回傳 true 代表可以丟掉。
 async function confirmDiscard() {
@@ -273,10 +305,6 @@ async function confirmDiscard() {
   }
 }
 
-async function handleReload() {
-  if (await confirmDiscard()) await loadConfigs();
-}
-
 // 重新整理網頁、關閉分頁時由瀏覽器跳出提醒(文字由瀏覽器決定)。
 function handleBeforeUnload(event) {
   if (!isDirty.value) return;
@@ -285,12 +313,14 @@ function handleBeforeUnload(event) {
 }
 
 onMounted(() => window.addEventListener('beforeunload', handleBeforeUnload));
-onBeforeUnmount(() => window.removeEventListener('beforeunload', handleBeforeUnload));
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload);
+  items.value.forEach(clearPendingImage);
+});
 
 defineExpose({ confirmDiscard });
 
-// image 類型的上傳與裁切各自即時生效（見下方 triggerUpload/openCropDialog），
-// 不透過這裡的整批儲存，也沒有可以送出的 _value 文字，一律排除。
+// image 類型：選檔後只在畫面預覽，按「儲存」才上傳。
 const uploadInputRef = ref(null);
 let uploadTargetRow = null;
 
@@ -300,7 +330,19 @@ function triggerUpload(row) {
   uploadInputRef.value.click();
 }
 
-async function onFileSelected(event) {
+// 後端上傳時才會檢查格式與大小；這裡先照同一份規格擋掉，免得按了儲存才知道。
+const IMAGE_MIMES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+
+function imageFileProblem(file, spec) {
+  const formats = spec?.allowed_formats ?? Object.keys(IMAGE_MIMES);
+
+  if (!formats.some((format) => IMAGE_MIMES[format] === file.type)) return `只能上傳 ${formats.join('／').toUpperCase()} 圖片`;
+  if (spec?.max_kb && file.size > spec.max_kb * 1024) return `圖片太大，上限 ${spec.max_kb} KB`;
+
+  return '';
+}
+
+function onFileSelected(event) {
   const file = event.target.files[0];
   const row = uploadTargetRow;
 
@@ -308,36 +350,71 @@ async function onFileSelected(event) {
     return;
   }
 
-  row._uploading = true;
+  const problem = imageFileProblem(file, row.image_spec);
 
+  if (problem) {
+    ElMessage.error(problem);
+
+    return;
+  }
+
+  clearPendingImage(row);
+  row._file = file;
+  row._preview = URL.createObjectURL(file);
+}
+
+function applyImage(row, data) {
+  row.cfg_value = data.cfg_value;
+  row.has_value = true;
+  if (data.image_spec) row.image_spec = data.image_spec;
+}
+
+// 先上傳新檔案，再套用裁切；哪一步失敗就保留那一步，下次按儲存再試。
+async function saveImage(row) {
   try {
-    const formData = new FormData();
-    formData.append('image', file);
+    if (row._file) {
+      const formData = new FormData();
+      formData.append('image', row._file);
 
-    // 不手動帶 Content-Type：交給瀏覽器自己補上 multipart 的 boundary
-    // 參數，手動設定反而會漏掉 boundary 導致後端解析不到檔案。
-    const res = await authFetch(`/api/system-configs/${row.id}/image`, {
-      method: 'POST',
-      body: formData,
-    });
-    const body = await res.json();
+      // 不手動帶 Content-Type：交給瀏覽器自己補上 multipart 的 boundary
+      // 參數，手動設定反而會漏掉 boundary 導致後端解析不到檔案。
+      const res = await authFetch(`/api/system-configs/${row.id}/image`, { method: 'POST', body: formData });
+      const body = await res.json();
 
-    if (!body.status) {
-      ElMessage.error(body.error_message || '上傳失敗');
+      if (!body.status) {
+        ElMessage.error(`${row.cfg_title}上傳失敗：${body.error_message || '請稍後再試'}`);
 
-      return;
+        return false;
+      }
+
+      applyImage(row, body.data);
+      row._file = null;
     }
 
-    row.cfg_value = body.data.cfg_value;
-    row.has_value = true;
+    if (row._crop) {
+      const res = await authFetch(`/api/system-configs/${row.id}/image/crop`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(row._crop),
+      });
+      const body = await res.json();
 
-    if (body.data.image_spec) {
-      row.image_spec = body.data.image_spec;
+      if (!body.status) {
+        ElMessage.error(`${row.cfg_title}裁切失敗：${body.error_message || '請稍後再試'}`);
+
+        return false;
+      }
+
+      applyImage(row, body.data);
     }
 
-    ElMessage.success('已上傳並依設定規格自動產生圖片');
-  } finally {
-    row._uploading = false;
+    clearPendingImage(row);
+
+    return true;
+  } catch {
+    ElMessage.error(`${row.cfg_title}儲存失敗，請稍後再試`);
+
+    return false;
   }
 }
 
@@ -366,15 +443,21 @@ function openCropDialog(row) {
   cropDialogVisible.value = true;
 }
 
-function handleCropped(newValue, newSpec) {
-  if (cropRow.value) {
-    cropRow.value.cfg_value = newValue;
-    cropRow.value.has_value = true;
+function handleCropped(params, previewUrl) {
+  const row = cropRow.value;
 
-    if (newSpec) {
-      cropRow.value.image_spec = newSpec;
-    }
+  if (!row) {
+    return;
   }
+
+  row._crop = params;
+
+  if (previewUrl) {
+    if (row._preview.startsWith('blob:')) URL.revokeObjectURL(row._preview);
+    row._preview = previewUrl;
+  }
+
+  ElMessage.info('已套用裁切，按「儲存」後生效');
 }
 
 // 這個模組自己的整批儲存，不影響其他分頁／其他外掛的設定模組，見上方
@@ -385,48 +468,61 @@ async function handleSaveAll() {
   try {
     // password 類型留白＝不更改（見 SystemConfigService::updateValue），
     // 直接不送出這幾筆，避免後端收到空字串又要判斷「是不是真的要改」；
-    // image 類型完全不透過這裡送出，見上方 triggerUpload/openCropDialog。
+    // image 類型不走整批儲存，見下面的 saveImage。
     const toSave = items.value
       .filter((row) => row.cfg_type !== 'image')
       .filter((row) => row.cfg_type !== 'password' || row._value !== '');
     const requestItems = toSave.map((row) => ({ id: row.id, value: serializeValue(row) }));
+    const images = items.value.filter((row) => row.cfg_type === 'image' && hasPendingImage(row));
     // 以送出當下的內容當「已儲存」：等回應的期間又改的，仍算未儲存。
-    const sent = new Map(toSave.map((row) => [row.id, comparableValue(row)]));
+    const sent = new Map(toSave.map((row) => [row.id, { saved: comparableValue(row), value: copyValue(row._value) }]));
 
-    if (requestItems.length === 0) {
+    if (requestItems.length === 0 && images.length === 0) {
       ElMessage.info('沒有變更需要儲存');
 
       return;
     }
 
-    const res = await authFetch('/api/system-configs/batch', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: requestItems }),
-    });
-    const body = await res.json();
+    if (requestItems.length) {
+      const res = await authFetch('/api/system-configs/batch', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: requestItems }),
+      });
+      const body = await res.json();
 
-    if (!body.status) {
-      ElMessage.error(body.error_message || '儲存失敗');
+      if (!body.status) {
+        ElMessage.error(body.error_message || '儲存失敗');
 
-      return;
-    }
+        return;
+      }
 
-    const byId = new Map(body.data.items.map((item) => [item.id, item]));
+      const byId = new Map(body.data.items.map((item) => [item.id, item]));
 
-    for (const row of items.value) {
-      if (byId.has(row.id)) {
-        const updated = byId.get(row.id);
+      for (const row of items.value) {
+        if (byId.has(row.id)) {
+          const updated = byId.get(row.id);
 
-        row.cfg_value = updated.cfg_value;
-        row.has_value = updated.has_value;
-        row._saved = sent.get(row.id);
-        // 密碼存好就清空輸入欄位(留白＝不更改)。
-        if (row.cfg_type === 'password') row._value = '';
+          row.cfg_value = updated.cfg_value;
+          row.has_value = updated.has_value;
+          row._saved = sent.get(row.id).saved;
+          row._savedValue = sent.get(row.id).value;
+          // 密碼存好就清空輸入欄位(留白＝不更改)。
+          if (row.cfg_type === 'password') row._value = row._savedValue = '';
+        }
       }
     }
 
-    ElMessage.success('已儲存');
+    let allSaved = true;
+
+    for (const row of images) {
+      if (!(await saveImage(row))) allSaved = false;
+    }
+
+    // 頁面設定存完就把站名、主題色、Logo、頁尾套到目前畫面，不用重新整理網頁。
+    if (props.module === 'site_basic') await fetchSiteCode();
+
+    if (allSaved) ElMessage.success('已儲存');
   } finally {
     saving.value = false;
   }
@@ -510,6 +606,11 @@ onMounted(loadConfigs);
 .config-editor__image-actions {
   display: flex;
   gap: 8px;
+}
+
+.config-editor__pending {
+  font-size: 12px;
+  color: var(--el-color-warning);
 }
 
 .config-editor__image-preview {

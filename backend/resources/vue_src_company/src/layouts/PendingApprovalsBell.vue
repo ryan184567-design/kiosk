@@ -11,7 +11,7 @@
     @after-leave="open = false"
   >
     <template #reference>
-      <!-- 按鈕外觀沿用 AdminLayout 的 .layout__icon-btn、.layout__badge（那邊是全域樣式）。 -->
+      <!-- 按鈕外觀沿用 AdminLayout 的 .layout__icon-btn、.layout__badge(那邊是全域樣式)。 -->
       <button type="button" class="layout__icon-btn layout__bell" :aria-label="buttonLabel" :title="buttonLabel" aria-haspopup="dialog" :aria-expanded="open">
         <LineIcon name="bell-fill" />
         <span v-if="enabled && pendingApprovals > 0" class="layout__badge">{{ badge }}</span>
@@ -53,7 +53,7 @@
         </ul>
       </div>
       <button v-if="enabled" type="button" class="bell__foot" @click="openAll">
-        查看全部待審核<i class="fa-solid fa-arrow-right bell__foot-icon" aria-hidden="true"></i>
+        檢視全部待審核<i class="fa-solid fa-arrow-right bell__foot-icon" aria-hidden="true"></i>
       </button>
     </div>
   </el-popover>
@@ -65,9 +65,9 @@ Author: Callum
 Date: 2026-11-26
 Description: 右上角的通知鈴鐺：紅色數字是待審核預約的筆數，點了展開最新幾筆待審核，再點一筆或「查看全部」前往訪客審核。
 ***************************************** */
-// 鈴鐺的數字是「還沒處理的筆數」（審核完才會變少），不是「還沒看過的通知」：後端沒有通知資料表，也沒有已讀／未讀的 API。
-// 面板每次打開才查（不跟著每分鐘的數字一起查），依申請時間由新到舊列出全部(面板最高為螢幕的 80%，超過就在面板內捲動，不顯示捲軸)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
-// 點一筆＝前往審核頁並選取它（網址帶 ?tab=pending&id=…，審核頁的處理見 ApprovalList 的 takeRouteRequest）。
+// 鈴鐺的數字是「還沒處理的筆數」(審核完才會變少)，不是「還沒看過的通知」：後端沒有通知資料表，也沒有已讀／未讀的 API。
+// 面板每次打開才查(不跟著每分鐘的數字一起查)，依申請時間由新到舊列出全部(面板最高為螢幕的 80%，超過就在面板內捲動，不顯示捲軸)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
+// 點一筆＝前往審核頁並選取它(網址帶 ?tab=pending&id=…，審核頁的處理見 ApprovalList 的 takeRouteRequest)。
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { fetchApprovalList } from '../api/guest';
@@ -76,9 +76,9 @@ import { formatClock, formatDate, formatTimeAgo, formatVisitSlot } from '../page
 import { pendingApprovals, setPendingApprovals } from '../stores/pendingApprovals';
 import LineIcon from '../pages/guest/components/LineIcon.vue';
 const props = defineProps({
-  // 選單裡有沒有「訪客審核」（沒有權限或模組未開通就沒有）；沒有時面板只顯示「目前沒有通知」。
+  // 選單裡有沒有「訪客審核」(沒有權限或模組未開通就沒有)；沒有時面板只顯示「目前沒有通知」。
   enabled: { type: Boolean, default: false },
-  // 訪客審核頁的路徑（對應後端 module.json 的選單 path）。
+  // 訪客審核頁的路徑(對應後端 module.json 的選單 path)。
   approvalsPath: { type: String, required: true },
 });
 const EDITED_STATUS = 1; // 修改待審核
@@ -93,19 +93,19 @@ const error = ref('');
 const badge = computed(() => (pendingApprovals.value > 99 ? '99+' : String(pendingApprovals.value)));
 const buttonLabel = computed(() => {
   if(!props.enabled) return '通知';
-  return pendingApprovals.value > 0 ? `${pendingApprovals.value} 筆待審核預約，點選查看` : '待審核預約';
+  return pendingApprovals.value > 0 ? `${pendingApprovals.value} 筆待審核預約，點選檢視` : '待審核預約';
 });
 function isEdited(item){
   return item.reservation_status === EDITED_STATUS;
 }
 function guestName(item){
-  const name = item.guests?.[0]?.name || '（未填姓名）';
+  const name = item.guests?.[0]?.name || '(未填姓名)';
   const count = item.guest_count ?? item.guests?.length ?? 1;
   return count > 1 ? `${name} 等 ${count} 人` : name;
 }
-// 公司端口的受訪公司一定是自己，所以箭頭後面顯示受訪人（管理後臺的鈴鐺顯示的是受訪公司）。
+// 公司端口的受訪公司一定是自己，所以箭頭後面顯示受訪人(管理後臺的鈴鐺顯示的是受訪公司)。
 function hostName(item){
-  return item.host_name || '（未填受訪人）';
+  return item.host_name || '(未填受訪人)';
 }
 // 連續開關面板時，只採用最後一次查詢的結果。
 let loadSeq = 0;
@@ -151,18 +151,15 @@ function openAll(){
   overflow: hidden;
   border-radius: 10px;
 }
-/* 開合動畫：由上往下展開、往上收回（Element Plus 預設只是淡入淡出）。用 clip-path 慢慢露出面板，內容不會被壓扁；
+/* 開合動畫：由上往下展開、往上收回(Element Plus 預設只是淡入淡出)。用 clip-path 慢慢露出面板，內容不會被壓扁；
    左右與下方留 -24px，陰影才不會被裁掉。 */
-.bell-pop.bell-unfold-enter-active,
-.bell-pop.bell-unfold-leave-active{
+.bell-pop.bell-unfold-enter-active,.bell-pop.bell-unfold-leave-active{
   transition: clip-path var(--app-transition-duration) var(--app-transition-timing);
 }
-.bell-pop.bell-unfold-enter-from,
-.bell-pop.bell-unfold-leave-to{
+.bell-pop.bell-unfold-enter-from,.bell-pop.bell-unfold-leave-to{
   clip-path: inset(0 -24px 100% -24px);
 }
-.bell-pop.bell-unfold-enter-to,
-.bell-pop.bell-unfold-leave-from{
+.bell-pop.bell-unfold-enter-to,.bell-pop.bell-unfold-leave-from{
   clip-path: inset(0 -24px -24px -24px);
 }
 .bell{
@@ -200,8 +197,7 @@ function openAll(){
 .bell__body::-webkit-scrollbar{
   display: none;
 }
-.bell__empty,
-.bell__error{
+.bell__empty,.bell__error{
   display: flex;
   flex-wrap: wrap;
   gap: 4px 8px;
@@ -242,12 +238,11 @@ function openAll(){
   border: 0;
   transition: background-color var(--app-transition-duration) var(--app-transition-timing);
 }
-.bell__item:hover,
-.bell__item:focus-visible{
+.bell__item:hover,.bell__item:focus-visible{
   background: #f5f7fb;
   outline: none;
 }
-/* 左邊的狀態圖示：待審核用沙漏、修改待審核用編輯圖示，顏色都取警示色（跟列表的狀態標籤同一色系）。 */
+/* 左邊的狀態圖示：待審核用沙漏、修改待審核用編輯圖示，顏色都取警示色(跟列表的狀態標籤同一色系)。 */
 .bell__mark{
   display: inline-flex;
   flex: none;
@@ -318,8 +313,7 @@ function openAll(){
   border-top: 1px solid #eef0f4;
   transition: background-color var(--app-transition-duration) var(--app-transition-timing);
 }
-.bell__foot:hover,
-.bell__foot:focus-visible{
+.bell__foot:hover,.bell__foot:focus-visible{
   background: #f5f7fb;
   outline: none;
 }

@@ -4,7 +4,6 @@
     class="rsv-dialog"
     width="860px"
     :show-close="false"
-    :close-on-click-modal="false"
     @update:model-value="emit('update:modelValue', $event)"
     @open="loadDetail"
   >
@@ -28,7 +27,7 @@
             <el-tag :type="status.type" class="rvd__status">{{ status.label }}</el-tag>
           </h3>
           <dl class="rvd__list">
-            <div><dt>預約單號</dt><dd>{{ detail.reservation_id }}</dd></div>
+            <div><dt>預約單號</dt><dd><CopyableNo v-if="detail.reservation_id" :value="detail.reservation_id" /></dd></div>
             <div><dt>預約事由</dt><dd>{{ reasonLabel(detail.visit_reason) }}</dd></div>
             <div><dt>預約日期</dt><dd>{{ formatDateWithWeekday(detail.visit_date) }}</dd></div>
             <div><dt>預約時段</dt><dd>{{ detail.visit_start_time }} – {{ detail.visit_end_time }}</dd></div>
@@ -94,6 +93,7 @@ Date: 2026-11-20
 Description: 預約「檢視」對話框（唯讀），開啟時用 GET /api/guest/applies/{id} 取得單筆詳細資料。
 ***************************************** */
 import { computed, ref } from 'vue';
+import CopyableNo from '../../../components/CopyableNo.vue';
 import { fetchReservationDetail } from '../../../api/guest';
 import { RESERVATION_STATUS } from '../constants';
 import { formatDateWithWeekday } from '../format';

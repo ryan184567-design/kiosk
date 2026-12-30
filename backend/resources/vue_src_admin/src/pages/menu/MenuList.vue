@@ -2,29 +2,23 @@
   <div class="menu-list">
     <section class="ds__card">
       <div class="ds__toolbar">
-        <el-select v-model="selectedPortalId" class="ds__select menu-list__portal" aria-label="端口" @change="loadMenus">
-          <el-option v-for="p in portals" :key="p.id" :label="`${p.name}（${p.portal_key}）`" :value="p.id" />
+        <el-select v-model="selectedPortalId" class="ds__select menu-list__portal" aria-label="入口" @change="loadMenus">
+          <el-option v-for="p in portals" :key="p.id" :label="`${p.name}(${p.portal_key})`" :value="p.id" />
         </el-select>
-        <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：標題／識別碼／路徑" clearable>
+        <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：名稱／識別碼／路徑" clearable>
           <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
         </el-input>
         <div class="ds__actions menu-list__actions">
           <el-button @click="toggleExpand(true)">全部展開</el-button>
           <el-button @click="toggleExpand(false)">全部收合</el-button>
-          <el-button :loading="loading" @click="loadMenus">
-            <i v-if="!loading" class="fa-solid fa-rotate ds__icon" aria-hidden="true"></i>重新整理
-          </el-button>
-          <el-button @click="openCreate('group')">
-            <i class="fa-solid fa-folder-plus ds__icon" aria-hidden="true"></i>新增分組選單
-          </el-button>
-          <el-button type="primary" @click="openCreate('function')">
-            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增功能選單
+          <el-button type="primary" @click="openCreate">
+            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增選單
           </el-button>
         </div>
       </div>
 
-      <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadMenus" />
-      <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>選單固定兩層：第一層可以是<strong>功能選單</strong>（直接點選開頁）或<strong>分組選單</strong>（只用來展開第二層，側邊欄看不看得到由子選單決定）。拖曳可調整順序或改掛父節點；已有子節點的項目不能掛到別的節點底下，子節點底下也不能再掛子節點。</p>
+      <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadPage" />
+      <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>選單最多兩層。拖曳可以調整順序，或移到別的上層選單底下。</p>
 
       <el-tree
         v-if="visibleTree.length"
@@ -67,7 +61,7 @@
               <el-tag v-if="data.login_only" size="small" round type="warning" effect="plain">僅需登入</el-tag>
               <el-tooltip
                 v-if="isHiddenLeaf(data)"
-                content="此節點沒有模組代碼也沒有權限碼，又不是分組父節點，依權限過濾規則（7.3）側邊欄一律不顯示；請改成分組選單（掛上子選單）或補上功能權限來源。"
+                content="沒有子選單，也沒有設定所屬功能或權限碼，所以側邊欄不會顯示。"
                 placement="top"
               >
                 <el-tag size="small" round type="danger">側邊欄不顯示</el-tag>
@@ -91,64 +85,45 @@
         </template>
       </el-tree>
       <el-empty
-        v-else-if="!loading"
-        description="目前端口尚無任何選單——第一層可放「功能選單」（綁模組、有實際頁面），或「分組選單」（無功能，只用來展開第二層）"
+        v-else-if="!loading && !loadError"
+        description="這個入口還沒有選單，請按「新增選單」建立。"
       />
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '編輯選單' : '新增選單'" width="640px">
+    <el-dialog v-model="dialogVisible" :before-close="confirmClose" :title="editing ? '編輯選單' : '新增選單'" width="640px">
       <el-form label-width="110px">
-        <el-form-item label="節點類型">
-          <el-radio-group v-model="nodeKind" :disabled="!!editing && editing.parent_id !== null">
-            <el-radio value="function">功能選單（有實際頁面）</el-radio>
-            <el-radio value="group">分組選單（僅展開第二層）</el-radio>
+        <el-form-item label="類型">
+          <el-radio-group v-model="nodeKind">
+            <el-radio value="function">功能選單(開啟頁面)</el-radio>
+            <el-radio value="group" :disabled="!!form.parent_id">分組選單(收納子選單)</el-radio>
           </el-radio-group>
-          <div v-if="nodeKind === 'group'" class="menu-form__hint">
-            分組選單不綁定任何功能，module_code／permission_code／路徑／開啟方式一律留空；側邊欄上它會以可展開的子選單呈現，可見性由底下第二層子選單決定（子選單有人看得到，它就會出現）。
-          </div>
+          <div v-if="form.parent_id && nodeKind === 'function'" class="menu-form__hint menu-form__hint--block">分組選單只能放在第一層。</div>
+          <div v-if="nodeKind === 'group'" class="menu-form__hint menu-form__hint--block">分組本身不能點選，底下有看得到的子選單時才會出現。</div>
         </el-form-item>
-        <el-form-item label="識別碼">
-          <el-input v-model="form.key" placeholder="同端口內不可重複，例如 system_group" />
-        </el-form-item>
-        <el-form-item label="標題">
-          <el-input v-model="form.title" placeholder="側邊欄顯示的文字" />
+        <el-form-item label="名稱">
+          <el-input v-model="form.title" placeholder="顯示在側邊欄的文字" />
         </el-form-item>
         <el-form-item label="副標題">
-          <el-input v-model="form.subtitle" placeholder="可省略" />
+          <el-input v-model="form.subtitle" placeholder="可不填" />
         </el-form-item>
-        <el-form-item label="父節點">
+        <el-form-item label="識別碼">
+          <el-input v-model="form.key" placeholder="英文代碼，不可重複" />
+        </el-form-item>
+        <el-form-item v-if="nodeKind === 'function' || form.parent_id" label="上層選單">
           <el-select
             v-model="form.parent_id"
             clearable
             style="width: 100%"
-            placeholder="無（頂層節點）"
+            placeholder="無(放在第一層)"
             :disabled="!!editing && editingHasChildren"
           >
             <el-option v-for="m in parentOptions" :key="m.id" :label="m.title" :value="m.id" />
           </el-select>
-          <div v-if="editing && editingHasChildren" class="menu-form__hint">此節點底下已有子選單，只能維持頂層。</div>
+          <div v-if="editing && editingHasChildren" class="menu-form__hint menu-form__hint--block">底下已有子選單，只能放在第一層。</div>
         </el-form-item>
         <template v-if="nodeKind === 'function'">
-          <el-form-item label="模組代碼">
-            <el-select
-              v-model="form.module_code"
-              clearable
-              filterable
-              style="width: 100%"
-              placeholder="請選擇已登記的模組（未登記會被拒絕）"
-            >
-              <el-option v-for="m in modules" :key="m.code" :label="`${m.name}（${m.code}）`" :value="m.code" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="額外權限碼">
-            <el-input v-model="form.permission_code" :disabled="form.login_only" placeholder="可省略；module_code 與權限碼擇一填寫，都不填此節點不會顯示" />
-          </el-form-item>
-          <el-form-item label="僅需登入即可見">
-            <el-switch v-model="form.login_only" />
-            <span class="menu-form__hint">開啟後跳過模組代碼／權限碼判斷，只要登入這個端口就看得到（例如儀表板）</span>
-          </el-form-item>
-          <el-form-item label="前端路徑">
-            <el-input v-model="form.path" placeholder="例如 /admin/users" />
+          <el-form-item label="頁面網址">
+            <el-input v-model="form.path" placeholder="例如 /users" />
           </el-form-item>
           <el-form-item label="開啟方式">
             <el-radio-group v-model="form.target">
@@ -156,25 +131,35 @@
               <el-radio value="_blank">新視窗</el-radio>
             </el-radio-group>
           </el-form-item>
+          <el-form-item label="登入就能看">
+            <el-switch v-model="form.login_only" />
+            <span class="menu-form__hint">不檢查權限，例如儀表板</span>
+          </el-form-item>
+          <template v-if="!form.login_only">
+            <el-form-item label="所屬功能">
+              <el-select v-model="form.module_code" clearable filterable style="width: 100%" placeholder="請選擇">
+                <el-option v-for="m in modules" :key="m.code" :label="`${m.name}(${m.code})`" :value="m.code" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="權限碼">
+              <el-input v-model="form.permission_code" placeholder="可不填" />
+              <div class="menu-form__hint menu-form__hint--block">有權限的人才看得到；「所屬功能」和「權限碼」至少填一個。</div>
+            </el-form-item>
+          </template>
         </template>
         <el-form-item label="圖示">
-          <el-select v-model="form.icon" filterable allow-create clearable default-first-option style="width: 100%" placeholder="可省略；可直接輸入 Element Plus 圖示名稱">
+          <el-select v-model="form.icon" filterable allow-create clearable default-first-option style="width: 100%" placeholder="可不填">
             <el-option v-for="name in COMMON_ICONS" :key="name" :label="name" :value="name" />
           </el-select>
         </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="form.sort" />
+          <span class="menu-form__hint">數字越小越前面</span>
         </el-form-item>
         <el-form-item label="啟用">
           <el-switch v-model="form.is_enabled" />
         </el-form-item>
       </el-form>
-      <el-alert
-        title="可見性判斷：module_code 對應頁面被 permission:sync-web 掃到的權限碼，加上額外權限碼（若有填），使用者持有其中任一個即可看到此節點；分組選單的可見性則由其子選單決定。"
-        type="info"
-        :closable="false"
-        style="margin-bottom: 16px"
-      />
       <el-alert v-if="formError" :title="formError" type="error" :closable="false" style="margin-bottom: 16px" />
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -189,13 +174,15 @@
 File: MenuList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-09-13
-Description: 選單管理頁面（列表、新增、編輯、刪除、拖曳排序），見 README 7.3。
-支援切換端口管理各端口自己的選單（含後臺自己的 admin 端口，見
-AdminLayout.vue 已改成從這裡讀出的資料動態渲染側邊欄），選單固定兩層、
-可拖曳調整排序與父子關係、可設定開啟方式（目前視窗／新視窗）。
-節點分「功能選單」（綁 module_code／permission_code，有實際頁面）與
-「分組選單」（無功能、只用來展開第二層；側邊欄可見性由子選單決定），
+Description: 選單管理頁面(列表、新增、編輯、刪除、拖曳排序)，見 README 7.3。
+支援切換端口管理各端口自己的選單(含後臺自己的 admin 端口，見
+AdminLayout.vue 已改成從這裡讀出的資料動態渲染側邊欄)，選單固定兩層、
+可拖曳調整排序與父子關係、可設定開啟方式(目前視窗／新視窗)。
+節點分「功能選單」(綁 module_code／permission_code，有實際頁面)與
+「分組選單」(無功能、只用來展開第二層；側邊欄可見性由子選單決定)，
 列表上會標示每個節點的側邊欄可見性狀態，避免「建了第一層卻看不到」的困惑。
+Modified: Callum 2026-12-29 新增按鈕合併成一顆、有父節點時固定為功能選單、拿掉「重新整理」；
+新增／編輯視窗的欄位名稱與說明改成一般人看得懂的短句。
 ***************************************** */
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -204,6 +191,7 @@ import { Menu, Position } from '@element-plus/icons-vue';
 import * as Icons from '@element-plus/icons-vue';
 import { authFetch } from '../../stores/auth';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 
 const flatMenus = ref([]);
 const portals = ref([]);
@@ -215,18 +203,18 @@ const editing = ref(null);
 const saving = ref(false);
 const formError = ref('');
 const keyword = ref('');
-// 模組代碼下拉選項（GET /api/menus/modules），見 MenuController::modules。
+// 模組代碼下拉選項(GET /api/menus/modules)，見 MenuController::modules。
 const modules = ref([]);
 // 樹的展開／收合：el-tree 沒有一鍵收合的公開 API，這裡用動態
-// default-expand-all + 遞增 key 強制重建整棵樹來實現（見 toggleExpand）。
+// default-expand-all + 遞增 key 強制重建整棵樹來實現(見 toggleExpand)。
 const allExpanded = ref(true);
 const treeKey = ref(0);
-// 節點類型：function=功能選單（綁 module_code／permission_code）、
-// group=分組選單（無功能，僅用來展開第二層）。
+// 節點類型：function=功能選單(綁 module_code／permission_code)、
+// group=分組選單(無功能，僅用來展開第二層)。
 const nodeKind = ref('function');
 
-// 表單 icon 下拉的常用建議（Element Plus 圖示名稱，allow-create 可自行輸入
-// 其他名稱）；清單跟側邊欄的 iconComponent 映射共用同一個套件。
+// 表單 icon 下拉的常用建議(Element Plus 圖示名稱，allow-create 可自行輸入
+// 其他名稱)；清單跟側邊欄的 iconComponent 映射共用同一個套件。
 const COMMON_ICONS = [
   'HomeFilled', 'Menu', 'Setting', 'User', 'UserFilled', 'Lock', 'Key', 'List',
   'Grid', 'Document', 'Files', 'DataAnalysis', 'Management', 'Operation', 'Tools',
@@ -248,14 +236,14 @@ const form = reactive({
   is_enabled: true,
 });
 
-// icon 名稱 → Element Plus 圖示元件（選單管理列表與側邊欄共用同一套映射；
-// 名稱不存在或未填回 null，呼叫端不渲染 icon）。
+// icon 名稱 → Element Plus 圖示元件(選單管理列表與側邊欄共用同一套映射；
+// 名稱不存在或未填回 null，呼叫端不渲染 icon)。
 function iconComponent(name) {
   return name && Icons[name] ? Icons[name] : null;
 }
 
 // 分組節點＝module_code 與 permission_code 都沒填、也不是 login_only
-// （7.3：側邊欄可見性由子選單決定）。login_only=true 的節點（例如儀表板）
+// (7.3：側邊欄可見性由子選單決定)。login_only=true 的節點(例如儀表板)
 // 雖然也沒填 module_code/permission_code，但它是「只要登入即可見」的
 // 功能選單，不是分組——分組本身不能點選，login_only 節點是真的能點進去
 // 的頁面，兩者語意不同。
@@ -267,8 +255,8 @@ function childCount(row) {
   return flatMenus.value.filter((m) => m.parent_id === row.id).length;
 }
 
-// 「側邊欄不顯示」警示：葉節點（沒有子選單）且沒有任何權限來源。
-// MenuService::buildVisible 對這種節點一律過濾掉（7.3 的保守設計），
+// 「側邊欄不顯示」警示：葉節點(沒有子選單)且沒有任何權限來源。
+// MenuService::buildVisible 對這種節點一律過濾掉(7.3 的保守設計)，
 // 這裡明確標出來，避免「剛建好第一層、側邊欄看不到」的困惑。
 function isHiddenLeaf(row) {
   return isGroupNode(row) && childCount(row) === 0;
@@ -276,7 +264,7 @@ function isHiddenLeaf(row) {
 
 // 見 MenuController::index() 說明：後端回傳扁平清單，前端自己依 parent_id
 // 組出樹狀結構；選單固定兩層，這裡的樹只會有 1-2 層深，不用處理遞迴多層。
-// 搜尋（keyword）過濾後保留符合節點與其父鏈（子節點符合時父節點也要看得到）。
+// 搜尋(keyword)過濾後保留符合節點與其父鏈(子節點符合時父節點也要看得到)。
 const menuTree = computed(() => {
   const byId = new Map(flatMenus.value.map((m) => [m.id, { ...m, _children: [] }]));
   const roots = [];
@@ -316,7 +304,7 @@ function toggleExpand(expand) {
   treeKey.value += 1;
 }
 
-// 新增/編輯時可選的父節點：只能選頂層節點（兩層限制），編輯中不能選自己。
+// 新增/編輯時可選的父節點：只能選頂層節點(兩層限制)，編輯中不能選自己。
 const parentOptions = computed(() =>
   flatMenus.value.filter((m) => m.parent_id === null && (!editing.value || m.id !== editing.value.id))
 );
@@ -340,7 +328,7 @@ async function loadPortals() {
   }
 }
 
-// 模組代碼下拉選項（見 MenuController::modules：modules 主表啟用中的模組）。
+// 模組代碼下拉選項(見 MenuController::modules：modules 主表啟用中的模組)。
 async function loadModules() {
   const res = await authFetch('/api/menus/modules');
   const body = await res.json();
@@ -361,21 +349,24 @@ async function loadMenus() {
     const body = await res.json();
 
     if (!body.status) {
-      loadError.value = body.error_message || '載入選單列表失敗';
+      loadError.value = body.error_message || '載入選單清單失敗';
 
       return;
     }
 
     flatMenus.value = body.data.items;
+  } catch {
+    flatMenus.value = []; // 切換入口時失敗，不能留著上一個入口的清單
+    loadError.value = '載入選單清單失敗，請確認網路後重試';
   } finally {
     loading.value = false;
   }
 }
 
-// 拖曳限制（跟後端 MenuAdminService 的兩層限制保持一致，見該檔說明）：
-// - 有子節點的節點不能被拖成別人的子節點（inner 一律禁止；prev/next 若
-//   目標已經是第二層也禁止，因為結果會跟目標同一層）。
-// - inner 拖放的目標本身若已經是第二層，也一律禁止（會變成第三層）。
+// 拖曳限制(跟後端 MenuAdminService 的兩層限制保持一致，見該檔說明)：
+// - 有子節點的節點不能被拖成別人的子節點(inner 一律禁止；prev/next 若
+//   目標已經是第二層也禁止，因為結果會跟目標同一層)。
+// - inner 拖放的目標本身若已經是第二層，也一律禁止(會變成第三層)。
 function allowDrop(draggingNode, dropNode, type) {
   const draggingHasChildren = (draggingNode.data._children || []).length > 0;
 
@@ -430,9 +421,9 @@ function resetForm(parentId = null) {
   });
 }
 
-function openCreate(kind = 'function') {
+function openCreate() {
   editing.value = null;
-  nodeKind.value = kind;
+  nodeKind.value = 'function';
   resetForm();
   formError.value = '';
   dialogVisible.value = true;
@@ -440,7 +431,7 @@ function openCreate(kind = 'function') {
 
 function openCreateChild(parentRow) {
   editing.value = null;
-  // 子選單固定是功能選單（分組選單只會是第一層，兩層限制見 MenuAdminService）。
+  // 子選單固定是功能選單(分組選單只會是第一層，兩層限制見 MenuAdminService)。
   nodeKind.value = 'function';
   resetForm(parentRow.id);
   formError.value = '';
@@ -477,10 +468,15 @@ async function handleSave() {
     const method = editing.value ? 'PUT' : 'POST';
     const payload = { ...form };
 
-    // 分組選單不綁定任何功能：功能欄位一律清空送出（避免切回功能類型的
-    // 殘值被存進去）；分組選單也不需要 path/target（點不了）、login_only
-    // 對分組也沒有意義（分組本身不是頁面，不會經過 login_only 那個判斷
-    // 分支）。
+    // 下拉清空後是 undefined，不會出現在送出的 JSON，後端就保留舊值；明確送出「沒有」。
+    payload.parent_id = form.parent_id || null;
+    payload.module_code = form.module_code || '';
+    payload.icon = form.icon || '';
+
+    // 分組選單不綁定任何功能：功能欄位一律清空送出(避免切回功能類型的
+    // 殘值被存進去)；分組選單也不需要 path/target(點不了)、login_only
+    // 對分組也沒有意義(分組本身不是頁面，不會經過 login_only 那個判斷
+    // 分支)。
     if (nodeKind.value === 'group') {
       payload.module_code = '';
       payload.permission_code = '';
@@ -534,10 +530,24 @@ async function handleDelete(row) {
   await loadMenus();
 }
 
-onMounted(async () => {
-  await Promise.all([loadPortals(), loadModules()]);
+// 進頁面與「重試」共用：入口或模組清單還沒拿到就一起重抓。
+async function loadPage() {
+  loadError.value = '';
+
+  try {
+    if (!portals.value.length || !modules.value.length) await Promise.all([loadPortals(), loadModules()]);
+  } catch {
+    loadError.value = '載入選單清單失敗，請確認網路後重試';
+
+    return;
+  }
+
   await loadMenus();
-});
+}
+
+onMounted(loadPage);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialogVisible.value, () => [form, nodeKind.value], { busy: () => saving.value });
 </script>
 
 <style scoped src="../data-setting/data-setting.css"></style>
@@ -569,7 +579,7 @@ onMounted(async () => {
   padding: 4px 0;
 }
 
-/* 分組（第一層）跟功能選單（第二層）之間留一點呼吸空間，視覺上更像
+/* 分組(第一層)跟功能選單(第二層)之間留一點呼吸空間，視覺上更像
    分類清單，不是一整排密集的列表。 */
 .menu-tree :deep(.el-tree-node) {
   margin-bottom: 2px;
@@ -594,7 +604,7 @@ onMounted(async () => {
   box-shadow: 0 2px 8px rgba(64, 158, 255, 0.12);
 }
 
-/* 分組節點（第一層分類）用較深的底色＋左側強調邊條，跟第二層的功能
+/* 分組節點(第一層分類)用較深的底色＋左側強調邊條，跟第二層的功能
    選單在視覺上明確區分開，一眼就能看出誰是分類、誰是實際頁面。 */
 .menu-node--group {
   background: linear-gradient(90deg, #f5f7fa 0%, #fff 60%);
@@ -694,5 +704,11 @@ onMounted(async () => {
   font-size: 12px;
   line-height: 1.5;
   margin-top: 4px;
+}
+
+/* 說明自己佔一行，短句才不會擠到欄位旁邊。 */
+.menu-form__hint--block {
+  width: 100%;
+  margin-left: 0;
 }
 </style>

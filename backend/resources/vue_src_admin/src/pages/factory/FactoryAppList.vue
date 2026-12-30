@@ -1,7 +1,7 @@
 <template>
   <div class="factory-apps">
     <section class="ds__card">
-      <p class="ds__note">讓訪客機或廠商系統連接本站。每個 App 有自己的帳號（app_id）和密鑰（app_secret），並且只能做授權給它的事。</p>
+      <p class="ds__note">讓訪客機或廠商系統連接本站。每個 App 有自己的帳號（app_id）和金鑰（app_secret），並且只能做授權給它的事。</p>
       <div class="ds__toolbar">
         <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：名稱／app_id" clearable @keyup.enter="search" @clear="search">
           <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
@@ -49,7 +49,7 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="toggle">{{ row.status ? '停用' : '啟用' }}</el-dropdown-item>
-                    <el-dropdown-item command="reset">重設密鑰</el-dropdown-item>
+                    <el-dropdown-item command="reset">重設金鑰</el-dropdown-item>
                     <el-dropdown-item command="delete" divided><span class="factory-apps__danger">刪除</span></el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -89,7 +89,7 @@
     </section>
 
     <!-- 新增／編輯 -->
-    <el-dialog v-model="formVisible" :title="editing ? '編輯 App' : '新增 App'" width="520px">
+    <el-dialog v-model="formVisible" :before-close="confirmClose" :title="editing ? '編輯 App' : '新增 App'" width="520px">
       <el-form label-width="110px">
         <el-form-item label="名稱">
           <el-input v-model="form.name" placeholder="例如 自助訪客機 1 號" />
@@ -119,21 +119,21 @@
     </el-dialog>
 
     <!-- app_secret 只顯示一次 -->
-    <el-dialog v-model="keyVisible" title="請立即儲存密鑰" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
-      <el-alert type="warning" :closable="false" title="密鑰（app_secret）只會顯示這一次，關閉後無法再查看，遺失只能重設。" style="margin-bottom: 16px" />
+    <el-dialog v-model="keyVisible" title="請立即儲存金鑰" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
+      <el-alert type="warning" :closable="false" title="金鑰（app_secret）只會顯示這一次，關閉後無法再檢視，遺失只能重設。" style="margin-bottom: 16px" />
       <el-descriptions :column="1" border>
         <el-descriptions-item label="app_id">{{ issued.app_id }}</el-descriptions-item>
         <el-descriptions-item label="app_secret"><code>{{ issued.app_secret }}</code></el-descriptions-item>
       </el-descriptions>
       <template #footer>
-        <el-button @click="copyText(issued.app_secret)">複製密鑰</el-button>
+        <el-button @click="copyText(issued.app_secret)">複製金鑰</el-button>
         <el-checkbox v-model="keySaved" style="margin: 0 12px">我已儲存</el-checkbox>
         <el-button type="primary" :disabled="!keySaved" @click="closeKey">關閉</el-button>
       </template>
     </el-dialog>
 
     <!-- 授權 -->
-    <el-dialog v-model="scopeVisible" :title="`設定權限：${activeApp?.name || ''}`" width="640px">
+    <el-dialog v-model="scopeVisible" :before-close="confirmCloseScope" :title="`設定權限：${activeApp?.name || ''}`" width="640px">
       <p class="ds__note">勾選這個 App 可以做的事。勾「全部功能」代表整個模組，日後新增的功能也會自動包含。儲存後最多 60 秒生效。</p>
       <div v-loading="scopeLoading">
         <el-empty v-if="!scopeGroups.length && !scopeLoading" description="尚無已登記的權限，請先執行 php artisan factory:sync-scopes" />
@@ -187,6 +187,7 @@ import { createApp, deleteApp, fetchApps, fetchScopes, resetAppKey, setAppScopes
 import LineIcon from '../guest/components/LineIcon.vue';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import { describeScopes, moduleLabel, scopeLabel } from './scopeLabels';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 
 const apps = ref([]);
 const loading = ref(false);
@@ -381,7 +382,7 @@ function closeKey() {
 
 async function handleResetKey(row) {
   try {
-    await ElMessageBox.confirm(`重設後舊密鑰立即失效，該機器需更新設定才能繼續使用。確定重設「${row.name}」？`, '重設密鑰', { type: 'warning' });
+    await ElMessageBox.confirm(`重設後舊金鑰立即失效，該機器需更新設定才能繼續使用。確定重設「${row.name}」？`, '重設金鑰', { type: 'warning' });
   } catch {
     return;
   }
@@ -481,6 +482,9 @@ async function handleSaveScopes() {
 }
 
 onMounted(load);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => formVisible.value, () => form, { busy: () => saving.value });
+const confirmCloseScope = useDiscardGuard(() => scopeVisible.value, () => [...selected.value].sort(), { loading: () => scopeLoading.value, busy: () => saving.value });
 </script>
 
 <style scoped src="../data-setting/data-setting.css"></style>

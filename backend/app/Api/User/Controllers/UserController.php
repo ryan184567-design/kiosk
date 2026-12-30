@@ -76,7 +76,7 @@ class UserController extends BaseApiController
      * @api-method GET
      * @api-path /api/users/search
      * @api-tag User
-     * @api-summary 依帳號搜尋既有使用者（供加入本端口使用）
+     * @api-summary 依帳號搜尋既有使用者（供加入本入口使用）
      * @api-description
      * 查詢字串參數 `username`。找不到不算錯誤，`data.found=false`、`data.user=null`。
      * @api-portal *
@@ -121,7 +121,7 @@ class UserController extends BaseApiController
      * @api-method GET
      * @api-path /api/users/grantable-portals
      * @api-tag User
-     * @api-summary 列出目前使用者能授予「端口管理員」身份的端口
+     * @api-summary 列出目前使用者能授予「入口管理員」身份的入口
      * @api-description
      * 只回傳呼叫者實際能操作的端口子集，精準對應
      * `UserService::assertGrantWithinCeiling` 授予端口管理員身份時的判斷
@@ -158,7 +158,7 @@ class UserController extends BaseApiController
      * @api-method POST
      * @api-path /api/users
      * @api-tag User
-     * @api-summary 建立新帳號（不含端口存取）
+     * @api-summary 建立新帳號（不含入口存取）
      * @api-description
      * 這支**只建立帳號本身**，新帳號建立完全不會自動取得任何端口的存取
      * 權——「這個人是誰」（身份，帳號本身）與「這個人能做什麼」（權限，
@@ -204,7 +204,7 @@ class UserController extends BaseApiController
      * @api-method POST
      * @api-path /api/users/{user}/portal-access
      * @api-tag User
-     * @api-summary 授予／更新使用者在某個端口的存取權
+     * @api-summary 授予／更新使用者在某個入口的存取權
      * @api-description
      * 不帶 `portal_id` 時作用在目前登入端口；跨端口授權規則跟
      * `GET /api/roles` 相同。目標使用者若是超級管理員身份
@@ -257,7 +257,7 @@ class UserController extends BaseApiController
      * @api-method DELETE
      * @api-path /api/users/{user}/portal-access
      * @api-tag User
-     * @api-summary 撤銷使用者在某個端口的存取權
+     * @api-summary 撤銷使用者在某個入口的存取權
      * @api-description
      * 直接刪除該使用者在這個端口的 `user_portal_access` 紀錄，之後這個
      * 帳號無法再用這個端口登入（其他端口的存取權不受影響）。不帶

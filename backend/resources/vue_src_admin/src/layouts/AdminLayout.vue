@@ -55,7 +55,7 @@
         type="warning"
         :closable="false"
         show-icon
-        title="目前透過主站跳轉，以本機的超級管理員身份操作，請留意操作影響範圍。"
+        title="目前透過主站導向，以本機的超級管理員身份操作，請留意操作影響範圍。"
       />
       <header class="layout__header">
         <button type="button" class="layout__icon-btn" aria-label="收合或展開側邊欄" :aria-expanded="!collapsed" @click="toggleCollapsed">

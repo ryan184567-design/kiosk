@@ -20,9 +20,9 @@
       <el-table v-loading="loading" :data="pageRows" :empty-text="users.length ? '沒有符合條件的使用者' : '還沒有使用者，請按「新增使用者」建立'">
         <el-table-column prop="username" label="帳號" min-width="160" />
         <el-table-column prop="name" label="姓名" min-width="160" />
-        <el-table-column label="端口角色" min-width="200">
+        <el-table-column label="入口角色" min-width="200">
           <template #default="{ row }">
-            <el-tag v-if="row.is_portal_admin" type="warning">端口管理員</el-tag>
+            <el-tag v-if="row.is_portal_admin" type="warning">入口管理員</el-tag>
             <span v-else>{{ row.role_name || '—' }}</span>
           </template>
         </el-table-column>
@@ -47,7 +47,7 @@
       </div>
     </section>
 
-    <el-dialog v-model="grantDialogVisible" title="新增使用者" width="560px">
+    <el-dialog v-model="grantDialogVisible" :before-close="confirmCloseGrant" title="新增使用者" width="560px">
       <el-form label-width="110px">
         <el-form-item label="帳號來源">
           <el-radio-group v-model="grantMode">
@@ -86,10 +86,10 @@
 
         <el-divider />
 
-        <el-form-item label="端口角色">
+        <el-form-item label="入口角色">
           <el-radio-group v-model="accessMode">
             <el-radio value="role">指派角色</el-radio>
-            <el-radio value="admin">端口管理員</el-radio>
+            <el-radio value="admin">入口管理員</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="accessMode === 'role'" label="角色">
@@ -97,11 +97,11 @@
             <el-option v-for="r in roles" :key="r.id" :label="r.name" :value="r.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-else label="管理的端口">
+        <el-form-item v-else label="管理的入口">
           <el-checkbox-group v-model="accessForm.portal_ids">
             <el-checkbox v-for="p in grantablePortals" :key="p.id" :value="p.id">{{ p.name }}（{{ p.portal_key }}）</el-checkbox>
           </el-checkbox-group>
-          <div v-if="grantablePortals.length === 0" class="user-list__hint">沒有可授權的端口——你自己還不是任何端口的端口管理員。</div>
+          <div v-if="grantablePortals.length === 0" class="user-list__hint">沒有可授權的入口——你自己還不是任何入口的入口管理員。</div>
         </el-form-item>
       </el-form>
       <el-alert v-if="grantError" :title="grantError" type="error" :closable="false" style="margin-bottom: 16px" />
@@ -111,12 +111,12 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="editAccessVisible" title="編輯權限" width="480px">
+    <el-dialog v-model="editAccessVisible" :before-close="confirmCloseAccess" title="編輯權限" width="480px">
       <el-form label-width="110px">
-        <el-form-item label="端口角色">
+        <el-form-item label="入口角色">
           <el-radio-group v-model="accessMode">
             <el-radio value="role">指派角色</el-radio>
-            <el-radio value="admin">端口管理員</el-radio>
+            <el-radio value="admin">入口管理員</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="accessMode === 'role'" label="角色">
@@ -124,11 +124,11 @@
             <el-option v-for="r in roles" :key="r.id" :label="r.name" :value="r.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-else label="管理的端口">
+        <el-form-item v-else label="管理的入口">
           <el-checkbox-group v-model="accessForm.portal_ids">
             <el-checkbox v-for="p in grantablePortals" :key="p.id" :value="p.id">{{ p.name }}（{{ p.portal_key }}）</el-checkbox>
           </el-checkbox-group>
-          <div v-if="grantablePortals.length === 0" class="user-list__hint">沒有可授權的端口——你自己還不是任何端口的端口管理員。</div>
+          <div v-if="grantablePortals.length === 0" class="user-list__hint">沒有可授權的入口——你自己還不是任何入口的入口管理員。</div>
         </el-form-item>
       </el-form>
       <el-alert v-if="grantError" :title="grantError" type="error" :closable="false" style="margin-bottom: 16px" />
@@ -138,7 +138,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="passwordDialogVisible" title="重設密碼" width="420px">
+    <el-dialog v-model="passwordDialogVisible" :before-close="confirmClosePassword" title="重設密碼" width="420px">
       <el-form label-width="90px">
         <el-form-item label="新密碼">
           <el-input v-model="newPassword" type="password" show-password />
@@ -166,9 +166,10 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../../stores/auth';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import { PAGE_SIZE, useListPaging } from '../../components/useListPaging';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 
 const users = ref([]);
-const { keyword, page, visibleRows, pageRows } = useListPaging(users, (row) => [row.username, row.name, row.is_portal_admin ? '端口管理員' : row.role_name]);
+const { keyword, page, visibleRows, pageRows } = useListPaging(users, (row) => [row.username, row.name, row.is_portal_admin ? '入口管理員' : row.role_name]);
 const roles = ref([]);
 const identityTypes = ref([]);
 const loading = ref(false);
@@ -204,7 +205,7 @@ async function loadUsers() {
     const body = await res.json();
 
     if (!body.status) {
-      loadError.value = body.error_message || '載入使用者列表失敗';
+      loadError.value = body.error_message || '載入使用者清單失敗';
 
       return;
     }
@@ -320,7 +321,7 @@ async function grantAccess(userId) {
   }
 
   if (accessForm.portal_ids.length === 0) {
-    grantError.value = '請至少勾選一個要管理的端口';
+    grantError.value = '請至少勾選一個要管理的入口';
 
     return false;
   }
@@ -412,7 +413,7 @@ async function handleResetPassword() {
 
 async function handleRevoke(row) {
   try {
-    await ElMessageBox.confirm(`確定要撤銷「${row.username}」在此端口的存取權嗎？`, '撤銷確認', { type: 'warning' });
+    await ElMessageBox.confirm(`確定要撤銷「${row.username}」在此入口的存取權嗎？`, '撤銷確認', { type: 'warning' });
   } catch {
     return;
   }
@@ -435,6 +436,10 @@ onMounted(() => {
   loadRoles();
   loadIdentityTypes();
 });
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmCloseGrant = useDiscardGuard(() => grantDialogVisible.value, () => [newUserForm, accessForm, accessMode.value, searchUsername.value], { busy: () => granting.value });
+const confirmCloseAccess = useDiscardGuard(() => editAccessVisible.value, () => [accessForm, accessMode.value], { busy: () => granting.value });
+const confirmClosePassword = useDiscardGuard(() => passwordDialogVisible.value, () => newPassword.value, { busy: () => resettingPassword.value });
 </script>
 
 <style scoped src="../data-setting/data-setting.css"></style>

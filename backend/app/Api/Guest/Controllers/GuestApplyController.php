@@ -25,7 +25,7 @@ class GuestApplyController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/applies
      * @api-tag GuestApply
-     * @api-summary 訪客預約列表
+     * @api-summary 訪客預約清單
      * @api-description
      * 依日期、狀態與關鍵字查詢預約單，依預約日期與起始時間由新到舊排序。
      * **公司端口（company）**：只會查到登入者所屬公司（門牌）的資料，admin 端口不受限。
@@ -408,7 +408,7 @@ class GuestApplyController extends BaseApiController
      * @api-method PUT
      * @api-path /api/guest/applies/{id}/leave
      * @api-tag GuestApply
-     * @api-summary 後台訪客離場
+     * @api-summary 後臺訪客離場
      * @api-portal admin
      * @api-description
      * 後台使用離場按鈕，並將門禁卡號、速通碼、證件櫃清除

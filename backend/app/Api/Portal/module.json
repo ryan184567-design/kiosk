@@ -1,7 +1,7 @@
 {
     "code": "portal",
-    "name": "端口管理",
-    "description": "登入端口與訪客瀏覽設定",
+    "name": "入口管理",
+    "description": "登入入口與訪客瀏覽設定",
     "is_core": true,
     "sort": 8,
     "depends": [],
@@ -9,8 +9,8 @@
         {
             "portal": "admin",
             "key": "portals",
-            "title": "端口管理",
-            "subtitle": "登入端口與訪客瀏覽設定",
+            "title": "入口管理",
+            "subtitle": "登入入口與訪客瀏覽設定",
             "icon": "Switch",
             "path": "/portals",
             "permission_code": "api.portal.index",

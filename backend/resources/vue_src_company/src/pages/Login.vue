@@ -1,7 +1,7 @@
 <template>
   <div class="login">
     <el-card class="login__card">
-      <h1>公司端口登入</h1>
+      <h1>公司入口登入</h1>
       <el-form @submit.prevent="handleSubmit">
         <el-form-item label="帳號">
           <el-input v-model="username" autocomplete="username" />
@@ -61,7 +61,6 @@ async function handleSubmit() {
       throw new Error(result.message);
     }
 
-    console.log(loginResult)
     // 登入 API 提醒需要更換密碼
     if (loginResult.check === true) {
       try {

@@ -31,7 +31,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-dialog v-model="dialogVisible" :title="editing ? '編輯 API' : '新增 API'" width="520px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :before-close="confirmClose" :title="editing ? '編輯 API' : '新增 API'" width="520px">
       <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="API 名稱" prop="name">
           <el-input v-model="form.name" maxlength="200" />
@@ -69,6 +69,7 @@ import { nextTick, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { createAccessApi, deleteAccessApi, fetchAccessApis, updateAccessApi } from '../../api/access';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 const SYSTEM_NAME = 'BuildingPlus';
 const items = ref([]);
 const loading = ref(false);
@@ -155,5 +156,7 @@ async function handleDelete(row){
   await load();
 }
 onMounted(load);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialogVisible.value, () => form, { busy: () => saving.value });
 </script>
 <style scoped src="../data-setting/data-setting.css"></style>

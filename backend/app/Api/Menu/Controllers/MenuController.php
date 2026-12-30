@@ -86,7 +86,7 @@ class MenuController extends BaseApiController
      * @api-method GET
      * @api-path /api/menus/modules
      * @api-tag Menu
-     * @api-summary 列出可選的模塊代碼（供選單表單下拉）
+     * @api-summary 列出可選的模組代碼（供選單表單下拉）
      * @api-description
      * 回傳 modules 主表中啟用中的模塊（見 6.9），供選單新增／編輯表單的
      * `module_code` 下拉使用——下拉只列出已登記且啟用的模塊，避免手打
@@ -270,7 +270,7 @@ class MenuController extends BaseApiController
      * @api-method PUT
      * @api-path /api/menus/reorder
      * @api-tag Menu
-     * @api-summary 拖曳排序選單（批量更新 parent_id／sort）
+     * @api-summary 拖曳排序選單（批次更新 parent_id／sort）
      * @api-description
      * 選單管理頁面支援拖曳排序，前端只需要送「這次操作有變動的節點」，
      * 每筆帶 `id`/`parent_id`/`sort`，不用每次都攤平整棵樹送上來。包在
@@ -313,7 +313,7 @@ class MenuController extends BaseApiController
      * @api-method GET
      * @api-path /api/menus/portals
      * @api-tag Menu
-     * @api-summary 列出目前使用者可管理選單的端口（供選單管理頁面切換端口用）
+     * @api-summary 列出目前使用者可管理選單的入口（供選單管理頁面切換入口用）
      * @api-description
      * 只回傳呼叫者實際能管理選單的端口——`is_system`／`is_delegation_root`
      * 回全部已啟用端口；一般使用者只回自己是端口管理員、或在該端口持有

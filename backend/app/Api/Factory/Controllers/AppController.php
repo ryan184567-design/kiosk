@@ -27,7 +27,7 @@ class AppController extends BaseApiController
      * @api-method GET
      * @api-path /api/system/factory/apps
      * @api-tag FactoryApp
-     * @api-summary 廠商 App 列表
+     * @api-summary 廠商 App 清單
      * @api-description
      * 列出所有App 及其已授權的 scope 清單。**不會**回傳 app_secret。
      * `per_page` 傳 -1 代表不分頁，省略時預設 10。

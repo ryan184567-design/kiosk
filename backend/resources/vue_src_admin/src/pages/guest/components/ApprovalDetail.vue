@@ -4,7 +4,7 @@
       <LineIcon name="document" class="apd__glyph" />
       預約申請詳細資料
     </h3>
-    <div v-if="!row" class="apd__empty">請從左側列表選擇一筆預約，這裡會顯示詳細資料。</div>
+    <div v-if="!row" class="apd__empty">請從左側清單選擇一筆預約，這裡會顯示詳細資料。</div>
     <template v-else>
       <section class="apd__section">
         <h4 class="apd__heading">
@@ -26,7 +26,7 @@
           來訪資訊
         </h4>
         <dl class="apd__list">
-          <div class="apd__item"><dt>預約單號</dt><dd class="apd__link">{{ row.reservation_id }}</dd></div>
+          <div class="apd__item"><dt>預約單號</dt><dd class="apd__link"><CopyableNo v-if="row.reservation_id" :value="row.reservation_id" /></dd></div>
           <div class="apd__item"><dt>來訪日期</dt><dd>{{ formatDateWithWeekday(row.visit_date) }}</dd></div>
           <div class="apd__item"><dt>來訪時間</dt><dd>{{ row.visit_start_time }} – {{ row.visit_end_time }}</dd></div>
           <div class="apd__item"><dt>來訪事由</dt><dd>{{ reasonLabel(row.visit_reason) }}</dd></div>
@@ -45,7 +45,7 @@
       </section>
     </template>
     <div class="apd__footer">
-      <el-button @click="emit('back')">返回列表</el-button>
+      <el-button @click="emit('back')">返回清單</el-button>
       <el-button type="danger" plain :disabled="!canReview" :loading="busy" @click="emit('reject')">
         <LineIcon name="cross" class="apd__icon" />拒絕
       </el-button>
@@ -63,6 +63,7 @@ Date: 2026-11-19
 Description: 訪客審核頁右側的「預約申請詳細資料」面板，核准／拒絕由父層處理。
 ***************************************** */
 import { computed } from 'vue';
+import CopyableNo from '../../../components/CopyableNo.vue';
 import { PENDING_STATUSES } from '../constants';
 import { formatDateWithWeekday } from '../format';
 import { useVisitReasons } from '../useVisitReasons';

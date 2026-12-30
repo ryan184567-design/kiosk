@@ -51,11 +51,11 @@
         <el-table-column label="預約單號／進場時間" min-width="170">
           <template #default="{ row }">
             <template v-if="holderOf(row)">
-              <p class="crd__line">{{ row.reservation_id }}</p>
+              <p class="crd__line"><CopyableNo v-if="row.reservation_id" :value="row.reservation_id" /></p>
               <p class="crd__sub">{{ holderOf(row).checkInAt }}</p>
             </template>
             <!-- 查不到訪客紀錄時，使用中的卡仍顯示卡片自己記的單號 -->
-            <p v-else-if="isUsed(row) && row.reservation_id" class="crd__line">{{ row.reservation_id }}</p>
+            <p v-else-if="isUsed(row) && row.reservation_id" class="crd__line"><CopyableNo v-if="row.reservation_id" :value="row.reservation_id" /></p>
             <span v-else class="crd__sub">—</span>
           </template>
         </el-table-column>
@@ -72,7 +72,7 @@
         <el-pagination v-model:current-page="page" :page-size="PAGE_SIZE" :total="visibleCards.length" layout="prev, pager, next" />
       </div>
     </section>
-    <el-dialog v-model="addVisible" title="新增訪客卡" width="440px" :close-on-click-modal="false" @opened="cardInput?.focus()">
+    <el-dialog v-model="addVisible" :before-close="confirmCloseAdd" title="新增訪客卡" width="440px" @opened="cardInput?.focus()">
       <el-form ref="addRef" scroll-to-error :model="addForm" :rules="addRules" label-position="top" @submit.prevent="handleAdd">
         <el-form-item label="感應卡號" prop="card_number">
           <el-input ref="cardInput" v-model.trim="addForm.card_number" maxlength="10" inputmode="numeric" placeholder="1～10 位數字" @keyup.enter="handleAdd" />
@@ -88,7 +88,7 @@
         <el-button type="primary" :loading="saving" @click="handleAdd">新增</el-button>
       </template>
     </el-dialog>
-    <el-dialog v-model="editVisible" title="修改使用狀態" width="440px" :close-on-click-modal="false">
+    <el-dialog v-model="editVisible" :before-close="confirmCloseEdit" title="修改使用狀態" width="440px">
       <el-form ref="editRef" scroll-to-error :model="editForm" :rules="editRules" label-position="top" @submit.prevent="handleEdit">
         <el-form-item label="卡號">{{ editing?.card_number }}</el-form-item>
         <el-form-item label="狀態" prop="status">
@@ -118,12 +118,14 @@ Description: 門禁設定「訪客卡號設定」：訪客卡的統計、篩選�
              2026-11-30 加上持有人。2026-12-01 改用卡片 API 的 reservation_id 對照在場訪客紀錄(不用再逐筆查詳細資料)。
 ***************************************** */
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import CopyableNo from '../../components/CopyableNo.vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { createCard, deleteCard, fetchCards, updateCard } from '../../api/access';
 import { fetchVisitRecords } from '../../api/guest';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import StatCard from '../guest/components/StatCard.vue';
 import { formatClock, formatDate, todayString } from '../guest/format';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 const PAGE_SIZE = 10;
 const STATUS_USED = 1;
 const cards = ref([]);
@@ -344,6 +346,9 @@ async function handleDelete(row){
   }
 }
 onMounted(load);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmCloseAdd = useDiscardGuard(() => addVisible.value, () => addForm, { busy: () => saving.value });
+const confirmCloseEdit = useDiscardGuard(() => editVisible.value, () => editForm, { busy: () => saving.value });
 </script>
 <style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>

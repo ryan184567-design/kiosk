@@ -169,7 +169,7 @@ const buttonLabel = computed(() => {
   if(overdueItems.value.length > 0) parts.push(`${overdueItems.value.length} 筆訪客已超時`);
   if(endingItems.value.length > 0) parts.push(`${endingItems.value.length} 筆訪客時間即將結束`);
   if(pendingApprovals.value > 0) parts.push(`${pendingApprovals.value} 筆待審核預約`);
-  return parts.length ? `${parts.join('、')}，點選查看` : '通知中心';
+  return parts.length ? `${parts.join('、')}，點選檢視` : '通知中心';
 });
 function isEdited(item){
   return item.reservation_status === EDITED_STATUS;
