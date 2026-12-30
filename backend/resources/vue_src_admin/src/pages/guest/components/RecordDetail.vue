@@ -6,7 +6,7 @@
         <LineIcon name="cross" />
       </button>
     </div>
-    <div v-if="!row" class="rcd__empty">請從左側列表選擇一筆訪客記錄，這裡會顯示詳細資料。</div>
+    <div v-if="!row" class="rcd__empty">請從左側清單選擇一筆訪客記錄，這裡會顯示詳細資料。</div>
     <template v-else>
       <div class="rcd__profile">
         <div class="rcd__profile-body">
@@ -31,10 +31,10 @@
             </el-button>
             <el-button type="primary" link size="small" :disabled="!row.has_id_image" :loading="loadingIdCard" @click="handleViewIdCard">
               <template #loading></template>
-              <el-icon class="rcd__icon" :class="{ 'is-loading': loadingIdCard }"><Loading v-if="loadingIdCard" /><Picture v-else /></el-icon>查看證件
+              <el-icon class="rcd__icon" :class="{ 'is-loading': loadingIdCard }"><Loading v-if="loadingIdCard" /><Picture v-else /></el-icon>檢視證件
             </el-button>
           </div>
-          <p class="rcd__id-hint">{{ hasIdDocument ? '瀏覽這筆資料、顯示完整號碼、查看證件都會記錄在「資料查閱紀錄」。' : '這筆訪客沒有留存證件資料。' }}</p>
+          <p class="rcd__id-hint">{{ hasIdDocument ? '瀏覽這筆資料、顯示完整號碼、檢視證件都會記錄在「資料查閱紀錄」。' : '這筆訪客沒有留存證件資料。' }}</p>
           <div class="rcd__line"><LineIcon name="office" />{{ visitor.company_name || '—' }}</div>
           <div class="rcd__line"><LineIcon name="phone" />{{ visitor.phone || '—' }}</div>
           <div class="rcd__line"><LineIcon name="user" />{{ reasonLabel(row.visit_reason) }}</div>

@@ -40,7 +40,7 @@
       </div>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '編輯角色' : '新增角色'" width="720px">
+    <el-dialog v-model="dialogVisible" :before-close="confirmClose" :title="editing ? '編輯角色' : '新增角色'" width="720px">
       <el-form label-width="100px">
         <el-form-item label="角色名稱">
           <el-input v-model="form.name" />
@@ -104,6 +104,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../../stores/auth';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import { PAGE_SIZE, useListPaging } from '../../components/useListPaging';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 
 // 模組代碼 → 中文分類名稱(對照側邊欄)。後端新增模組時要在這裡補一筆，沒對照到的原樣顯示代碼。
 const MODULE_LABELS = {
@@ -111,14 +112,14 @@ const MODULE_LABELS = {
   advertisement: '廣告管理',
   auth: '登入／個人資料',
   data_setting: '基本資料設定',
-  dictionary: '資料字典',
+  dictionary: '下拉選項管理',
   factory: '廠商 App',
   guest: '訪客管理',
   menu: '選單管理',
-  plugin: '外掛管理',
-  portal: '端口管理',
+  plugin: '擴充功能',
+  portal: '入口管理',
   role: '角色管理',
-  site: '站臺設定',
+  site: '網站設定',
   system_config: '系統環境設定',
   user: '使用者管理',
 };
@@ -203,9 +204,9 @@ const permissionTree = computed(() => {
 
   moduleNodes.sort((a, b) => a.label.localeCompare(b.label, 'zh-Hant'));
 
-  const portalName = catalogPortal.value ? `${catalogPortal.value.name}（${catalogPortal.value.portal_key}）` : '目前端口';
+  const portalName = catalogPortal.value ? `${catalogPortal.value.name}（${catalogPortal.value.portal_key}）` : '目前入口';
 
-  return [{ id: 'portal-root', label: `端口：${portalName}`, children: moduleNodes }];
+  return [{ id: 'portal-root', label: `入口：${portalName}`, children: moduleNodes }];
 });
 
 function filterPermNode(value, data, node) {
@@ -234,7 +235,7 @@ async function loadRoles() {
     const body = await res.json();
 
     if (!body.status) {
-      loadError.value = body.error_message || '載入角色列表失敗';
+      loadError.value = body.error_message || '載入角色清單失敗';
 
       return;
     }
@@ -335,6 +336,8 @@ onMounted(() => {
   loadRoles();
   loadPermissionCatalog();
 });
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialogVisible.value, () => [form.name, [...(permTreeRef.value?.getCheckedKeys(true) || [])].sort()], { busy: () => saving.value });
 </script>
 
 <style scoped src="../data-setting/data-setting.css"></style>

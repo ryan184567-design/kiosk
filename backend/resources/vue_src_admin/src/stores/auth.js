@@ -124,7 +124,7 @@ export function isLoggedIn() {
 // 走錯登入入口時可以自動切換過去的端口：端口代碼 → 該端口 SPA 的網址片段與 token 儲存鍵
 // （要與該端口自己的 stores/auth.js 一致，例如公司端口見 resources/vue_src_company/src/stores/auth.js）。
 const SWITCHABLE_PORTALS = {
-  company: { label: '公司端口', path: 'company', storageKey: 'company_access_token' },
+  company: { label: '公司入口', path: 'company', storageKey: 'company_access_token' },
 };
 // 後端 ErrorCode::PORTAL_MISMATCH：帳號密碼正確，但帳號不屬於這個端口，data.portal_keys 是它能登入的端口。
 const PORTAL_MISMATCH = 20018;

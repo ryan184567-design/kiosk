@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :model-value="modelValue" :title="ad ? '編輯廣告' : '新增廣告'" width="min(640px, 94vw)" destroy-on-close :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving" @update:model-value="emit('update:modelValue', $event)" @closed="resetPreview">
+  <el-dialog :model-value="modelValue" :before-close="confirmClose" :title="ad ? '編輯廣告' : '新增廣告'" width="min(640px, 94vw)" destroy-on-close :close-on-press-escape="!saving" :show-close="!saving" @update:model-value="emit('update:modelValue', $event)" @closed="resetPreview">
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" scroll-to-error @submit.prevent="handleSave">
       <el-form-item label="素材(影像或影音)" prop="file" :required="!ad">
         <div class="advd__media">
@@ -80,6 +80,7 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { createAdvertisement, fetchAdvertisementBlobUrl, replaceAdvertisementFile, updateAdvertisement } from '../../../api/advertisement';
 import TimeRangePicker from './TimeRangePicker.vue';
+import { useDiscardGuard } from '../../../components/useDiscardGuard';
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   ad: { type: Object, default: null }, // 正在編輯的廣告；null＝新增
@@ -288,6 +289,8 @@ function finish(message){
   emit('saved');
   emit('update:modelValue', false);
 }
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => props.modelValue, () => [form, form.file?.name], { busy: () => saving.value });
 </script>
 <style scoped>
 .advd__media{

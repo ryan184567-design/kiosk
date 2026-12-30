@@ -1,6 +1,6 @@
 {
     "code": "site",
-    "name": "站點設定",
+    "name": "網站設定",
     "description": "子站執行期設定讀取（GET /api/site/config）",
     "is_core": true,
     "sort": 1,

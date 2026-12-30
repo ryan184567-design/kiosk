@@ -1,10 +1,9 @@
 <template>
   <el-dialog
-    :model-value="modelValue"
+    :model-value="modelValue" :before-close="confirmClose"
     class="rsv-dialog"
     width="1080px"
     :show-close="false"
-    :close-on-click-modal="false"
     @update:model-value="emit('update:modelValue', $event)"
     @open="handleOpen"
   >
@@ -27,7 +26,8 @@
       </h3>
       <el-form ref="baseFormRef" :model="form" :rules="baseRules" label-width="96px" class="rsv-grid">
         <el-form-item label="預約單號">
-          <el-input :model-value="isEdit ? reservation.reservation_id : '系統自動產生'" disabled />
+          <CopyableNo v-if="isEdit" :value="reservation.reservation_id" />
+          <el-input v-else model-value="系統自動產生" disabled />
         </el-form-item>
         <el-form-item label="預約事由" prop="visit_reason">
           <el-select v-model="form.visit_reason" placeholder="請選擇預約事由" class="rsv-full">
@@ -177,6 +177,7 @@ Description: 預約管理「新增／編輯預約」對話框：新增走 POST /
 送出後的狀態依本公司審核設定（需要審核 → 待審核；免審核 → 自動核准）。
 ***************************************** */
 import { computed, reactive, ref, watch } from 'vue';
+import CopyableNo from '../../../components/CopyableNo.vue';
 import { ElMessage } from 'element-plus';
 import { createReservation, updateReservation } from '../../../api/guest';
 import { company, companyLabel, loadCompany } from '../../../stores/company';
@@ -185,6 +186,7 @@ import { useVisitReasons } from '../useVisitReasons';
 import LoadErrorAlert from './LoadErrorAlert.vue';
 import LineIcon from './LineIcon.vue';
 import { BLANK_DATE_ICON } from './dateIcon';
+import { useDiscardGuard } from '../../../components/useDiscardGuard';
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   // 有帶值＝編輯模式（傳入單筆預約詳細資料，欄位格式同 fetchReservationDetail 的回傳）；沒帶＝新增。
@@ -442,6 +444,8 @@ async function handleSubmit(){
   emit('saved', result.data);
   close();
 }
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => props.modelValue, () => [form, draft, visitors.value], { busy: () => submitting.value });
 </script>
 <style>
 /* el-dialog 內容會被搬到 body 下，scoped 樣式管不到外殼，所以這份用 rsv- 前綴的

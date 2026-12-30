@@ -10,18 +10,18 @@
             <i v-if="!loading" class="fa-solid fa-rotate ds__icon" aria-hidden="true"></i>重新整理
           </el-button>
           <el-button type="primary" @click="openCreate">
-            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增字典
+            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增選項類別
           </el-button>
         </div>
       </div>
 
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadDictionaries" />
 
-      <el-table v-loading="loading" :data="pageRows" :empty-text="dictionaries.length ? '沒有符合條件的字典' : '還沒有字典，請按「新增字典」建立'">
+      <el-table v-loading="loading" :data="pageRows" :empty-text="dictionaries.length ? '沒有符合條件的選項類別' : '還沒有選項類別，請按「新增選項類別」建立'">
         <el-table-column prop="name" label="名稱" min-width="150" />
         <el-table-column prop="code" label="代碼" min-width="180" />
         <el-table-column prop="description" label="說明" min-width="260" />
-        <el-table-column prop="items_count" label="項目數" width="90" align="center" />
+        <el-table-column prop="items_count" label="選項數" width="90" align="center" />
         <el-table-column label="狀態" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="row.is_enabled ? 'success' : 'info'">{{ row.is_enabled ? '啟用' : '停用' }}</el-tag>
@@ -30,7 +30,7 @@
         <el-table-column label="操作" width="260" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click="openItems(row)">
-              <i class="fa-solid fa-list ds__icon" aria-hidden="true"></i>項目管理
+              <i class="fa-solid fa-list ds__icon" aria-hidden="true"></i>選項管理
             </el-button>
             <el-button link type="primary" @click="openEdit(row)">
               <i class="fa-regular fa-pen-to-square ds__icon" aria-hidden="true"></i>編輯
@@ -48,7 +48,7 @@
       </div>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '編輯字典' : '新增字典'" width="500px">
+    <el-dialog v-model="dialogVisible" :before-close="confirmClose" :title="editing ? '編輯選項類別' : '新增選項類別'" width="500px">
       <el-form label-width="90px">
         <el-form-item label="代碼">
           <el-input v-model="form.code" :disabled="!!editing" placeholder="例如 user_status" />
@@ -70,9 +70,9 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="itemsDialogVisible" :title="`項目管理：${activeDictionary?.name}`" width="700px">
+    <el-dialog v-model="itemsDialogVisible" :title="`選項管理：${activeDictionary?.name}`" width="700px">
       <div class="dict-list__toolbar">
-        <el-button type="primary" size="small" @click="openItemCreate">新增項目</el-button>
+        <el-button type="primary" size="small" @click="openItemCreate">新增選項</el-button>
       </div>
       <el-table :data="items" v-loading="itemsLoading">
         <el-table-column prop="value" label="值" width="160" />
@@ -95,7 +95,7 @@
       </el-table>
     </el-dialog>
 
-    <el-dialog v-model="itemFormVisible" :title="editingItem ? '編輯項目' : '新增項目'" width="450px" append-to-body>
+    <el-dialog v-model="itemFormVisible" :before-close="confirmCloseItem" :title="editingItem ? '編輯選項' : '新增選項'" width="450px" append-to-body>
       <el-form label-width="90px">
         <el-form-item label="值">
           <el-input v-model="itemForm.value" />
@@ -129,6 +129,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../../stores/auth';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import { PAGE_SIZE, useListPaging } from '../../components/useListPaging';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 
 const dictionaries = ref([]);
 const { keyword, page, visibleRows, pageRows } = useListPaging(dictionaries, (row) => [row.code, row.name, row.description]);
@@ -160,7 +161,7 @@ async function loadDictionaries() {
     const body = await res.json();
 
     if (!body.status) {
-      loadError.value = body.error_message || '載入字典列表失敗';
+      loadError.value = body.error_message || '載入選項類別清單失敗';
 
       return;
     }
@@ -215,7 +216,7 @@ async function handleSave() {
 
 async function handleDelete(row) {
   try {
-    await ElMessageBox.confirm(`確定要刪除字典「${row.name}」嗎？`, '刪除確認', { type: 'warning' });
+    await ElMessageBox.confirm(`確定要刪除選項類別「${row.name}」嗎？`, '刪除確認', { type: 'warning' });
   } catch {
     return;
   }
@@ -298,7 +299,7 @@ async function handleItemSave() {
 
 async function handleItemDelete(row) {
   try {
-    await ElMessageBox.confirm(`確定要刪除項目「${row.label}」嗎？`, '刪除確認', { type: 'warning' });
+    await ElMessageBox.confirm(`確定要刪除選項「${row.label}」嗎？`, '刪除確認', { type: 'warning' });
   } catch {
     return;
   }
@@ -318,6 +319,9 @@ async function handleItemDelete(row) {
 }
 
 onMounted(loadDictionaries);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialogVisible.value, () => form, { busy: () => saving.value });
+const confirmCloseItem = useDiscardGuard(() => itemFormVisible.value, () => itemForm, { busy: () => itemSaving.value });
 </script>
 
 <style scoped src="../data-setting/data-setting.css"></style>

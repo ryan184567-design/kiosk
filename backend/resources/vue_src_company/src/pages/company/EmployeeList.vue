@@ -50,7 +50,7 @@
     />
 
     <!-- 新增／編輯員工 -->
-    <el-dialog v-model="dialog.visible" :title="dialog.id ? '編輯員工' : '新增員工'" width="480px" :close-on-click-modal="false">
+    <el-dialog v-model="dialog.visible" :before-close="confirmClose" :title="dialog.id ? '編輯員工' : '新增員工'" width="480px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="88px">
         <el-form-item label="帳號" prop="username">
           <el-input v-model="form.username" :disabled="Boolean(dialog.id)" maxlength="50" autocomplete="off" placeholder="英數、底線、減號、點" />
@@ -95,6 +95,7 @@ import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { createEmployee, fetchEmployees, removeEmployee, resetEmployeePassword, updateEmployee } from '../../api/company';
 import { MEMBER_TYPE, MEMBER_TYPE_LABEL } from '../../stores/company';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 
 const TYPE_TAG = { 1: 'danger', 2: 'warning', 3: 'info' };
 const pageSize = 10;
@@ -198,7 +199,7 @@ async function submit(){
     }
   }
   dialog.saving = false;
-  if(!dialog.id) ElMessage.success('員工已新增，可以用這組帳號登入公司端口');
+  if(!dialog.id) ElMessage.success('員工已新增，可以用這組帳號登入公司入口');
   else ElMessage.success(resetPassword ? '員工資料已更新，密碼已重設' : '員工資料已更新');
   dialog.visible = false;
   load();
@@ -207,7 +208,7 @@ async function submit(){
 // ── 移除 ──
 async function handleRemove(row){
   try{
-    await ElMessageBox.confirm(`確定要移除員工「${row.name}（${row.username}）」嗎？移除後將無法登入公司端口，已建立的預約會保留。`, '移除確認', { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' });
+    await ElMessageBox.confirm(`確定要移除員工「${row.name}（${row.username}）」嗎？移除後將無法登入公司入口，已建立的預約會保留。`, '移除確認', { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' });
   }catch{
     return;
   }
@@ -221,6 +222,8 @@ async function handleRemove(row){
 }
 
 onMounted(load);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialog.visible, () => form, { busy: () => dialog.saving });
 </script>
 
 <style scoped>

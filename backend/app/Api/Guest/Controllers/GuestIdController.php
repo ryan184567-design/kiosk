@@ -28,7 +28,7 @@ class GuestIdController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/records/{id}/id-info
      * @api-tag GuestRecord
-     * @api-summary 查看訪客證件姓名與號碼（解密）
+     * @api-summary 檢視訪客證件姓名與號碼（解密）
      * @api-description
      * 取得單筆訪客記錄留存的證件號碼（身分證／健保卡號、護照號碼）明文，姓名為明文儲存一併回傳。**每次呼叫都會寫入查看日誌**（誰、何時、IP、查看哪一筆的哪些欄位）。
      * 只有 admin 端口、且被授權 `api.guest.idInfo` 的角色可用，公司端口一律回 404。
@@ -55,7 +55,7 @@ class GuestIdController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/records/{id}/id-image
      * @api-tag GuestRecord
-     * @api-summary 查看訪客身分證影像（解密）
+     * @api-summary 檢視訪客身分證影像（解密）
      * @api-description
      * 取得單筆訪客記錄的身分證影像，由後端解密後以 base64 回傳（金鑰只在伺服器，前端不解密）。
      * 前端顯示：`<img src="data:{mime};base64,{image_base64}">`。**每次呼叫都會寫入查看日誌**。
@@ -80,7 +80,7 @@ class GuestIdController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/id-view-logs/summary
      * @api-tag GuestRecord
-     * @api-summary 證件資料查看日誌：按帳號彙總
+     * @api-summary 證件資料檢視紀錄：按帳號彙總
      * @api-description
      * 每個帳號在期間內對證件資料做了什麼：解密查看證件號碼／影像各幾次、列表／詳情顯示脫敏資訊各幾次、
      * 查看了幾位不同的人、最早與最後操作時間、用過幾個 IP、失敗（查無資料／解密失敗）幾次。
@@ -151,7 +151,7 @@ class GuestIdController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/id-view-logs
      * @api-tag GuestRecord
-     * @api-summary 身分證資料查看日誌
+     * @api-summary 身分證資料檢視紀錄
      * @api-description
      * 查詢「誰（操作者、IP）在什麼時間，解密查看了誰（被查看者）的證件資料」，由新到舊排序，供資料外洩時追查。
      * 被查看者的姓名、證件類型、脫敏證件號是**查看當下的快照**，之後證件資料被清除，日誌仍能回答「某人的資料有誰看過」。

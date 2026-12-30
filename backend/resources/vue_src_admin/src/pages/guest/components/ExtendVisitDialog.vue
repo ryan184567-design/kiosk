@@ -1,5 +1,5 @@
 <template>
-  <el-dialog :model-value="modelValue" class="evd-dialog" title="延長拜訪時間" width="380px" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" @update:model-value="emit('update:modelValue', $event)">
+  <el-dialog :model-value="modelValue" :before-close="confirmClose" class="evd-dialog" title="延長拜訪時間" width="380px" :close-on-press-escape="!saving" :show-close="!saving" @update:model-value="emit('update:modelValue', $event)">
     <div v-loading="loading" class="evd">
       <p v-if="loadError" class="evd__error">{{ loadError }}</p>
       <template v-else-if="currentEnd">
@@ -45,6 +45,7 @@ import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { extendReservation, fetchReservationDetail } from '../../../api/guest';
 import { refreshGuestExpiring } from '../../../stores/pendingApprovals';
+import { useDiscardGuard } from '../../../components/useDiscardGuard';
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   // 要延長的那一筆訪客記錄。
@@ -125,6 +126,8 @@ watch(() => props.modelValue, (open) => {
   target = { id: props.row.id, reservation_id: props.row.reservation_id };
   load();
 });
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => props.modelValue, () => newEnd.value, { loading: () => loading.value, busy: () => saving.value });
 </script>
 <style scoped>
 .evd{

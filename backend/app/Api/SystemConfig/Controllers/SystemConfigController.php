@@ -32,7 +32,7 @@ class SystemConfigController extends BaseApiController
      * @api-method GET
      * @api-path /api/system-configs
      * @api-tag SystemConfig
-     * @api-summary 列出系統環境配置
+     * @api-summary 列出系統環境設定
      * @api-description
      * 查詢字串參數 `module` 可選，帶了（例如 `site_basic`、`sso`）只回傳
      * `cfg_module` 相符的設定項；不帶回傳全部，供後台依模組分組渲染成
@@ -96,7 +96,7 @@ class SystemConfigController extends BaseApiController
      * @api-method PUT
      * @api-path /api/system-configs/{system_config}
      * @api-tag SystemConfig
-     * @api-summary 更新系統環境配置的值
+     * @api-summary 更新系統環境設定的值
      * @api-description
      * 只能改這筆設定的 `cfg_value`，依 `cfg_type` 決定驗證方式：
      * `enum` 送的值必須完全等於 `cfg_option` 陣列裡的其中一個，不符合直接
@@ -152,7 +152,7 @@ class SystemConfigController extends BaseApiController
      * @api-method PUT
      * @api-path /api/system-configs/batch
      * @api-tag SystemConfig
-     * @api-summary 批量更新系統環境配置的值
+     * @api-summary 批次更新系統環境設定的值
      * @api-description
      * 後台改成整頁一次儲存（取代舊版每一列各自獨立 `PUT`），這支包在同一個
      * DB 交易內：任一筆驗證失敗（規則與單筆 `PUT /api/system-configs/{id}`

@@ -37,14 +37,14 @@ class JwtExchangeSsoProvider implements SsoProvider
     {
         return [
             'sso_enabled' => ['type' => 'bool', 'required' => false, 'description' => '啟用 SSO 登入', 'default' => '0'],
-            'sso_driver' => ['type' => 'string', 'required' => true, 'description' => '對接方式（見 config/sso.php drivers）', 'default' => 'jwt_exchange'],
+            'sso_driver' => ['type' => 'string', 'required' => true, 'description' => '串接方式（見 config/sso.php drivers）', 'default' => 'jwt_exchange'],
             'sso_endpoint' => ['type' => 'url', 'required' => true, 'description' => '外部 SSO 端點網址'],
             'sso_client_id' => ['type' => 'string', 'required' => false, 'description' => 'Client ID', 'option' => 255],
             'sso_client_secret' => ['type' => 'password', 'required' => false, 'description' => 'Client Secret'],
             'sso_response_format' => ['type' => 'enum', 'required' => false, 'description' => '回應格式（json/jwt）', 'option' => ['json', 'jwt'], 'default' => 'json'],
             'sso_verify_key' => ['type' => 'password', 'required' => false, 'description' => 'JWT 驗簽金鑰（response_format=jwt 時）'],
             'sso_field_mapping' => ['type' => 'json', 'required' => false, 'description' => '欄位對應（JSON）', 'default' => '{"external_id":"sub","username":"username","name":"name"}'],
-            'sso_portal_key' => ['type' => 'string', 'required' => false, 'description' => '登入後進入的端口', 'option' => 50, 'default' => 'admin'],
+            'sso_portal_key' => ['type' => 'string', 'required' => false, 'description' => '登入後進入的入口', 'option' => 50, 'default' => 'admin'],
             'sso_auto_create_user' => ['type' => 'bool', 'required' => false, 'description' => '找不到帳號時自動建立', 'default' => '0'],
             'sso_default_identity_type' => ['type' => 'string', 'required' => false, 'description' => '自動建立帳號時的身份別代碼', 'option' => 50, 'default' => 'staff'],
             'sso_success_redirect' => ['type' => 'string', 'required' => false, 'description' => '登入成功後導向路徑', 'option' => 255, 'default' => '/admin/dashboard'],

@@ -36,7 +36,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-dialog v-model="dialogVisible" :title="editingId ? '編輯樓層設定' : '新增樓層設定'" width="760px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :before-close="confirmClose" :title="editingId ? '編輯樓層設定' : '新增樓層設定'" width="760px">
       <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="樓層" prop="floor">
           <el-input-number v-model="form.floor" :min="-10" :max="100" :precision="0" />
@@ -99,6 +99,7 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { createFloorAccess, deleteFloorAccess, fetchAccessApis, fetchFloorAccess, fetchFloorAccesses, updateFloorAccess } from '../../api/access';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 const items = ref([]);
 const elevatorList = ref([]); // [{ deviceId, floors: [{ Floor, Label }] }]
 const devices = ref([]);
@@ -277,6 +278,8 @@ async function handleDelete(row){
   await load();
 }
 onMounted(load);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialogVisible.value, () => form, { busy: () => saving.value });
 </script>
 <style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>

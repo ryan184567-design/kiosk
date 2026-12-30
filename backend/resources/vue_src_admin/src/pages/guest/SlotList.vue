@@ -31,7 +31,7 @@
               <el-tag :type="isUsed(slot) ? 'danger' : 'success'">{{ isUsed(slot) ? '使用中' : '未使用' }}</el-tag>
             </div>
             <dl class="slt__info">
-              <div><dt>預約單號</dt><dd>{{ slot.reservation_id || '—' }}</dd></div>
+              <div><dt>預約單號</dt><dd><CopyableNo v-if="slot.reservation_id" :value="slot.reservation_id" /><template v-else>—</template></dd></div>
               <div><dt>備註</dt><dd class="slt__remark" :title="slot.remark || ''">{{ slot.remark || '—' }}</dd></div>
             </dl>
             <div class="slt__foot">
@@ -46,7 +46,7 @@
         </ul>
       </div>
     </section>
-    <el-dialog v-model="dialogVisible" :title="editing ? '編輯證件櫃' : '新增證件櫃'" width="440px" :close-on-click-modal="false">
+    <el-dialog v-model="dialogVisible" :before-close="confirmClose" :title="editing ? '編輯證件櫃' : '新增證件櫃'" width="440px">
       <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-position="top" @submit.prevent="handleSave">
         <el-form-item label="櫃號" prop="name">
           <el-input v-model="form.name" :maxlength="NAME_MAX" show-word-limit :disabled="nameLocked" placeholder="例如 A01" />
@@ -76,10 +76,12 @@ Description: 證件櫃管理頁（統計卡片、關鍵字與使用狀態篩選�
 // - 櫃號上限 10 字：證件櫃本身可存 50 字，但預約單上的 id_card_slot_no 只有 10 字，超過會讓訪客機報到失敗。
 // - 使用中不能刪除、不能改櫃號。
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import CopyableNo from '../../components/CopyableNo.vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { createSlot, deleteSlot, fetchSlots, updateSlot } from '../../api/guest';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import StatCard from './components/StatCard.vue';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 const NAME_MAX = 10;
 const REMARK_MAX = 200;
 const STATUS_FREE = 0;
@@ -172,7 +174,7 @@ async function handleSave(){
     if(editing.value){
       current = slots.value.find((s) => s.id === editing.value.id);
       if(!current){
-        ElMessage.warning('這個證件櫃已經被刪除，列表已重新整理');
+        ElMessage.warning('這個證件櫃已經被刪除，清單已重新整理');
         dialogVisible.value = false;
         return;
       }
@@ -246,7 +248,7 @@ async function handleRelease(slot){
     if(!current) return;
     // 確認期間換人使用了（或已經離場釋放），不能照舊畫面送出。
     if(!isUsed(current) || (current.reservation_id || '') !== (slot.reservation_id || '')){
-      ElMessage.warning(`證件櫃 ${slot.name} 的狀態已經變更，沒有送出，列表已重新整理`);
+      ElMessage.warning(`證件櫃 ${slot.name} 的狀態已經變更，沒有送出，清單已重新整理`);
       return;
     }
     const result = await updateSlot(current.id, { name: current.name, remark: current.remark, status: STATUS_FREE, reservation_id: null });
@@ -283,6 +285,8 @@ async function handleDelete(slot){
   }
 }
 onMounted(load);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialogVisible.value, () => form, { busy: () => saving.value });
 </script>
 <style scoped>
 .slt__stats{

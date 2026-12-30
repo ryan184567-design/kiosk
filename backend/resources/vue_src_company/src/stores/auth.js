@@ -42,7 +42,7 @@ export const siteBranding = reactive({
 
 function applyRuntimeBranding() {
   if (siteBranding.siteName) {
-    document.title = `${siteBranding.siteName} 公司端口`;
+    document.title = `${siteBranding.siteName} 公司入口`;
   }
 
   if (siteBranding.themeColor) {

@@ -27,7 +27,7 @@ class PortalController extends BaseApiController
      * @api-method GET
      * @api-path /api/portals
      * @api-tag Portal
-     * @api-summary 列出全部端口
+     * @api-summary 列出全部入口
      * @api-description
      * 供端口管理頁面使用，回傳全部端口（不論啟用/停用）。跟
      * `GET /api/users/grantable-portals`（User 模塊）刻意分開：那支只回傳
@@ -51,7 +51,7 @@ class PortalController extends BaseApiController
      * @api-method POST
      * @api-path /api/portals
      * @api-tag Portal
-     * @api-summary 建立端口
+     * @api-summary 建立入口
      * @api-description
      * `portal_key` 建立後不可變更（多處程式碼與各端口自己的 SPA 建置都拿它
      * 當識別碼），只接受小寫英數與底線；同站不可重複。建立好之後，實際要
@@ -91,7 +91,7 @@ class PortalController extends BaseApiController
      * @api-method PUT
      * @api-path /api/portals/{portal}
      * @api-tag Portal
-     * @api-summary 更新端口設定
+     * @api-summary 更新入口設定
      * @api-description
      * 只能改 `name`／`admin_only`／`is_enabled`／`requires_login`，
      * `portal_key` 不接受更新。
@@ -129,7 +129,7 @@ class PortalController extends BaseApiController
      * @api-method GET
      * @api-path /api/portals/public/{portal_key}
      * @api-tag Portal
-     * @api-summary 取得端口的公開資訊（不需要登入）
+     * @api-summary 取得入口的公開資訊（不需要登入）
      * @api-description
      * 子站 SPA 啟動時（登入頁渲染之前）就要呼叫，不能卡在 `jwt.auth` 後面，
      * 見 `resources/vue_src_admin/src/main.js`。只回傳前端決定「這個端口

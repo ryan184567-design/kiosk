@@ -79,7 +79,7 @@
           <el-table-column type="index" label="序號" width="64" :index="indexMethod" />
           <!-- 預設新到舊(後端本來的順序)；只在新到舊／舊到新之間切換，排序由 api/guest.js 的 fetchVisitRecords 處理。 -->
           <el-table-column label="預約單號" width="160">
-            <template #default="{ row }">{{ row.reservation_id || '—' }}</template>
+            <template #default="{ row }"><CopyableNo v-if="row.reservation_id" :value="row.reservation_id" /><template v-else>—</template></template>
           </el-table-column>
           <el-table-column label="來訪時間" prop="visit_at" width="160" sortable="custom" :sort-orders="['descending', 'ascending']">
             <template #default="{ row }">{{ formatDate(row.visit_date) }} {{ row.visit_start_time }}</template>
@@ -147,6 +147,7 @@ Date: 2026-11-19
 Description: 訪客記錄頁(統計卡片、篩選、已進場訪客列表與詳細資料)。
 ***************************************** */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import CopyableNo from '../../components/CopyableNo.vue';
 import { ElMessage } from 'element-plus';
 import { exportVisitRecords, fetchVisitRecordDetail, fetchVisitRecords, fetchVisitSummary } from '../../api/guest';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';

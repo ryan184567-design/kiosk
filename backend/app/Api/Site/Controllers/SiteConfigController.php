@@ -25,7 +25,7 @@ class SiteConfigController extends BaseApiController
      * @api-method GET
      * @api-path /api/site/config
      * @api-tag Site
-     * @api-summary 取得執行期站點設定
+     * @api-summary 取得執行期網站設定
      * @api-description
      * 前台 Vue3 SPA 啟動、掛載畫面之前一定會先呼叫這支，確保第一次渲染
      * 就有正確的站名/主題色/選單，不會有先顯示預設樣式再跳成正確樣式的

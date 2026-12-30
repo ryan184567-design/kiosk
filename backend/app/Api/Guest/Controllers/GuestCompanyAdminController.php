@@ -25,7 +25,7 @@ class GuestCompanyAdminController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/companies
      * @api-tag GuestCompanyAdmin
-     * @api-summary 公司列表
+     * @api-summary 公司清單
      * @api-description
      * 列出所有有公司名稱的門牌（一個門牌＝一家公司），含審核設定與成員數，依樓層、門牌排序。
      * 公司名稱在「門牌設定」維護；沒有公司名稱的門牌不會出現在這裡。
@@ -110,7 +110,7 @@ class GuestCompanyAdminController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/companies/{doorplateId}/members
      * @api-tag GuestCompanyAdmin
-     * @api-summary 公司成員列表
+     * @api-summary 公司成員清單
      * @api-description
      * 列出某家公司的所有成員帳號，依身分、建立順序排序。
      * - `keyword` 比對帳號、姓名（模糊查詢）

@@ -18,7 +18,7 @@ class AccessFloorSettingController extends BaseApiController
      * @api-method GET
      * @api-path /api/access/floor/
      * @api-tag AccessFloor
-     * @api-summary 訪客樓層門禁權限設定列表
+     * @api-summary 訪客樓層門禁權限設定清單
      * @api-portal admin
      * @api-description
      * 列出所有樓層的訪客門禁權限設定，依樓層由小到大排序，不分頁（樓層數量有限）。
@@ -126,7 +126,7 @@ class AccessFloorSettingController extends BaseApiController
      * @api-method GET
      * @api-path /api/access/floor/{id}
      * @api-tag AccessFloor
-     * @api-summary 查看單筆訪客樓層門禁權限設定
+     * @api-summary 檢視單筆訪客樓層門禁權限設定
      * @api-portal admin
      * @api-description
      * 取得單筆設定，供編輯表單帶出資料。

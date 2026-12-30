@@ -65,7 +65,7 @@ class GuestRecordController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/records
      * @api-tag GuestRecord
-     * @api-summary 訪客記錄列表
+     * @api-summary 訪客記錄清單
      * @api-description
      * 查詢已報到（已到、已離場）的訪客記錄，依預約日期與起始時間由新到舊排序。
      * **公司端口（company）**：只會查到登入者所屬公司（門牌）的資料，admin 端口不受限。

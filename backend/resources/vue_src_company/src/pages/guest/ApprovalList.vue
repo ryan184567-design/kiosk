@@ -76,7 +76,7 @@
             </template>
           </el-table-column>
           <el-table-column label="預約單號" min-width="150">
-            <template #default="{ row }"><span class="apv__id">{{ row.reservation_id }}</span></template>
+            <template #default="{ row }"><span class="apv__id"><CopyableNo v-if="row.reservation_id" :value="row.reservation_id" /></span></template>
           </el-table-column>
           <el-table-column label="訪客姓名" width="100">
             <template #default="{ row }">{{ row.guests?.[0]?.name || '—' }}</template>
@@ -127,6 +127,7 @@ Date: 2026-11-19
 Description: 訪客審核頁(統計卡片、狀態頁籤、篩選、列表、詳細資料與核准／拒絕)。
 ***************************************** */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import CopyableNo from '../../components/CopyableNo.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { refreshPendingApprovals } from '../../stores/pendingApprovals';
@@ -139,6 +140,7 @@ import { confirmExportLimit, saveBlob } from './download';
 import { formatClock, formatDate, formatVisitSlot } from './format';
 import { STATUS_TABS, useApprovalQuery } from './useApprovalQuery';
 import { useVisitReasons } from './useVisitReasons';
+import { fetchFirstGuest, noMailMessage } from './noMailNotice';
 import LineIcon from './components/LineIcon.vue';
 import { BLANK_DATE_ICON } from './components/dateIcon';
 const { reasonOptions, reasonLabel } = useVisitReasons();
@@ -202,7 +204,7 @@ async function loadList(){
   if(seq !== listSeq)return;
   loading.value = false;
   if(!result.ok){
-    loadError.value = `預約列表載入失敗：${result.message}`;
+    loadError.value = `預約清單載入失敗：${result.message}`;
     return;
   }
   rows.value = result.data.items || [];
@@ -247,8 +249,18 @@ async function review(targets, kind){
     return;
   }
   const skippedNote = skipped > 0 ? `（另有 ${skipped} 筆不是「待審核」，會略過）` : '';
+  const question = `確定要${verb}這 ${pending.length} 筆預約嗎？${skippedNote}`;
+  let message = question;
+  if(!isApprove){
+    // 拒絕不會寄信；只有一筆時列出訪客聯絡方式。查詢期間鎖住按鈕，避免連點跳出兩個確認框。
+    if(actionBusy.value) return;
+    actionBusy.value = true;
+    const guest = pending.length === 1 ? await fetchFirstGuest(pending[0]) : null;
+    actionBusy.value = false;
+    message = noMailMessage(question, guest);
+  }
   try{
-    await ElMessageBox.confirm(`確定要${verb}這 ${pending.length} 筆預約嗎？${skippedNote}`, `${verb}預約`, {
+    await ElMessageBox.confirm(message, `${verb}預約`, {
       confirmButtonText: verb,
       cancelButtonText: '取消',
       type: isApprove ? 'info' : 'warning',
@@ -272,7 +284,7 @@ function showReviewResult(results, verb, skipped){
   const failed = results.filter((r) => !r.ok && !r.changed);
   const skippedTail = skipped > 0 ? `，略過 ${skipped} 筆非待審核` : '';
   if(results.length === 1 && changed.length === 1){
-    ElMessage.warning(`這筆預約的狀態已經變更（目前是「${changed[0].status}」），沒有送出${verb}，列表已重新整理${skippedTail}`);
+    ElMessage.warning(`這筆預約的狀態已經變更（目前是「${changed[0].status}」），沒有送出${verb}，清單已重新整理${skippedTail}`);
     return;
   }
   if(succeeded === results.length){

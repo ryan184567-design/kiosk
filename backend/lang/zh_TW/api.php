@@ -18,83 +18,83 @@ return [
         'app_disabled' => 'APP 已停用',
         'signature_invalid' => '簽章錯誤',
         'token_replaced_by_new_login' => '此帳號已於其他裝置登入',
-        'module_not_enabled' => '模塊未開通',
-        'portal_admin_only' => '此端口僅開放端口管理員登入',
-        'portal_mismatch' => '此帳號不能登入這個端口，請改用所屬端口的登入入口',
+        'module_not_enabled' => '模組未開通',
+        'portal_admin_only' => '此入口僅開放入口管理員登入',
+        'portal_mismatch' => '此帳號不能登入這個入口，請改用所屬的登入入口',
         'resource_not_found' => '找不到資源',
         'system_error' => '系統異常',
         'unknown_error' => '未知錯誤',
     ],
 
     'auth' => [
-        'invalid_credentials' => '帳號、密碼或端口錯誤',
+        'invalid_credentials' => '帳號、密碼或入口錯誤',
         'token_invalid' => 'token 無效或已過期',
         'session_replaced' => '登入已失效，請重新登入',
         'exchange_code_invalid' => '交換碼無效或已過期',
         'exchange_code_required' => '缺少交換碼',
-        'exchange_site_mismatch' => '交換碼與目前站點不符',
+        'exchange_site_mismatch' => '交換碼與目前網站不符',
         'no_super_admin' => '此站尚未有超級管理員帳號',
-        'portal_not_found' => '端口不存在',
+        'portal_not_found' => '入口不存在',
         'current_password_incorrect' => '目前密碼不正確',
     ],
 
     // 見 DEVELOP.MD 6.11：主站跳轉登入子站。子站端的 Blade 落地頁會用到
     // （失敗訊息沿用上方 api.auth.*，與 JSON API 同一套錯誤碼對應）。
     'impersonation' => [
-        'landing_title' => '正在登入子站後台',
-        'landing_hint' => '已取得子站身份，正在為您進入後台。',
-        'landing_link' => '若沒有自動跳轉，請點此進入後台',
+        'landing_title' => '正在登入子站後臺',
+        'landing_hint' => '已取得子站身份，正在為您進入後臺。',
+        'landing_link' => '若沒有自動導向，請點此進入後臺',
         'landing_note' => '提醒：目前是以此站的超級管理員身份操作，請留意操作影響範圍。',
-        'failed_title' => '跳轉登入失敗',
-        'failed' => '跳轉登入失敗，請回到主站重新核發交換碼。',
+        'failed_title' => '導向登入失敗',
+        'failed' => '導向登入失敗，請回到主站重新核發交換碼。',
     ],
 
     'module' => [
-        'not_registered' => '模塊未登記：:code',
+        'not_registered' => '模組未登記：:code',
     ],
 
     'role' => [
-        'still_assigned' => '此角色仍有使用者指派中，請先改派或移除該使用者的端口權限，才能刪除角色。',
+        'still_assigned' => '此角色仍有使用者指派中，請先改派或移除該使用者的入口權限，才能刪除角色。',
         'name_exists' => '角色名稱已存在：:name',
         'permission_code_not_found' => '權限碼在目錄中不存在，可能是打字錯誤：:code',
-        'permission_code_wrong_portal' => '權限碼 :code 標註的適用端口不含此角色所屬的端口，無法指派（可能是跨端口選錯了權限碼）。',
-        'exceeds_delegation_ceiling' => '您在此端口持有的權限不足以授權這些權限碼給角色，只能授予自己目前實際持有的權限子集（見 README 7.1 授權上限）。',
+        'permission_code_wrong_portal' => '權限碼 :code 標註的適用入口不含此角色所屬的入口，無法指派（可能是跨入口選錯了權限碼）。',
+        'exceeds_delegation_ceiling' => '您在此入口持有的權限不足以授權這些權限碼給角色，只能授予自己目前實際持有的權限子集（見 README 7.1 授權上限）。',
     ],
 
     'user' => [
         'username_exists' => '帳號已存在。',
         'identity_type_invalid' => '指定的身份別不存在，或您無權指派此身份別。',
-        'system_no_portal_access' => '超級管理員不透過端口存取表授權，不需要（也不能）指派端口。',
-        'role_invalid' => '指定的角色不存在，或不屬於目前端口。',
-        'exceeds_delegation_ceiling' => '您在此端口持有的權限不足以做這項授權，只能授予自己目前實際持有的權限子集（見 README 7.1 授權上限）。',
+        'system_no_portal_access' => '超級管理員不透過入口存取表授權，不需要（也不能）指派入口。',
+        'role_invalid' => '指定的角色不存在，或不屬於目前入口。',
+        'exceeds_delegation_ceiling' => '您在此入口持有的權限不足以做這項授權，只能授予自己目前實際持有的權限子集（見 README 7.1 授權上限）。',
     ],
 
     'menu' => [
         'has_children' => '此選單仍有子選單，請先刪除或改掛子選單，才能刪除此節點。',
-        'module_not_found' => '模塊未登記於 modules 主表：:code',
+        'module_not_found' => '模組未登記於 modules 主表：:code',
         'permission_code_not_found' => '權限碼在目錄中不存在，可能是打字錯誤：:code',
         'parent_cannot_be_self' => '父節點不能是自己。',
-        'parent_invalid' => '指定的父節點不存在，或不屬於目前端口。',
-        'key_exists' => '選單識別碼在此端口已存在：:key',
+        'parent_invalid' => '指定的父節點不存在，或不屬於目前入口。',
+        'key_exists' => '選單識別碼在此入口已存在：:key',
         'max_depth_exceeded' => '選單最多只能有兩層，不能把節點掛在已經是子節點的項目底下。',
-        'reorder_invalid_items' => '排序清單包含不存在或不屬於此端口的選單節點，請重新整理後再試。',
+        'reorder_invalid_items' => '排序清單包含不存在或不屬於此入口的選單節點，請重新整理後再試。',
     ],
 
     'sso' => [
         'default_identity_type_missing' => 'sso_default_identity_type 設定的身份別不存在：:code',
-        'driver_not_registered' => 'SSO 對接方式未註冊：:key（見 config/sso.php drivers）',
+        'driver_not_registered' => 'SSO 串接方式未註冊：:key（見 config/sso.php drivers）',
         'driver_not_implementing_interface' => ':class 未實作 :interface',
     ],
 
     'plugin' => [
-        'not_configured' => '此站尚未設定插件：:function/:slot',
-        'not_registered_in_config' => '找不到指定的插件，或尚未登記於 config/plugins.php：:key',
-        'entry_not_found' => '找不到指定的插件項目：:function/:key',
+        'not_configured' => '此站尚未設定擴充功能：:function/:slot',
+        'not_registered_in_config' => '找不到指定的擴充功能，或尚未登記於 config/plugins.php：:key',
+        'entry_not_found' => '找不到指定的擴充功能項目：:function/:key',
     ],
 
     'portal' => [
-        'not_found' => '找不到指定的端口',
-        'key_exists' => '端口代碼已存在：:key',
+        'not_found' => '找不到指定的入口',
+        'key_exists' => '入口代碼已存在：:key',
     ],
 
     'system_config' => [
@@ -108,10 +108,10 @@ return [
         'value_must_be_email' => ':name 必須是合法的信箱格式',
         'value_must_be_url' => ':name 必須是合法的網址格式',
         'value_must_be_color' => ':name 必須是 #RRGGBB 色碼格式',
-        'options_source_empty' => ':name 的選項來源（字典或 cfg_option）不存在或為空，請檢查設定項結構',
+        'options_source_empty' => ':name 的選項來源（選項類別或 cfg_option）不存在或為空，請檢查設定項結構',
         'value_too_long' => ':name 超過最大長度限制（:max）',
-        'dictionary_not_found' => ':name 對應的字典不存在或已停用：:code',
-        'value_not_in_dictionary' => ':name 的值不在字典 :code 允許的選項範圍內',
+        'dictionary_not_found' => ':name 對應的選項類別不存在或已停用：:code',
+        'value_not_in_dictionary' => ':name 的值不在選項類別 :code 允許的選項範圍內',
         'type_invalid' => ':name 的類型 :type 尚未支援，請檢查設定項結構',
         'not_image_type' => ':name 不是圖片類型的設定項',
         'image_mime_not_allowed' => '不支援的圖片格式，僅接受 JPEG／PNG／GIF／WEBP',
@@ -120,11 +120,11 @@ return [
     ],
 
     'dictionary' => [
-        'not_found' => '找不到指定的字典',
-        'code_exists' => '字典代碼已存在：:code',
-        'in_use' => '此字典仍有系統設定項引用中，請先修改該設定項的類型，才能刪除字典。',
-        'item_not_found' => '找不到指定的字典項目',
-        'item_value_exists' => '此字典底下該值已存在：:value',
+        'not_found' => '找不到指定的選項類別',
+        'code_exists' => '選項類別代碼已存在：:code',
+        'in_use' => '此選項類別仍有系統設定項引用中，請先修改該設定項的類型，才能刪除選項類別。',
+        'item_not_found' => '找不到指定的選項',
+        'item_value_exists' => '此選項類別底下該值已存在：:value',
     ],
 
     'data_setting' => [
@@ -145,16 +145,16 @@ return [
 
     // 訪客模組公司端口（company）
     'guest_company' => [
-        'not_member' => '此帳號未隸屬任何公司，無法使用公司端口，請聯絡公司管理員。',
-        'company_portal_only' => '此功能只能在公司端口使用。',
+        'not_member' => '此帳號未隸屬任何公司，無法使用公司入口，請聯絡公司管理員。',
+        'company_portal_only' => '此功能只能在公司入口使用。',
         'company_admin_only' => '只有公司管理員可以執行此操作。',
         'company_not_found' => '找不到此公司（門牌）。',
         'member_not_found' => '找不到此公司成員。',
         'cannot_remove_self' => '不能移除自己的帳號。',
-        'cannot_manage_admin' => '公司管理員帳號只能由後台管理。',
+        'cannot_manage_admin' => '公司管理員帳號只能由後臺管理。',
         'last_admin' => '每家公司至少要保留一位公司管理員。',
-        'portal_missing' => '尚未建立公司端口（company），請重跑 baseline seed（site:migrate --seed=Database\\Seeders\\SiteBaselineSeeder）。',
-        'role_missing' => '公司端口缺少「:name」角色，請重跑 baseline seed（site:migrate --seed=Database\\Seeders\\SiteBaselineSeeder）。',
+        'portal_missing' => '尚未建立公司入口（company），請重跑 baseline seed（site:migrate --seed=Database\\Seeders\\SiteBaselineSeeder）。',
+        'role_missing' => '公司入口缺少「:name」角色，請重跑 baseline seed（site:migrate --seed=Database\\Seeders\\SiteBaselineSeeder）。',
     ],
 
     'guest_record' => [

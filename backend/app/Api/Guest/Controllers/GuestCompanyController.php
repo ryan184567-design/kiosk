@@ -86,7 +86,7 @@ class GuestCompanyController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/company/employees
      * @api-tag GuestCompany
-     * @api-summary 本公司員工列表
+     * @api-summary 本公司員工清單
      * @api-description
      * 列出本公司所有成員帳號（含公司管理員自己），依身分、建立順序排序。只有公司管理員可以查看。
      * - `keyword` 比對帳號、姓名（模糊查詢）

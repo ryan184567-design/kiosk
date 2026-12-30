@@ -7,8 +7,8 @@
       <el-button @click="search">查詢</el-button>
     </div>
     <p class="co-hint">
-      一個門牌＝一家公司（公司名稱在「門牌設定」維護）。替公司建立「公司管理員」帳號後，對方可登入公司端口（/company）
-      自行管理員工、指定審核者與審核設定，且只看得到自己公司的資料。審核開關會影響員工從公司端口新增、修改的預約，以及訪客在訪客機的現場登記；選「免審」時，兩者都直接核准。其他來源（例如由本後臺代為建立）的預約一律需要審核。
+      一個門牌＝一家公司（公司名稱在「門牌設定」維護）。替公司建立「公司管理員」帳號後，對方可登入公司入口（/company）
+      自行管理員工、指定審核者與審核設定，且只看得到自己公司的資料。審核開關會影響員工從公司入口新增、修改的預約，以及訪客在訪客機的現場登記；選「免審」時，兩者都直接核准。其他來源（例如由本後臺代為建立）的預約一律需要審核。
     </p>
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="co-alert" />
     <el-table v-loading="loading" :data="items" empty-text="沒有符合條件的公司" class="co-table--clickable" @row-click="handleRowClick">
@@ -59,6 +59,7 @@
         <el-button type="primary" @click="openCreate"><i class="fa-solid fa-user-plus co-btn-icon" aria-hidden="true"></i>新增帳號</el-button>
       </div>
       <el-alert v-if="drawer.error" :title="drawer.error" type="error" :closable="false" show-icon class="co-alert" />
+      <el-alert v-if="mailWarning" :title="mailWarning" type="warning" :closable="false" show-icon class="co-alert" />
       <el-table v-loading="drawer.loading" :data="drawer.members" empty-text="這家公司還沒有帳號，請先新增一位公司管理員" class="co-table--clickable" @row-click="handleMemberClick">
         <el-table-column label="帳號" min-width="130">
           <template #default="{ row }">
@@ -71,6 +72,13 @@
             <el-tag :type="TYPE_TAG[row.member_type]" effect="light">{{ MEMBER_TYPE_LABEL[row.member_type] }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="Email" min-width="180">
+          <template #default="{ row }">
+            <span v-if="row.email">{{ row.email }}</span>
+            <el-tag v-else-if="row.member_type === MEMBER_TYPE.ADMIN" type="warning" effect="light">未填，收不到通知</el-tag>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="90" column-key="actions" class-name="co-control">
           <template #default="{ row }">
             <el-button link type="danger" @click="handleRemove(row)">移除</el-button>
@@ -80,8 +88,8 @@
     </el-drawer>
 
     <!-- 新增／編輯帳號 -->
-    <el-dialog v-model="dialog.visible" :title="dialog.id ? '編輯帳號' : '新增帳號'" width="480px" :close-on-click-modal="false" append-to-body>
-      <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" label-width="88px">
+    <el-dialog v-model="dialog.visible" :before-close="confirmClose" :title="dialog.id ? '編輯帳號' : '新增帳號'" width="480px" append-to-body>
+      <el-form ref="formRef" scroll-to-error :model="form" :rules="rules" :validate-on-rule-change="false" label-width="88px">
         <el-form-item label="帳號" prop="username">
           <el-input v-model="form.username" :disabled="Boolean(dialog.id)" maxlength="50" autocomplete="off" placeholder="英數、底線、減號、點" />
         </el-form-item>
@@ -121,7 +129,7 @@ Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-27
 Description: 後臺「公司帳號管理」：替各公司（門牌）建立公司管理員帳號、管理成員，以及設定員工預約是否需要審核。點公司那一列開啟帳號管理，再點帳號那一列編輯（含重設密碼）。
 ***************************************** */
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   MEMBER_TYPE,
@@ -134,6 +142,7 @@ import {
   saveCompanyApproval,
   updateCompanyMember,
 } from '../../api/guestCompany';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 
 const TYPE_TAG = { 1: 'danger', 2: 'warning', 3: 'info' };
 const pageSize = 10;
@@ -195,6 +204,16 @@ async function loadMembers(){
   }
   drawer.members = result.data.items || [];
 }
+// 公司的預約與進場通知，後端只寄給「其中一位」公司管理員(不保證是哪一位)，所以每位管理員都要有 Email。
+const mailWarning = computed(() => {
+  if(drawer.loading || drawer.error || !drawer.members.length) return '';
+  const admins = drawer.members.filter((m) => m.member_type === MEMBER_TYPE.ADMIN);
+  if(!admins.length) return '這家公司沒有公司管理員，收不到預約與進場通知。';
+  const missing = admins.filter((m) => !m.email).length;
+  if(!missing) return '';
+  if(missing === admins.length) return '公司管理員沒有填 Email，這家公司收不到預約與進場通知。請點帳號補上。';
+  return '有公司管理員沒填 Email。通知只寄給其中一位管理員，可能剛好寄不到，請點帳號補上。';
+});
 function openMembers(row){
   Object.assign(drawer, { visible: true, company: row, members: [], error: '' });
   loadMembers();
@@ -210,7 +229,8 @@ function handleRowClick(row, column){
 const formRef = ref(null);
 const dialog = reactive({ visible: false, id: null, saving: false, error: '' });
 const form = reactive({ username: '', password: '', newPassword: '', name: '', email: '', member_type: MEMBER_TYPE.ADMIN });
-const rules = {
+// 身分是公司管理員時 Email 必填(通知信寄給管理員)，所以規則跟著身分變。
+const rules = computed(() => ({
   username: [
     { required: true, message: '請輸入帳號', trigger: 'blur' },
     { pattern: /^[A-Za-z0-9_.-]{3,50}$/, message: '帳號為 3～50 個英數字、底線、減號或點', trigger: 'blur' },
@@ -220,11 +240,16 @@ const rules = {
     { min: 8, message: '密碼至少 8 個字元', trigger: 'blur' },
   ],
   name: [{ required: true, message: '請輸入姓名', trigger: 'blur' }],
-  email: [{ type: 'email', message: 'Email 格式不正確', trigger: 'blur' }],
+  email: [
+    ...(form.member_type === MEMBER_TYPE.ADMIN ? [{ required: true, whitespace: true, message: '公司管理員必須填 Email，通知信才寄得到', trigger: 'blur' }] : []),
+    { type: 'email', message: 'Email 格式不正確', trigger: 'blur' },
+  ],
   member_type: [{ required: true, message: '請選擇身分', trigger: 'change' }],
   // 編輯時選填：留空代表不重設密碼。
   newPassword: [{ min: 8, message: '密碼至少 8 個字元', trigger: 'blur' }],
-};
+}));
+// 換身分後，上一個身分留下的 Email 錯誤訊息清掉。
+watch(() => form.member_type, () => formRef.value?.clearValidate('email'));
 function openCreate(){
   // 還沒有公司管理員時預設選公司管理員，有了就預設一般員工。
   const hasAdmin = drawer.members.some((m) => m.member_type === MEMBER_TYPE.ADMIN);
@@ -270,7 +295,7 @@ async function submit(){
     }
   }
   dialog.saving = false;
-  if(!dialog.id) ElMessage.success('帳號已建立，可以登入公司端口');
+  if(!dialog.id) ElMessage.success('帳號已建立，可以登入公司入口');
   else ElMessage.success(resetPassword ? '帳號已更新，密碼已重設' : '帳號已更新');
   dialog.visible = false;
   loadMembers();
@@ -279,7 +304,7 @@ async function submit(){
 // ── 移除 ──
 async function handleRemove(row){
   try{
-    await ElMessageBox.confirm(`確定要移除「${row.name}（${row.username}）」嗎？移除後將無法登入公司端口，已建立的預約會保留。`, '移除確認', { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' });
+    await ElMessageBox.confirm(`確定要移除「${row.name}（${row.username}）」嗎？移除後將無法登入公司入口，已建立的預約會保留。`, '移除確認', { type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消' });
   }catch{
     return;
   }
@@ -293,6 +318,8 @@ async function handleRemove(row){
 }
 
 onMounted(load);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialog.visible, () => form, { busy: () => dialog.saving });
 </script>
 
 <style scoped>

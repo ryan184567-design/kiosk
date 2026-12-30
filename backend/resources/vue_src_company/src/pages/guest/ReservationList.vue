@@ -50,7 +50,9 @@
       <el-table v-loading="loading" :data="rows" border class="rsv-table" empty-text="沒有符合條件的預約" :default-sort="tableSort" @row-click="openView" @sort-change="handleSortChange">
         <!-- 預約單號、預約日期可排序(sortable="custom"，實際排序見 loadRows)。一次只有一欄在排序，兩欄都只在新到舊／舊到新之間切換；
              預設是「預約日期 新到舊」＝後端本來的順序，想回到預設就點預約日期。 -->
-        <el-table-column prop="reservation_id" label="預約單號" min-width="160" sortable="custom" :sort-orders="['descending', 'ascending']" />
+        <el-table-column prop="reservation_id" label="預約單號" min-width="160" sortable="custom" :sort-orders="['descending', 'ascending']">
+          <template #default="{ row }"><CopyableNo v-if="row.reservation_id" :value="row.reservation_id" /><template v-else>—</template></template>
+        </el-table-column>
         <el-table-column label="預約日期" prop="visit_date" width="130" sortable="custom" :sort-orders="['descending', 'ascending']">
           <template #default="{ row }">{{ formatDate(row.visit_date) }}</template>
         </el-table-column>
@@ -99,6 +101,7 @@ Date: 2026-11-19
 Description: 預約管理頁：頁籤(預約列表、待審核、今日預約、行事曆檢視)、篩選、列表、新增／檢視／編輯預約。皆串接真 API(/api/guest/applies)。
 ***************************************** */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import CopyableNo from '../../components/CopyableNo.vue';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import ReservationCalendar from './components/ReservationCalendar.vue';
 import ReservationDialog from './components/ReservationDialog.vue';
@@ -109,6 +112,7 @@ import { PENDING_STATUSES, RESERVATION_STATUS } from './constants';
 import { formatDate, todayString } from './format';
 import { pendingApprovals } from '../../stores/pendingApprovals';
 import { useVisitReasons } from './useVisitReasons';
+import { fetchFirstGuest, noMailMessage } from './noMailNotice';
 import LineIcon from './components/LineIcon.vue';
 import { BLANK_DATE_ICON } from './components/dateIcon';
 const { reasonLabel } = useVisitReasons();
@@ -116,13 +120,13 @@ const { reasonLabel } = useVisitReasons();
 // key 是檢視名稱。list／pending／today 共用下面的表格，只是預設條件不同；calendar 是行事曆；
 // create 不是檢視，點了是開新增預約對話框（見 selectTab）。
 const TABS = [
-  { key: 'list', label: '預約列表', icon: 'calendar-two' },
+  { key: 'list', label: '預約清單', icon: 'calendar-two' },
   { key: 'create', label: '新增預約', icon: 'calendar-plus' },
   { key: 'pending', label: '待審核', icon: 'screen-check' },
   { key: 'today', label: '今日預約', icon: 'calendar-dots' },
   { key: 'calendar', label: '行事曆檢視', icon: 'calendar-grid' },
 ];
-const LIST_TITLES = { list: '預約列表', pending: '待審核預約', today: '今日預約' };
+const LIST_TITLES = { list: '預約清單', pending: '待審核預約', today: '今日預約' };
 const view = ref('list');
 const listTitle = computed(() => LIST_TITLES[view.value] || LIST_TITLES.list);
 const calendarRef = ref(null);
@@ -201,7 +205,7 @@ async function loadRows(){
   if(seq !== rowsSeq)return;
   loading.value = false;
   if(!result.ok){
-    loadError.value = `預約列表載入失敗：${result.message}`;
+    loadError.value = `預約清單載入失敗：${result.message}`;
     return;
   }
   rows.value = result.data.items || [];
@@ -270,9 +274,16 @@ async function loadPendingCount(){
   }
 }
 // 取消預約（公司端口沒有刪除權限）：先確認；成功後重新載入目前這個檢視與待審核數字。
+let preparingCancel = false;
 async function handleCancel(item){
+  // 取消不會寄信，確認框要列出訪客聯絡方式；查詢期間忽略連點，避免跳出兩個確認框。
+  if(preparingCancel) return;
+  preparingCancel = true;
+  const guest = await fetchFirstGuest(item);
+  preparingCancel = false;
+  const question = `確定要取消預約單 ${item.reservation_id}（${formatDate(item.visit_date)} ${item.visit_start_time}，受訪人 ${item.host_name || '—'}）嗎？取消後 QR code 與速通碼會立即失效。`;
   try{
-    await ElMessageBox.confirm(`確定要取消預約單 ${item.reservation_id}（${formatDate(item.visit_date)} ${item.visit_start_time}，受訪人 ${item.host_name || '—'}）嗎？取消後 QR code 與速通碼會立即失效。`, '取消確認', { type: 'warning', confirmButtonText: '取消預約', cancelButtonText: '返回' });
+    await ElMessageBox.confirm(noMailMessage(question, guest), '取消確認', { type: 'warning', confirmButtonText: '取消預約', cancelButtonText: '返回' });
   }catch{
     return;
   }

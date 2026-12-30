@@ -41,7 +41,7 @@
     </section>
     <section class="rsv-card">
       <div class="rsv-head">
-        <h3 class="rsv-title">{{ listTitle }} <span class="rsv-count">（共 {{ total }} 筆）</span></h3>
+        <h3 class="rsv-title">{{ listTitle }} <span class="rsv-count">(共 {{ total }} 筆)</span></h3>
         <el-button type="primary" @click="openCreate()">
           <LineIcon name="plus" class="rsv-page__icon" />新增預約
         </el-button>
@@ -50,7 +50,9 @@
       <el-table v-loading="loading" :data="rows" border class="rsv-table" empty-text="沒有符合條件的預約" :default-sort="tableSort" @row-click="openView" @sort-change="handleSortChange">
         <!-- 預約單號、預約日期可排序(sortable="custom"，實際排序見 loadRows)。一次只有一欄在排序，兩欄都只在新到舊／舊到新之間切換；
              預設是「預約日期 新到舊」＝後端本來的順序，想回到預設就點預約日期。 -->
-        <el-table-column prop="reservation_id" label="預約單號" min-width="160" sortable="custom" :sort-orders="['descending', 'ascending']" />
+        <el-table-column prop="reservation_id" label="預約單號" min-width="160" sortable="custom" :sort-orders="['descending', 'ascending']">
+          <template #default="{ row }"><CopyableNo v-if="row.reservation_id" :value="row.reservation_id" /><template v-else>—</template></template>
+        </el-table-column>
         <el-table-column label="預約日期" prop="visit_date" width="130" sortable="custom" :sort-orders="['descending', 'ascending']">
           <template #default="{ row }">{{ formatDate(row.visit_date) }}</template>
         </el-table-column>
@@ -99,6 +101,7 @@ Date: 2026-11-19
 Description: 預約管理頁：頁籤(預約列表、待審核、今日預約、行事曆檢視)、篩選、列表、新增／檢視／編輯預約。皆串接真 API(/api/guest/applies)。
 ***************************************** */
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import CopyableNo from '../../components/CopyableNo.vue';
 import { useRoute, useRouter } from 'vue-router';
 import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import ReservationCalendar from './components/ReservationCalendar.vue';
@@ -108,6 +111,7 @@ import { deleteReservation, fetchPendingCount, fetchReservationDetail, fetchRese
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { PENDING_STATUSES, RESERVATION_STATUS } from './constants';
 import { formatDate, todayString } from './format';
+import { fetchFirstGuest, noMailMessage } from './noMailNotice';
 import { pendingApprovals } from '../../stores/pendingApprovals';
 import { useVisitReasons } from './useVisitReasons';
 import LineIcon from './components/LineIcon.vue';
@@ -115,15 +119,15 @@ import { BLANK_DATE_ICON } from './components/dateIcon';
 const { reasonLabel } = useVisitReasons();
 // 頁籤順序與圖示照設計稿：預約列表、新增預約、待審核、今日預約、行事曆檢視。
 // key 是檢視名稱。list／pending／today 共用下面的表格，只是預設條件不同；calendar 是行事曆；
-// create 不是檢視，點了是開新增預約對話框（見 selectTab）。
+// create 不是檢視，點了是開新增預約對話框(見 selectTab)。
 const TABS = [
-  { key: 'list', label: '預約列表', icon: 'calendar-two' },
+  { key: 'list', label: '預約清單', icon: 'calendar-two' },
   { key: 'create', label: '新增預約', icon: 'calendar-plus' },
   { key: 'pending', label: '待審核', icon: 'screen-check' },
   { key: 'today', label: '今日預約', icon: 'calendar-dots' },
   { key: 'calendar', label: '行事曆檢視', icon: 'calendar-grid' },
 ];
-const LIST_TITLES = { list: '預約列表', pending: '待審核預約', today: '今日預約' };
+const LIST_TITLES = { list: '預約清單', pending: '待審核預約', today: '今日預約' };
 const view = ref('list');
 const listTitle = computed(() => LIST_TITLES[view.value] || LIST_TITLES.list);
 const calendarRef = ref(null);
@@ -166,7 +170,7 @@ const loading = ref(false);
 const loadError = ref('');
 // 「待審核」頁籤旁的紅色數字；載入失敗或 0 筆時不顯示。
 const pendingCount = ref(0);
-// 狀態下拉：列出所有狀態（「已拒絕」後端 2026-11-25 `2e9d019` 起可以查，加回來了）。
+// 狀態下拉：列出所有狀態(「已拒絕」後端 2026-11-25 `2e9d019` 起可以查，加回來了)。
 const statusOptions = computed(() =>
   Object.entries(RESERVATION_STATUS).map(([code, s]) => ({ code: Number(code), label: s.label })),
 );
@@ -182,13 +186,13 @@ function visitorSummary(row){
 
   return `${guests[0].name} 等 ${guests.length} 人`;
 }
-// 連續切換（頁籤、換頁、排序）時，比較慢的舊回應不能蓋掉新的：只採用最後一次請求的結果（做法同行事曆）。
+// 連續切換(頁籤、換頁、排序)時，比較慢的舊回應不能蓋掉新的：只採用最後一次請求的結果(做法同行事曆)。
 let rowsSeq = 0;
 async function loadRows(){
   const seq = ++rowsSeq;
   loading.value = true;
   loadError.value = '';
-  // 「待審核」頁籤固定查待審核（0、1），「今日預約」頁籤固定查今天；其餘條件照篩選列。
+  // 「待審核」頁籤固定查待審核(0、1)，「今日預約」頁籤固定查今天；其餘條件照篩選列。
   const today = todayString();
   const result = await fetchReservations({
     keyword: applied.keyword.trim(),
@@ -202,7 +206,7 @@ async function loadRows(){
   if(seq !== rowsSeq)return;
   loading.value = false;
   if(!result.ok){
-    loadError.value = `預約列表載入失敗：${result.message}`;
+    loadError.value = `預約清單載入失敗：${result.message}`;
     return;
   }
   rows.value = result.data.items || [];
@@ -265,15 +269,25 @@ async function openEdit(item){
 async function loadPendingCount(){
   const result = await fetchPendingCount();
   pendingCount.value = result.ok ? result.data : 0;
-  // 順便同步鈴鐺與側邊欄的數字（同一個數字，不用多查一次)。
+  // 順便同步鈴鐺與側邊欄的數字(同一個數字，不用多查一次)。
   if(result.ok){
     pendingApprovals.value = result.data;
   }
 }
 // 刪除：先確認；成功後重新載入目前這個檢視與待審核數字。
+let preparingDelete = false; // 讀聯絡方式期間不重複跳確認框
 async function handleDelete(item){
+  if(preparingDelete) return;
+  const question = `確定要刪除預約單 ${item.reservation_id}(${formatDate(item.visit_date)} ${item.visit_start_time}，${item.company_name || '—'})嗎？`;
+  let message = question;
+  // 還沒到訪的預約刪掉後，訪客不會收到任何通知；過期的不用提醒。
+  if(item.visit_date >= todayString()){
+    preparingDelete = true;
+    message = noMailMessage(question, await fetchFirstGuest(item));
+    preparingDelete = false;
+  }
   try{
-    await ElMessageBox.confirm(`確定要刪除預約單 ${item.reservation_id}（${formatDate(item.visit_date)} ${item.visit_start_time}，${item.company_name || '—'}）嗎？`, '刪除確認', { type: 'warning' });
+    await ElMessageBox.confirm(message, '刪除確認', { type: 'warning' });
   }catch{
     return;
   }
@@ -285,8 +299,8 @@ async function handleDelete(item){
   ElMessage.success('預約已刪除');
   refreshAfterChange();
 }
-// 新增、編輯、刪除成功後：重新載入目前這個檢視（沿用已套用的篩選，回到第 1 頁），並更新待審核數字。
-// （編輯、刪除只在行事曆裡，行事曆只重新載入自己；列表會走到下面的只有「新增預約」，新增後回第 1 頁。）
+// 新增、編輯、刪除成功後：重新載入目前這個檢視(沿用已套用的篩選，回到第 1 頁)，並更新待審核數字。
+// (編輯、刪除只在行事曆裡，行事曆只重新載入自己；列表會走到下面的只有「新增預約」，新增後回第 1 頁。)
 async function refreshAfterChange(){
   loadPendingCount();
   if (view.value === 'calendar'){

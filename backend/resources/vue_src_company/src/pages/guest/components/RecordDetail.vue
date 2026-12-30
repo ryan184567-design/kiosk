@@ -6,7 +6,7 @@
         <LineIcon name="cross" />
       </button>
     </div>
-    <div v-if="!row" class="rcd__empty">請從左側列表選擇一筆訪客記錄，這裡會顯示詳細資料。</div>
+    <div v-if="!row" class="rcd__empty">請從左側清單選擇一筆訪客記錄，這裡會顯示詳細資料。</div>
     <template v-else>
       <div class="rcd__profile">
         <div class="rcd__profile-body">

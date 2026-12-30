@@ -165,7 +165,7 @@ class GuestDashboardReportController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/dashboard-logs
      * @api-tag GuestDashboardReport
-     * @api-summary 儀錶板上報記錄列表
+     * @api-summary 儀錶板上報記錄清單
      * @api-description
      * 每一次實際送出到儀錶板的結果都會留一筆記錄（含重試的每一次、連線測試），記下送出的內容與儀錶板的回應，新的在前。
      * - 同一則通知的重試共用同一個 `message_id`，`attempt` 為第幾次嘗試（最多 3）

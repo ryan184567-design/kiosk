@@ -17,15 +17,22 @@ Element Plus 版本：
     輸出調整（例如這次要一張白底 JPG）。
   - 框選比例記憶：同一張來源圖下次開啟時沿用上次框選的相對位置與大小。
 純手刻拖曳（不引入第三方裁切套件，維持本專案一貫慣例）。
+Modified: Callum 2026-12-29 按「確認裁切」只回傳裁切參數和預覽，不直接呼叫後端；
+由設定頁按「儲存」時才套用。也能裁切剛選好、還沒上傳的檔案。
 ***************************************** */
 
 import { computed, reactive, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { authFetch } from '../stores/auth';
+import { useDiscardGuard } from './useDiscardGuard';
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   configId: { type: [Number, String], default: null },
+  // 剛選好、還沒上傳的檔案；沒有的話向後端讀已上傳的原圖。
+  file: { type: Object, default: null },
+  // 還沒儲存的裁切參數：再次打開時沿用。
+  params: { type: Object, default: null },
   // 設定項目前的圖片規格（GET /api/system-configs 的 image_spec，見 README 17.5）。
   // 對話框的預設值全部從這裡來，不在前端另外兜一套預設值，避免兩邊不一致。
   spec: {
@@ -52,7 +59,6 @@ const FORMAT_OPTIONS = [
 const TRANSPARENT_FORMATS = ['png', 'webp'];
 
 const loading = ref(false);
-const saving = ref(false);
 const imageUrl = ref('');
 const previewDataUrl = ref('');
 const previewError = ref('');
@@ -157,6 +163,22 @@ function applySpecDefaults() {
   syncBackgroundModeWithFormat();
 }
 
+function applyPendingParams() {
+  const params = props.params;
+
+  if (! params) return;
+
+  previewMode.value = params.mode;
+  format.value = params.format;
+  outputWidthInput.value = params.output_width;
+  outputHeightInput.value = params.output_height;
+  backgroundMode.value = params.background === 'transparent' ? 'transparent' : 'color';
+  if (params.background !== 'transparent') backgroundColor.value = params.background;
+}
+
+// 換了來源圖片，上次記住的框選位置就不適用了。
+watch(() => [props.configId, props.file], () => { lastSelectionRatio = null; });
+
 // 切到不支援透明的格式（JPG／GIF）時自動改成純色背景，否則使用者會以為
 // 輸出還是透明的（後端在這些格式一律填白底，見 17.5）。
 function syncBackgroundModeWithFormat() {
@@ -170,6 +192,7 @@ watch(
   (open) => {
     if (open) {
       applySpecDefaults();
+      applyPendingParams();
       loadOriginal();
     }
   },
@@ -209,6 +232,13 @@ watch([backgroundMode, backgroundColor, previewMode], () => renderPreview());
 async function loadOriginal() {
   loading.value = true;
   clearSelection();
+
+  if (props.file) {
+    imageUrl.value = URL.createObjectURL(props.file);
+    loading.value = false;
+
+    return;
+  }
 
   try {
     const res = await authFetch(`/api/system-configs/${props.configId}/image/original`);
@@ -294,6 +324,18 @@ function initCenteredSelection() {
 // 見檔頭說明：記住上次的框選「相對於原圖」的位置與大小，同一張來源圖下次
 // 開啟時直接沿用，減少重複調整。
 function restoreSelectionOrDefault() {
+  // 有還沒儲存的裁切參數(原圖像素座標)就照它框回去。
+  if (props.params && naturalWidth.value) {
+    const scale = displayWidth.value / naturalWidth.value;
+    selection.x = imageOffsetX.value + props.params.x * scale;
+    selection.y = imageOffsetY.value + props.params.y * scale;
+    selection.width = props.params.width * scale;
+    selection.height = props.params.height * scale;
+    clampSelection();
+
+    return;
+  }
+
   if (lastSelectionRatio) {
     selection.x = imageOffsetX.value + displayWidth.value * lastSelectionRatio.xRatio;
     selection.y = imageOffsetY.value + displayHeight.value * lastSelectionRatio.yRatio;
@@ -543,7 +585,7 @@ function renderPreview() {
   }
 }
 
-async function handleConfirm() {
+function handleConfirm() {
   if (! selection.width || ! naturalWidth.value) {
     return;
   }
@@ -566,28 +608,8 @@ async function handleConfirm() {
     background: previewMode.value === 'contain' && backgroundMode.value === 'color' ? backgroundColor.value : 'transparent',
   };
 
-  saving.value = true;
-
-  try {
-    const res = await authFetch(`/api/system-configs/${props.configId}/image/crop`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const body = await res.json();
-
-    if (! body.status) {
-      ElMessage.error(body.error_message || '裁切失敗');
-
-      return;
-    }
-
-    ElMessage.success('已套用裁切');
-    emit('cropped', body.data.cfg_value, body.data.image_spec);
-    visible.value = false;
-  } finally {
-    saving.value = false;
-  }
+  emit('cropped', payload, previewDataUrl.value);
+  visible.value = false;
 }
 
 function handleClosed() {
@@ -600,11 +622,13 @@ function handleClosed() {
   clearSelection();
   zoom.value = 1;
 }
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => visible.value, () => [zoom.value, imageOffsetX.value, imageOffsetY.value, selection, backgroundMode.value, backgroundColor.value, format.value, outputWidthInput.value, outputHeightInput.value], { loading: () => loading.value });
 </script>
 
 <template>
   <!-- 版面：左＝原圖與框選（含擴圖空間）／右＝輸出預覽與這次裁切參數 -->
-  <el-dialog v-model="visible" title="編輯圖片" width="min(96vw, 980px)" :close-on-click-modal="false" @closed="handleClosed">
+  <el-dialog v-model="visible" :before-close="confirmClose" title="編輯圖片" width="min(96vw, 980px)" @closed="handleClosed">
     <div v-loading="loading" class="cropper">
       <div class="cropper__info">
         <span>輸出尺寸：{{ outputWidth }} × {{ outputHeight }}</span>
@@ -714,7 +738,7 @@ function handleClosed() {
     <template #footer>
       <el-button @click="resetSelection">重設框選</el-button>
       <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="saving" :disabled="!selection.width" @click="handleConfirm">確認裁切</el-button>
+      <el-button type="primary" :disabled="!selection.width" @click="handleConfirm">確認裁切</el-button>
     </template>
   </el-dialog>
 </template>

@@ -25,7 +25,7 @@ class HqImpersonationController extends BaseApiController
      * @api-method GET
      * @api-path /api/hq-impersonate/exchange
      * @api-tag Auth
-     * @api-summary 主站跳轉登入兌換交換碼（JSON API）
+     * @api-summary 主站導向登入兌換交換碼（JSON API）
      * @api-description
      * 主站管理員在主站後台按「跳轉登入子站」時，主站先核發一組一次性交換碼，
      * 瀏覽器帶著這組碼導頁到目標子站，這支就是程式化（非瀏覽器導頁）兌換

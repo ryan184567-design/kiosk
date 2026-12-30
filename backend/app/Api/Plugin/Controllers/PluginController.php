@@ -24,7 +24,7 @@ class PluginController extends BaseApiController
      * @api-method GET
      * @api-path /api/plugins
      * @api-tag Plugin
-     * @api-summary 列出插件目錄與目前啟用狀態
+     * @api-summary 列出擴充功能目錄與目前啟用狀態
      * @api-description
      * 目錄本身（有哪些 function／品牌／版本）掃描自 `app/Plugins` 目錄與
      * `config/sso.php`（見 `PluginRegistry`），不分站；每筆額外附這個
@@ -54,7 +54,7 @@ class PluginController extends BaseApiController
      * @api-method POST
      * @api-path /api/plugins/{function}/{key}/enable
      * @api-tag Plugin
-     * @api-summary 啟用插件
+     * @api-summary 啟用擴充功能
      * @api-description
      * 第一次啟用時會自動把該插件 `configSchema()` 定義的設定項種進
      * `system_configs`（見 `PluginAdminService::ensureConfigSeeded`），
@@ -82,7 +82,7 @@ class PluginController extends BaseApiController
      * @api-method PUT
      * @api-path /api/plugins/{function}/{key}/disable
      * @api-tag Plugin
-     * @api-summary 停用插件
+     * @api-summary 停用擴充功能
      * @api-description
      * 只關閉啟用狀態，已填寫的設定值原樣保留（`system_configs` 的資料列
      * 不會被刪除），之後重新啟用不用重填。

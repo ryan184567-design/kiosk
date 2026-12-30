@@ -25,7 +25,7 @@ class GuestApprovalController extends BaseApiController
      * @api-method GET
      * @api-path /api/guest/approvals
      * @api-tag GuestApproval
-     * @api-summary 訪客審核列表
+     * @api-summary 訪客審核清單
      * @api-description
      * 查詢待審核、已核准、已拒絕的訪客(預約單)列表，依預約單建立日期由新到舊排序。
      * **公司端口（company）**：只會查到登入者所屬公司（門牌）的資料，admin 端口不受限。

@@ -2,7 +2,7 @@
   <div class="portal-list">
     <section class="ds__card">
       <div class="ds__toolbar">
-        <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：端口代碼／名稱" clearable>
+        <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：入口代碼／名稱" clearable>
           <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
         </el-input>
         <div class="ds__actions">
@@ -10,22 +10,22 @@
             <i v-if="!loading" class="fa-solid fa-rotate ds__icon" aria-hidden="true"></i>重新整理
           </el-button>
           <el-button type="primary" @click="openCreate">
-            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增端口
+            <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增入口
           </el-button>
         </div>
       </div>
 
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadPortals" />
 
-      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable" :empty-text="portals.length ? '沒有符合條件的端口' : '還沒有端口，請按「新增端口」建立'" @row-click="handleRowClick">
-        <el-table-column label="端口名稱" min-width="160">
+      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable" :empty-text="portals.length ? '沒有符合條件的入口' : '還沒有入口，請按「新增入口」建立'" @row-click="handleRowClick">
+        <el-table-column label="入口名稱" min-width="160">
           <!-- 整列都能點開編輯；名稱做成按鈕，只用鍵盤的人也能打開。 -->
-          <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯端口「${row.name}」`" @click.stop="openEdit(row)">{{ row.name }}</button></template>
+          <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯入口「${row.name}」`" @click.stop="openEdit(row)">{{ row.name }}</button></template>
         </el-table-column>
-        <el-table-column prop="portal_key" label="端口代碼" min-width="120" />
-        <el-table-column label="僅端口管理員登入" width="160" align="center" column-key="toggle" class-name="ds__control">
+        <el-table-column prop="portal_key" label="入口代碼" min-width="120" />
+        <el-table-column label="僅入口管理員登入" width="160" align="center" column-key="toggle" class-name="ds__control">
           <template #default="{ row }">
-            <el-switch :model-value="row.admin_only" :aria-label="`${row.name}：僅端口管理員登入`" @change="(val) => handleToggle(row, 'admin_only', val)" />
+            <el-switch :model-value="row.admin_only" :aria-label="`${row.name}：僅入口管理員登入`" @change="(val) => handleToggle(row, 'admin_only', val)" />
           </template>
         </el-table-column>
         <el-table-column label="需要登入才能進入" width="160" align="center" column-key="toggle" class-name="ds__control">
@@ -46,15 +46,15 @@
       </div>
     </section>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '編輯端口' : '新增端口'" width="480px">
+    <el-dialog v-model="dialogVisible" :before-close="confirmClose" :title="editing ? '編輯入口' : '新增入口'" width="480px">
       <el-form label-width="140px">
-        <el-form-item label="端口代碼">
+        <el-form-item label="入口代碼">
           <el-input v-model="form.portal_key" :disabled="!!editing" placeholder="小寫英數與底線，例如 vendor" />
         </el-form-item>
-        <el-form-item label="端口名稱">
+        <el-form-item label="入口名稱">
           <el-input v-model="form.name" />
         </el-form-item>
-        <el-form-item label="僅端口管理員登入">
+        <el-form-item label="僅入口管理員登入">
           <el-switch v-model="form.admin_only" />
         </el-form-item>
         <el-form-item label="需要登入才能進入">
@@ -65,7 +65,7 @@
         </el-form-item>
       </el-form>
       <el-alert
-        title="端口代碼建立後不可變更；新增端口只會建立資料列，實際要讓這個端口的登入與頁面運作，還需要另外開發對應的前端與後端骨架。"
+        title="入口代碼建立後不可變更；新增入口只會建立資料列，實際要讓這個入口的登入與頁面運作，還需要另外開發對應的前端與後端骨架。"
         type="info"
         :closable="false"
         style="margin-bottom: 16px"
@@ -92,6 +92,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { authFetch } from '../../stores/auth';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import { PAGE_SIZE, useListPaging } from '../../components/useListPaging';
+import { useDiscardGuard } from '../../components/useDiscardGuard';
 
 const portals = ref([]);
 const { keyword, page, visibleRows, pageRows } = useListPaging(portals, (row) => [row.portal_key, row.name]);
@@ -113,7 +114,7 @@ async function loadPortals() {
     const body = await res.json();
 
     if (!body.status) {
-      loadError.value = body.error_message || '載入端口列表失敗';
+      loadError.value = body.error_message || '載入入口清單失敗';
 
       return;
     }
@@ -130,7 +131,7 @@ const TOGGLE_FIELDS = ['admin_only', 'requires_login', 'is_enabled'];
 
 function describeToggle(name, field, value) {
   if (field === 'is_enabled') return value ? `啟用後，「${name}」會重新開放使用。` : `停用後，沒有人能再進入「${name}」。`;
-  if (field === 'admin_only') return value ? `開啟後，只有端口管理員能登入「${name}」，其他使用者會無法登入。` : `關閉後，有權限的使用者都能登入「${name}」。`;
+  if (field === 'admin_only') return value ? `開啟後，只有入口管理員能登入「${name}」，其他使用者會無法登入。` : `關閉後，有權限的使用者都能登入「${name}」。`;
 
   return value ? `開啟後，進入「${name}」要先登入。` : `關閉後，不用登入就能進入「${name}」。`;
 }
@@ -138,7 +139,7 @@ function describeToggle(name, field, value) {
 // 改到自己正在用的管理後臺、而且是往危險方向改時，多講一句最壞的情況。
 function selfWarning(field, value) {
   if (field === 'is_enabled' && !value) return '這是你目前使用中的管理後臺，停用後可能連你自己都進不來，屆時要由工程人員從資料庫改回。';
-  if (field === 'admin_only' && value) return '這是你目前使用中的管理後臺，如果你不是端口管理員，自己之後也會登入不了。';
+  if (field === 'admin_only' && value) return '這是你目前使用中的管理後臺，如果你不是入口管理員，自己之後也會登入不了。';
   if (field === 'requires_login' && !value) return '這是管理後臺，關閉後任何人不用登入就能打開畫面。';
 
   return '';
@@ -159,7 +160,7 @@ async function confirmChanges(row, changes) {
   }
 
   try {
-    await ElMessageBox.confirm(h('div', lines), '變更端口設定', {
+    await ElMessageBox.confirm(h('div', lines), '變更入口設定', {
       type: dangerous ? 'error' : 'warning',
       confirmButtonText: '確定變更',
       cancelButtonText: '取消',
@@ -264,6 +265,8 @@ async function handleToggle(row, field, value) {
 }
 
 onMounted(loadPortals);
+// 點背景／Esc 關閉時，改過內容才詢問(規則見 useDiscardGuard)。
+const confirmClose = useDiscardGuard(() => dialogVisible.value, () => form, { busy: () => saving.value });
 </script>
 
 <style scoped src="../data-setting/data-setting.css"></style>

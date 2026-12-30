@@ -77,7 +77,7 @@ class SiteBaselineSeeder extends Seeder
 
         $adminPortal = Portal::query()->updateOrCreate(
             ['portal_key' => 'admin'],
-            ['name' => '管理後台', 'admin_only' => false, 'is_enabled' => true, 'requires_login' => true]
+            ['name' => '管理後臺', 'admin_only' => false, 'is_enabled' => true, 'requires_login' => true]
         );
 
         $superAdmin = $this->seedAccount('site_super_admin', '超級管理員', $superAdminType->id);
@@ -136,7 +136,7 @@ class SiteBaselineSeeder extends Seeder
 
         $portal = Portal::query()->updateOrCreate(
             ['portal_key' => GuestCompanyService::PORTAL_KEY],
-            ['name' => '公司端口', 'admin_only' => false, 'is_enabled' => true, 'requires_login' => true]
+            ['name' => '公司入口', 'admin_only' => false, 'is_enabled' => true, 'requires_login' => true]
         );
 
         foreach (GuestCompanyMember::rolePermissionCodes() as $type => $codes) {
@@ -170,7 +170,7 @@ class SiteBaselineSeeder extends Seeder
 
         $groups = [
             ['key' => 'group-account', 'title' => '帳號與權限', 'subtitle' => '使用者、角色與權限指派', 'icon' => 'UserFilled', 'sort' => 1],
-            ['key' => 'group-system', 'title' => '系統設定', 'subtitle' => '選單、字典與環境參數', 'icon' => 'Setting', 'sort' => 2],
+            ['key' => 'group-system', 'title' => '系統設定', 'subtitle' => '選單、下拉選項與環境參數', 'icon' => 'Setting', 'sort' => 2],
             // 訪客管理模塊（app/Api/Guest/module.json）的選單分組；未開通該模塊時底下沒有子節點，不會顯示。
             ['key' => 'group-guest', 'title' => '訪客管理', 'subtitle' => '預約、登記、審核與報表', 'icon' => 'Avatar', 'sort' => 3],
             ['key' => 'group-setting', 'title' => '基本資料設定', 'subtitle' => '門牌、公司設定', 'icon' => 'Avatar', 'sort' => 4],
@@ -256,7 +256,7 @@ class SiteBaselineSeeder extends Seeder
             ['cfg_name' => 'footer_text', 'cfg_title' => '頁尾文案', 'cfg_type' => 'textarea', 'cfg_value' => '', 'sort' => 3],
             // dic 類型的 baseline 示範：cfg_option 存字典代碼 site_status，
             // 後台會由該字典的啟用中項目自動帶出下拉（見 17.2/17.3）。
-            ['cfg_name' => 'site_status', 'cfg_title' => '站台狀態', 'cfg_type' => 'dic', 'cfg_option' => 'site_status', 'cfg_value' => '1', 'sort' => 4],
+            ['cfg_name' => 'site_status', 'cfg_title' => '網站狀態', 'cfg_type' => 'dic', 'cfg_option' => 'site_status', 'cfg_value' => '1', 'sort' => 4],
         ];
 
         foreach ($items as $item) {
@@ -284,7 +284,7 @@ class SiteBaselineSeeder extends Seeder
             ['code' => 'system_cfg_type'],
             [
                 'name' => '系統設定類型',
-                'description' => 'system_configs.cfg_type 的類型清單（README 17.1），供前台／後台下拉使用',
+                'description' => 'system_configs.cfg_type 的類型清單（README 17.1），供前臺／後臺下拉使用',
                 'is_enabled' => true,
                 'sort' => 0,
             ]
@@ -308,7 +308,7 @@ class SiteBaselineSeeder extends Seeder
         $dictionary = SystemDictionary::query()->updateOrCreate(
             ['code' => 'site_status'],
             [
-                'name' => '站台狀態',
+                'name' => '網站狀態',
                 'description' => 'site_basic.site_status 設定項的下拉選項來源（README 17.3）',
                 'is_enabled' => true,
                 'sort' => 1,

@@ -29,7 +29,7 @@ class DictionaryController extends BaseApiController
      * @api-method GET
      * @api-path /api/dictionaries
      * @api-tag Dictionary
-     * @api-summary 列出資料字典（類型）
+     * @api-summary 列出下拉選項（類型）
      * @api-description
      * 回傳每個字典類型本身（代碼、名稱、是否啟用），不含底下的項目——項目
      * 清單另外呼叫 `GET /api/dictionaries/{id}/items`。`items_count` 是
@@ -65,7 +65,7 @@ class DictionaryController extends BaseApiController
      * @api-method POST
      * @api-path /api/dictionaries
      * @api-tag Dictionary
-     * @api-summary 建立資料字典（類型）
+     * @api-summary 建立下拉選項（類型）
      * @api-description
      * `code` 是給 `system_configs.cfg_type=dic` 這類需要引用字典的地方用的
      * 識別碼，同站不可重複；建立好類型後，實際的可選值要另外呼叫
@@ -106,7 +106,7 @@ class DictionaryController extends BaseApiController
      * @api-method PUT
      * @api-path /api/dictionaries/{dictionary}
      * @api-tag Dictionary
-     * @api-summary 更新資料字典（類型）
+     * @api-summary 更新下拉選項（類型）
      * @api-portal *
      * @api-request-field code string 字典代碼（同站不可重複）
      * @api-request-field name string 顯示名稱
@@ -149,7 +149,7 @@ class DictionaryController extends BaseApiController
      * @api-method DELETE
      * @api-path /api/dictionaries/{dictionary}
      * @api-tag Dictionary
-     * @api-summary 刪除資料字典（類型）
+     * @api-summary 刪除下拉選項（類型）
      * @api-description
      * 仍有 `system_configs` 設定項的 `cfg_type=dic` 引用這個字典代碼時會
      * 拒絕刪除，避免那些設定項的驗證悄悄失效；底下的項目會隨字典一併刪除
@@ -181,7 +181,7 @@ class DictionaryController extends BaseApiController
      * @api-method GET
      * @api-path /api/dictionaries/{dictionary}/items
      * @api-tag Dictionary
-     * @api-summary 列出資料字典的項目
+     * @api-summary 列出下拉選項的項目
      * @api-description
      * 路徑的 `{dictionary}` 可以填字典 ID（純數字，例如 `3`），也可以直接填字典代碼
      * （例如 `guest_visit_reason`），前端下拉選單建議用代碼，不必先查 ID。
@@ -215,7 +215,7 @@ class DictionaryController extends BaseApiController
      * @api-method POST
      * @api-path /api/dictionaries/{dictionary}/items
      * @api-tag Dictionary
-     * @api-summary 新增資料字典的項目
+     * @api-summary 新增下拉選項的項目
      * @api-portal *
      * @api-request-field value string 實際被引用的值（同一字典底下不可重複）
      * @api-request-field label string 顯示文字
@@ -256,7 +256,7 @@ class DictionaryController extends BaseApiController
      * @api-method PUT
      * @api-path /api/dictionaries/{dictionary}/items/{item}
      * @api-tag Dictionary
-     * @api-summary 更新資料字典的項目
+     * @api-summary 更新下拉選項的項目
      * @api-portal *
      * @api-request-field value string 實際被引用的值（同一字典底下不可重複）
      * @api-request-field label string 顯示文字
@@ -297,7 +297,7 @@ class DictionaryController extends BaseApiController
      * @api-method DELETE
      * @api-path /api/dictionaries/{dictionary}/items/{item}
      * @api-tag Dictionary
-     * @api-summary 刪除資料字典的項目
+     * @api-summary 刪除下拉選項的項目
      * @api-portal *
      * @api-no-request-body
      * @api-response-empty

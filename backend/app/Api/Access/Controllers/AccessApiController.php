@@ -18,7 +18,7 @@ class AccessApiController extends BaseApiController
      * @api-method GET
      * @api-path /api/access/api
      * @api-tag AccessApi
-     * @api-summary API列表
+     * @api-summary API清單
      * @api-description
      * - `per_page` 傳 -1 代表不分頁，一次回傳全部符合條件的資料；省略時預設 10
      * @api-portal admin
