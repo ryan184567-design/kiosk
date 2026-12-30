@@ -628,6 +628,7 @@ class AccessService
 
         // 如果為純數字代表，非一般訪客卡，不做權限移除
         if (ctype_digit($card->person_id)) {
+            Log::info('特殊門禁卡不做修改門禁時間');
             return true;
         }
 
