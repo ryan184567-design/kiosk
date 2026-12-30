@@ -18,6 +18,10 @@
             <el-tag :type="status.type" size="small">{{ status.label }}</el-tag>
           </div>
           <div v-if="Number(row.guest_count) > 1" class="rcd__rep">{{ hasIdDocument ? '報到代表人' : '第 1 位來訪者' }}(共 {{ row.guest_count }} 人)</div>
+          <!-- 報到時的姓名比對(後端比對訪客機報到時送的姓名是否在預約的來訪者名單)；尚未比對時不顯示。不符仍可報到，這裡只提醒。 -->
+          <div v-if="nameCheck" class="rcd__line" :class="nameCheck.className">
+            <i class="fa-solid" :class="nameCheck.icon" aria-hidden="true"></i>{{ nameCheck.label }}
+          </div>
           <div class="rcd__line">
             <LineIcon name="id-card" />
             <span v-if="idTypeLabel" class="rcd__id-type">{{ idTypeLabel }}</span>{{ displayIdNumber }}
@@ -107,6 +111,12 @@ const emit = defineEmits(['close', 'print', 'leave']);
 // 公司、電話、車牌顯示第一位來訪者。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
+// check_guest_name：0 未確認(還沒報到或舊資料)、1 符合、2 不符合。
+const NAME_CHECKS = {
+  1: { label: '報到姓名與預約名單相符', icon: 'fa-circle-check', className: 'rcd__check--ok' },
+  2: { label: '報到姓名與預約名單不符', icon: 'fa-triangle-exclamation', className: 'rcd__check--fail' },
+};
+const nameCheck = computed(() => NAME_CHECKS[Number(props.row?.check_guest_name)] || null);
 // ── 證件資料 ──
 // 後端訪客記錄 API：id_type(twid 身分證／insurance 健保卡／passport 護照)、id_name(證件姓名，明文)、
 // id_number_masked(身分證、健保卡脫敏值)、passport_number_masked(護照脫敏值)、has_id_image；沒有留存時都是 null。
@@ -305,6 +315,13 @@ watch(
 }
 .rcd__agree i{
   margin-right: 6px;
+}
+/* 姓名比對結果：相符綠色、不符紅色(圖示同色，蓋掉 .rcd__line i 的灰色)。 */
+.rcd__check--ok,.rcd__check--ok i{
+  color: #16a34a;
+}
+.rcd__check--fail,.rcd__check--fail i{
+  color: #dc2626;
 }
 .rcd__footer{
   display: flex;
