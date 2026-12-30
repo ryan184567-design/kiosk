@@ -45,6 +45,10 @@
       </div>
       <div v-if="showMore" class="vrc__filter-row vrc__filter-row--more">
         <label class="vrc__field">
+          <span class="vrc__label">預約單號</span>
+          <el-input v-model="filters.reservation_id" placeholder="請輸入預約單號" clearable class="vrc__input" @keyup.enter="handleSearch" />
+        </label>
+        <label class="vrc__field">
           <span class="vrc__label">手機號碼</span>
           <el-input v-model="filters.phone" placeholder="請輸入手機號碼" clearable class="vrc__input" @keyup.enter="handleSearch" />
         </label>
@@ -176,7 +180,7 @@ const QUICK_RANGES = {
   month: () => monthRange(),
 };
 function emptyFilters(){
-  return { range: null, guest_name: '', company_name: '', visit_reason: '', status: '', phone: '', plate_number: '' };
+  return { range: null, guest_name: '', company_name: '', visit_reason: '', status: '', reservation_id: '', phone: '', plate_number: '' };
 }
 // 篩選列分成兩份(做法同訪客審核頁)：filters 是畫面上看得到的值(草稿)，按「查詢」、點卡片、按「清除」才會套用；
 // applied 是目前列表實際套用的條件，換頁、改每頁筆數、排序、匯出都用 applied，
@@ -227,8 +231,12 @@ async function loadSummary(){
   if (result.ok) Object.assign(summary, result.data);
 }
 // 目前套用的篩選條件 → API 參數(列表與匯出共用)。
-// 後端沒有「手機號碼」「車牌號碼」個別篩選，只有 keyword(單號／受訪人／姓名／公司／手機／車牌都會比對)，
-// 所以這兩格都送進 keyword；兩格同時填時只能擇一，這裡以手機優先。
+// 後端沒有「預約單號」「手機號碼」「車牌號碼」個別篩選，只有 keyword(單號／受訪人／姓名／公司／手機／車牌都會比對)，
+// 所以這三格都送進 keyword；同時填多格時只能擇一，順序是預約單號、手機號碼、車牌號碼。
+const KEYWORD_FIELDS = { reservation_id: '預約單號', phone: '手機號碼', plate_number: '車牌號碼' };
+function filledKeywordFields(source){
+  return Object.keys(KEYWORD_FIELDS).filter((key) => source[key].trim());
+}
 function buildFilterParams(){
   return {
     status: applied.status,
@@ -237,7 +245,7 @@ function buildFilterParams(){
     guest_name: applied.guest_name.trim(),
     company_name: applied.company_name.trim(),
     visit_reason: applied.visit_reason,
-    keyword: applied.phone.trim() || applied.plate_number.trim(),
+    keyword: applied[filledKeywordFields(applied)[0]]?.trim() || '',
   };
 }
 // 連續換頁、排序時，比較慢的舊回應不能蓋掉新的：只採用最後一次請求的結果(做法同行事曆)。
@@ -265,8 +273,9 @@ function reloadAll(){
 }
 // 查詢：套用篩選列目前的條件、回到第 1 頁。
 function handleSearch(){
-  if(filters.phone.trim() && filters.plate_number.trim()){
-    ElMessage.warning('手機號碼與車牌號碼一次只能擇一查詢，目前以手機號碼為準');
+  const filled = filledKeywordFields(filters);
+  if(filled.length > 1){
+    ElMessage.warning(`${filled.map((key) => KEYWORD_FIELDS[key]).join('、')}一次只能擇一查詢，目前以${KEYWORD_FIELDS[filled[0]]}為準`);
   }
   Object.assign(applied, copyFilters(filters));
   page.value = 1;
