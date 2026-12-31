@@ -6,9 +6,9 @@ Description: 訪客管理模組的 API 呼叫封裝(預約、審核、門牌選�
 ***************************************** */
 import { authFetch } from '../stores/auth';
 import { failureMessage, postJson, putJson, request } from './http';
-import { adaptListItem, adaptRecordDetail, adaptRecordDetailNameId, adaptRecordDetailIdCard, adaptReportDay, adaptReportOverview, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, countMatching, filterByVisitReason, hasVisitReason, mergeStatusResults, normalizeStatuses, sumGuestCount } from './guestAdapter';
-import { PENDING_STATUSES, REJECTED_STATUS } from '../pages/guest/constants';
-import { todayString, weekRange } from '../pages/guest/format';
+import { adaptListItem, adaptRecordDetail, adaptRecordDetailNameId, adaptRecordDetailIdCard, adaptReportDay, adaptReportOverview, adaptRecordItem, adaptRecordStats, buildApprovalDateParams, buildListQuery, buildRecordQuery, countMatching, filterByVisitReason, hasVisitReason, mergeStatusResults, normalizeStatuses } from './guestAdapter';
+import { PENDING_STATUSES, REJECTED_STATUS, VISITOR_STATUSES } from '../pages/guest/constants';
+import { mondayWeekRange, todayString } from '../pages/guest/format';
 // 把查詢參數轉成網址：略過空值，陣列用 key[]=a&key[]=b 的寫法。
 function toQuery(params){
   const search = new URLSearchParams();
@@ -309,9 +309,10 @@ export async function exportApprovals(kind, params = {}){
 // byGuests 為 true(今日訪客、本週訪客卡片)時算來訪人數：總筆數看不到每筆的人數，改抓全部預約把 guest_count 相加。
 async function countReservations(params, byGuests = false){
   if(byGuests){
-    const result = await fetchReservationsReal({ ...params, page: 1, per_page: -1 });
+    // 後端一次只能查一個狀態：不帶狀態抓一次，符合的在前端挑。
+    const result = await fetchReservationsReal({ ...params, status: null, page: 1, per_page: -1 });
     if(!result.ok)return result;
-    return{ ok: true, data: sumGuestCount(result.data.items), message: '' };
+    return{ ok: true, data: countMatching(result.data.items, { status: params.status }, true), message: '' };
   }
   if(params.created_from || params.created_to){
     const { supported, group } = approvalStatusGroup(params.status);
@@ -344,17 +345,17 @@ async function summarizeLocally(params, cards){
 }
 // 審核頁統計卡片：{ pending, approved, rejected, today, week }。
 // params 是目前列表的查詢條件(status、keyword、date_from、date_to、created_from、created_to、visit_reason，不含分頁)。
-// 每張卡片的數字＝「現在點這張卡片，列表會出現幾筆」：狀態卡片不套狀態、日期卡片不套來訪日期，其餘條件(含申請日期、來訪事由)都要套。
+// 每張卡片的數字＝「現在點這張卡片，列表會出現幾筆」：狀態卡片不套狀態、日期卡片不套來訪日期(固定算 VISITOR_STATUSES 的人數)，其餘條件(含申請日期、來訪事由)都要套。
 // 共 5 張卡片，查詢次數 = 各狀態各一次，每次都是一支列表 API。
 export async function fetchApprovalSummary(params = {}){
   const base = { keyword: params.keyword, created_from: params.created_from, created_to: params.created_to };
-  const [weekFrom, weekTo] = weekRange();
+  const [weekFrom, weekTo] = mondayWeekRange();
   const cards = {
     pending: { ...base, date_from: params.date_from, date_to: params.date_to, status: PENDING_STATUSES },
     approved: { ...base, date_from: params.date_from, date_to: params.date_to, status: [10, 11] },
     rejected: { ...base, date_from: params.date_from, date_to: params.date_to, status: [REJECTED_STATUS] },
-    today: { ...base, date_from: todayString(), date_to: todayString(), status: params.status },
-    week: { ...base, date_from: weekFrom, date_to: weekTo, status: params.status },
+    today: { ...base, date_from: todayString(), date_to: todayString(), status: VISITOR_STATUSES },
+    week: { ...base, date_from: weekFrom, date_to: weekTo, status: VISITOR_STATUSES },
   };
   if(hasVisitReason(params.visit_reason))return summarizeLocally(params, cards);
   const summary = {};

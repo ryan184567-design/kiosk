@@ -161,7 +161,7 @@ function openCreate(){
 }
 // 公司管理員由大樓後臺管理，這裡不能編輯。
 const isEditable = (row) => row.member_type !== MEMBER_TYPE.ADMIN;
-const rowClass = ({ row }) => (isEditable(row) ? 'emp-row--clickable' : '');
+const rowClass = ({ row }) => (isEditable(row) ? 'emp-row--clickable is-row-clickable' : '');
 // 點員工那一列開啟編輯；移除按鈕與拖曳選字不算。
 function handleRowClick(row, column){
   if(column?.columnKey === 'actions' || !isEditable(row)) return;

@@ -81,11 +81,13 @@ export function filterByVisitReason(items, reason){
 }
 // 在前端算符合條件的筆數(審核頁統計卡片用)：status(數字或陣列，不帶＝不限)、date_from／date_to(來訪日期，含頭尾)，
 // 規則同預約列表 API 的同名參數。
-export function countMatching(items, { status, date_from, date_to } = {}){
+// 第三個參數 byGuests 為 true 時，算的是來訪人數(各筆 guest_count 相加)，不是預約筆數。
+export function countMatching(items, { status, date_from, date_to } = {}, byGuests = false){
   const statuses = normalizeStatuses(status);
-  return items.filter((item) => (!statuses.length || statuses.includes(Number(item.reservation_status)))
+  const matched = items.filter((item) => (!statuses.length || statuses.includes(Number(item.reservation_status)))
     && (!date_from || item.visit_date >= date_from)
-    && (!date_to || item.visit_date <= date_to)).length;
+    && (!date_to || item.visit_date <= date_to));
+  return byGuests ? matched.reduce((total, item) => total + (Number(item.guest_count) || 0), 0) : matched.length;
 }
 // 多個狀態分次查詢(各自不分頁)後合併：依預約日期＋開始時間排序，再自己分頁。
 // 後端一次只能查一個狀態，審核頁的「待審核」(0、1)與訪客記錄(40、50)要靠這個。

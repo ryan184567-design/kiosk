@@ -15,7 +15,7 @@
       <router-link :to="{ name: 'access-api' }">前往「門禁API設定」新增名稱為 BuildingPlus 的網址</router-link>
     </el-alert>
     <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
-    <el-table v-loading="loading" :data="items" class="ds__table--clickable" :row-class-name="rowClass" :empty-text="ready ? '還沒有樓層設定' : '無法顯示資料'" @row-click="handleRowClick">
+    <el-table v-loading="loading" :data="items" class="ds__table--clickable is-row-clickable" :row-class-name="rowClass" :empty-text="ready ? '還沒有樓層設定' : '無法顯示資料'" @row-click="handleRowClick">
       <el-table-column label="樓層" width="90" align="center">
         <!-- 整列都能點開編輯；樓層做成按鈕，只用鍵盤的人也能打開。 -->
         <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯 ${floorName(row.floor)} 的樓層設定`" @click.stop="openDialog(row)">{{ floorName(row.floor) }}</button></template>
@@ -49,7 +49,7 @@
           <p v-if="!elevators.length" class="ds__hint">目前沒有電梯資料。</p>
           <fieldset v-for="lift in elevators" :key="lift.deviceId" class="flr__lift">
             <legend :title="lift.deviceId">{{ lift.name }}</legend>
-            <el-checkbox-group v-model="form.lifts[lift.deviceId]">
+            <el-checkbox-group v-model="form.lifts[lift.deviceId]" @change="syncLiftControl(lift.deviceId)">
               <el-checkbox v-for="f in lift.floors" :key="f.Floor" :value="f.Floor">{{ f.Label }}</el-checkbox>
             </el-checkbox-group>
           </fieldset>
@@ -59,11 +59,11 @@
             <el-select v-model="row.DeviceId" class="flr__device-id" filterable allow-create default-first-option placeholder="選擇卡機" aria-label="卡機" @change="onDeviceChange(row)">
               <el-option v-for="d in devices" :key="d.DeviceId" :label="deviceLabel(d)" :value="d.DeviceId" />
             </el-select>
-            <el-select v-if="modesOf(row.DeviceId).length" v-model="row.AccessMode" class="flr__mode" placeholder="通行模式" aria-label="通行模式">
-              <el-option v-for="m in modesOf(row.DeviceId)" :key="m.value" :label="m.label" :value="m.value" />
+            <el-select v-if="modesOf(row.DeviceId, row.AccessMode).length" v-model="row.AccessMode" class="flr__mode" placeholder="通行模式" aria-label="通行模式" @change="keepRow(row)">
+              <el-option v-for="m in modesOf(row.DeviceId, row.AccessMode)" :key="m.value" :label="m.label" :value="m.value" />
             </el-select>
             <el-input-number v-else v-model="row.AccessMode" class="flr__mode" :min="0" :precision="0" controls-position="right" placeholder="模式" aria-label="通行模式" />
-            <el-select v-model="row.AccessScheduleId" class="flr__schedule" filterable allow-create default-first-option placeholder="選擇通行時間" aria-label="通行時間">
+            <el-select v-model="row.AccessScheduleId" class="flr__schedule" filterable allow-create default-first-option placeholder="選擇通行時間" aria-label="通行時間" @change="keepRow(row)">
               <el-option v-for="s in schedules" :key="s.ScheduleId" :label="scheduleLabel(s)" :value="s.ScheduleId" :title="s.WeekSummary" />
             </el-select>
             <el-button link type="danger" title="移除這臺卡機" aria-label="移除這臺卡機" @click="form.controls.splice(i, 1)">
@@ -75,7 +75,6 @@
               <i class="fa-solid fa-plus ds__icon" aria-hidden="true"></i>新增卡機
             </el-button>
           </div>
-          <p class="ds__hint">通行時間括號內是所屬組織。清單讀不到時，可以直接輸入 ID。</p>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -90,10 +89,10 @@
 File: FloorAccessList.vue
 Author: Callum
 Date: 2026-11-27
-Description: 門禁設定「訪客樓層權限設定」：各樓層訪客卡可到樓層與可通行卡機的列表、新增、編輯（點列表任一列）、刪除。沒有設計稿，依現有 API 規劃。
+Description: 門禁設定「訪客樓層權限設定」：各樓層訪客卡可到樓層與可通行卡機的列表、新增、編輯(點列表任一列)、刪除。沒有設計稿，依現有 API 規劃。
 ***************************************** */
 // 後端限制：
-// - 沒有門禁主機網址就不能報到（正式版門禁服務的列表 API 也會 500），所以先查 API 設定。
+// - 沒有門禁主機網址就不能報到(正式版門禁服務的列表 API 也會 500)，所以先查 API 設定。
 // - 卡機、通行時間清單跟列表一起回傳；正式版門禁服務連不上主機時會是空的，所以下拉選單保留手動輸入。
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -107,7 +106,7 @@ const schedules = ref([]);
 const loading = ref(false);
 const loadError = ref('');
 const needApi = ref(false);
-const ready = ref(false); // 列表讀取成功才能新增（要用它擋重複樓層、帶出電梯選項）
+const ready = ref(false); // 列表讀取成功才能新增(要用它擋重複樓層、帶出電梯選項)
 const busyId = ref(null);
 const openingId = ref(null);
 const floorName = (n) => (Number(n) < 0 ? `B${-Number(n)}` : `${n}F`);
@@ -115,17 +114,33 @@ const floorName = (n) => (Number(n) < 0 ? `B${-Number(n)}` : `${n}F`);
 const shortId = (text) => (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(text) ? text.slice(0, 8) : text);
 const deviceById = computed(() => new Map(devices.value.map((d) => [d.DeviceId, d])));
 const elevators = computed(() => elevatorList.value.map((e) => ({ ...e, name: deviceById.value.get(e.deviceId)?.DeviceName || shortId(e.deviceId) })));
-const deviceLabel = (d) => (d.OrganizeName ? `${d.DeviceName}（${d.OrganizeName}）` : d.DeviceName);
-const scheduleLabel = (s) => `${s.Name}（${s.OrganizeName || '共用'}）`;
-const MODE_LABELS = { Card: '刷卡', 'Card / PIN': '刷卡或密碼', 'Card + PIN': '刷卡加密碼' };
-// 類型 0 是 Invalid，不給選。
-const modesOf = (deviceId) => (deviceById.value.get(deviceId)?.AccessModeList || [])
-  .filter((m) => m.AccessModeType !== 0)
-  .map((m) => ({ value: m.AccessModeType, label: MODE_LABELS[m.Description] || m.Description }));
-// 換卡機後，原本選的模式新卡機不支援就清掉。
+const deviceLabel = (d) => (d.OrganizeName ? `${d.DeviceName}(${d.OrganizeName})` : d.DeviceName);
+const scheduleLabel = (s) => `${s.Name}(${s.OrganizeName || '共用'})`;
+const MODE_LABELS = { Card: '刷卡', 'Card / PIN': '刷卡或密碼', PIN: '密碼', 'Card + PIN': '刷卡加密碼', 'Not Enrolled': '未登錄' };
+// 門禁系統的名稱長得像「L2 (Card)」，用括號裡的字判斷。
+const modeName = (description) => /\((.+)\)/.exec(description)?.[1] ?? description;
+// 訪客只拿卡、沒有密碼，所以只列「刷卡」。
+// current：這一列原本的模式。舊資料存了別種模式時也要列出來，才顯示得出名稱、不會被改掉。
+const modesOf = (deviceId, current) => (deviceById.value.get(deviceId)?.AccessModeList || [])
+  .filter((m) => modeName(m.Description) === 'Card' || m.AccessModeType === current)
+  .map((m) => ({ value: m.AccessModeType, label: MODE_LABELS[modeName(m.Description)] || m.Description }));
+// 只有一個選項時直接帶入，不用再點；有多個通行時間時仍由使用者選。
+function fillDefaults(row){
+  const modes = modesOf(row.DeviceId);
+  if(isBlank(row.AccessMode) && modes.length === 1) row.AccessMode = modes[0].value;
+  if(isBlank(row.AccessScheduleId) && schedules.value.length === 1) row.AccessScheduleId = schedules.value[0].ScheduleId;
+  return row;
+}
+// 使用者自己改過的列，不再當成自動帶出的列(取消樓層時不收掉)。
+function keepRow(row){
+  delete row.auto;
+}
+// 換卡機後，原本選的模式新卡機不支援就清掉，再帶入新卡機的預設值。
 function onDeviceChange(row){
+  keepRow(row);
   const modes = modesOf(row.DeviceId);
   if(modes.length && !modes.some((m) => m.value === row.AccessMode)) row.AccessMode = undefined;
+  fillDefaults(row);
 }
 async function load(){
   loading.value = true;
@@ -173,7 +188,19 @@ const rules = {
   ],
   remark: [{ required: true, whitespace: true, message: '請輸入說明', trigger: 'blur' }],
 };
-const addControl = () => form.controls.push({ DeviceId: '', AccessMode: undefined, AccessScheduleId: '' });
+const addControl = () => form.controls.push(fillDefaults({ DeviceId: '', AccessMode: undefined, AccessScheduleId: '' }));
+// ── 勾了電梯樓層就帶出那臺電梯的卡機列 ──
+// 後端只保留「卡機列裡也有」的電梯樓層，漏加時會顯示儲存成功、但樓層被丟掉。
+// auto：自動帶出、使用者沒改過的列。樓層全部取消時跟著收掉。
+const isBlank = (value) => value === undefined || value === null || String(value).trim() === '';
+const isIncomplete = (c) => isBlank(c.DeviceId) || isBlank(c.AccessMode) || isBlank(c.AccessScheduleId);
+function syncLiftControl(deviceId){
+  if(form.lifts[deviceId]?.length){
+    if(!form.controls.some((c) => c.DeviceId === deviceId)) form.controls.push(fillDefaults({ DeviceId: deviceId, AccessMode: undefined, AccessScheduleId: '', auto: true }));
+    return;
+  }
+  form.controls = form.controls.filter((c) => !(c.auto && c.DeviceId === deviceId));
+}
 function parseList(value){
   if(Array.isArray(value)) return value;
   try{
@@ -195,6 +222,7 @@ function resetForm(data){
     delete control.Floors;
     return control;
   });
+  Object.keys(form.lifts).forEach(syncLiftControl); // 舊資料有勾樓層、卻沒有卡機列時也帶出來
 }
 // 點列表任一列開啟編輯；「操作」欄是刪除，點到旁邊的空白不開，免得按偏了跳出視窗。
 // 在表格上拖曳選取文字(例如要複製內容)時也不開。
@@ -234,7 +262,20 @@ async function handleSave(){
       return;
     }
     if(!(await formRef.value.validate().catch(() => false))) return;
-    if(form.controls.some((c) => !String(c.DeviceId || '').trim() || c.AccessMode === undefined || c.AccessMode === null || !String(c.AccessScheduleId || '').trim())){
+    const ticked = elevators.value.filter((lift) => form.lifts[lift.deviceId]?.length);
+    // 卡機列被移掉、樓層還勾著時補回來，先停下讓使用者看一眼，不直接儲存。
+    const removed = ticked.filter((lift) => !form.controls.some((c) => c.DeviceId === lift.deviceId));
+    if(removed.length){
+      removed.forEach((lift) => syncLiftControl(lift.deviceId));
+      ElMessage.warning(`已補回 ${removed.map((lift) => lift.name).join('、')} 的卡機列，確認後再儲存一次；不需要這臺電梯的話，請取消勾選它的樓層`);
+      return;
+    }
+    const unfinished = ticked.filter((lift) => form.controls.some((c) => c.DeviceId === lift.deviceId && isIncomplete(c)));
+    if(unfinished.length){
+      ElMessage.warning(`請在下方「可通行的梯控卡機」選好 ${unfinished.map((lift) => lift.name).join('、')} 的通行模式和通行時間；不需要這臺電梯的話，請取消勾選它的樓層`);
+      return;
+    }
+    if(form.controls.some(isIncomplete)){
       ElMessage.warning('梯控卡機的卡機、通行模式、通行時間都要選；不需要的列請移除');
       return;
     }
@@ -246,7 +287,11 @@ async function handleSave(){
       ElMessage.warning('請至少勾選一個電梯樓層，或新增一臺梯控卡機');
       return;
     }
-    const controls = form.controls.map((c) => ({ ...c, DeviceId: String(c.DeviceId).trim(), AccessScheduleId: String(c.AccessScheduleId).trim() }));
+    const controls = form.controls.map((c) => {
+      const control = { ...c, DeviceId: String(c.DeviceId).trim(), AccessScheduleId: String(c.AccessScheduleId).trim() };
+      delete control.auto; // 只是畫面用的記號，不送後端
+      return control;
+    });
     const payload = {
       floor: form.floor,
       remark: form.remark.trim(),

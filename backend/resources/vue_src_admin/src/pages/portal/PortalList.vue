@@ -17,7 +17,7 @@
 
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadPortals" />
 
-      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable" :empty-text="portals.length ? '沒有符合條件的入口' : '還沒有入口，請按「新增入口」建立'" @row-click="handleRowClick">
+      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable is-row-clickable" :empty-text="portals.length ? '沒有符合條件的入口' : '還沒有入口，請按「新增入口」建立'" @row-click="handleRowClick">
         <el-table-column label="入口名稱" min-width="160">
           <!-- 整列都能點開編輯；名稱做成按鈕，只用鍵盤的人也能打開。 -->
           <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯入口「${row.name}」`" @click.stop="openEdit(row)">{{ row.name }}</button></template>

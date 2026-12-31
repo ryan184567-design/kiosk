@@ -24,7 +24,7 @@
               <el-tag :type="item.overdue ? 'danger' : 'warning'" size="small" disable-transitions>{{ item.overdue ? '已超時' : '即將結束' }}</el-tag>
               <span class="dashboard__name">{{ visitorName(item) }}</span>
               <span class="dashboard__host">→ {{ visitorHost(item) }}</span>
-              <span class="dashboard__time">預計 {{ item.visit_end_time }} 離場</span>
+              <span class="dashboard__time">{{ describePlannedLeave(item, now) }}</span>
               <span class="dashboard__ago" :class="{ 'dashboard__ago--overdue': item.overdue }">{{ item.overdue ? describeOverdue(item, now) : describeRemaining(item, now) }}</span>
             </button>
           </li>
@@ -51,7 +51,7 @@ import { auth } from '../stores/auth';
 import { pendingApprovals, guestExpiring } from '../stores/pendingApprovals';
 import { request } from '../api/http';
 import { fetchVisitSummary } from '../api/guest';
-import { describeOverdue, describeRemaining, visitEndTime, visitorHost, visitorName } from '../layouts/expiringText';
+import { describeOverdue, describePlannedLeave, describeRemaining, visitEndTime, visitorHost, visitorName } from '../layouts/expiringText';
 import StatCard from './guest/components/StatCard.vue';
 
 const router = useRouter();
@@ -79,7 +79,7 @@ function open(path){
   router.push(path);
 }
 function openVisitor(item){
-  router.push({ name: 'guest-records', query: { id: String(item.id) } });
+  router.push({ name: 'guest-records', query: { id: String(item.id), date: item.visit_date } });
 }
 
 onMounted(async () => {

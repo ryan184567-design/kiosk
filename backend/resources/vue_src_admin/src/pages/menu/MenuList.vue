@@ -599,9 +599,15 @@ const confirmClose = useDiscardGuard(() => dialogVisible.value, () => [form, nod
   transition: all var(--app-transition-duration) var(--app-transition-timing);
 }
 
-.menu-node:hover {
+/* 只有底下有子選單的項目點了有反應(展開／收合)，才有滑過效果；沒有子選單的不變色、游標也不變手指。 */
+.menu-tree :deep(.el-tree-node__expand-icon:not(.is-leaf) ~ .menu-node:hover) {
   border-color: #c6e2ff;
   box-shadow: 0 2px 8px rgba(64, 158, 255, 0.12);
+}
+
+.menu-tree :deep(.el-tree-node__content:has(> .el-tree-node__expand-icon.is-leaf)) {
+  cursor: default;
+  background: transparent;
 }
 
 /* 分組節點(第一層分類)用較深的底色＋左側強調邊條，跟第二層的功能

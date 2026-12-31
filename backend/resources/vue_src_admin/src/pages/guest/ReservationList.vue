@@ -47,7 +47,7 @@
         </el-button>
       </div>
       <LoadErrorAlert v-if="loadError" class="rsv-page__notice" :message="loadError" @retry="loadRows" />
-      <el-table v-loading="loading" :data="rows" border class="rsv-table" empty-text="沒有符合條件的預約" :default-sort="tableSort" @row-click="openView" @sort-change="handleSortChange">
+      <el-table v-loading="loading" :data="rows" border class="rsv-table is-row-clickable" empty-text="沒有符合條件的預約" :default-sort="tableSort" @row-click="openView" @sort-change="handleSortChange">
         <!-- 預約單號、預約日期可排序(sortable="custom"，實際排序見 loadRows)。一次只有一欄在排序，兩欄都只在新到舊／舊到新之間切換；
              預設是「預約日期 新到舊」＝後端本來的順序，想回到預設就點預約日期。 -->
         <el-table-column prop="reservation_id" label="預約單號" min-width="160" sortable="custom" :sort-orders="['descending', 'ascending']">

@@ -39,11 +39,16 @@
       </dl>
     </template>
     <div class="rcd__footer">
-      <el-button :disabled="!row" @click="emit('print')">
+      <el-button :disabled="!canPrint" @click="emit('print')">
         <LineIcon name="print" class="rcd__icon" />列印訪客單
       </el-button>
+      <el-button :disabled="!canExtend" @click="extendVisible = true">
+        <LineIcon name="hourglass" class="rcd__icon" />延長時間
+      </el-button>
     </div>
+    <p v-if="row && !canPrint" class="rcd__print-hint">{{ PRINT_BLOCKED_TIP }}。</p>
   </aside>
+  <ExtendVisitDialog v-model="extendVisible" :row="row" />
 </template>
 <script setup>
 /* *****************************************
@@ -52,11 +57,12 @@ Author: Callum
 Date: 2026-11-19
 Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印由父層處理（2026-11-27 拿掉「編輯」：後端沒有修改訪客記錄的 API）。
 ***************************************** */
-import { computed } from 'vue';
-import { RECORD_STATUS } from '../constants';
-import { formatClock, formatDate } from '../format';
+import { computed, ref, watch } from 'vue';
+import { PRINT_BLOCKED_TIP, RECORD_STATUS, canPrintSlip } from '../constants';
+import { formatClock, formatDate, todayString } from '../format';
 import { useVisitReasons } from '../useVisitReasons';
 import LineIcon from './LineIcon.vue';
+import ExtendVisitDialog from './ExtendVisitDialog.vue';
 
 const { reasonLabel } = useVisitReasons();
 const props = defineProps({
@@ -67,6 +73,12 @@ const emit = defineEmits(['close', 'print']);
 // 詳細資料顯示第一位來訪者。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
+const canPrint = computed(() => canPrintSlip(props.row));
+// 延長時間：只限今天、在場中(40)的訪客(門禁卡的有效日期後端固定用今天)。
+const extendVisible = ref(false);
+const canExtend = computed(() => Number(props.row?.reservation_status) === 40 && !props.row?.check_out_at && props.row?.visit_date === todayString());
+// 換到別筆就把延長時間視窗收起來。
+watch(() => props.row?.id, () => { extendVisible.value = false; });
 // '2026-11-08 15:32:00' → '2026/11/08 15:32'；沒有值（例如還沒離場）顯示 —。
 function formatDateTime(value) {
   return value ? `${formatDate(value)} ${formatClock(value)}` : '—';
@@ -192,12 +204,20 @@ function formatDateTime(value) {
 .rcd__agree i{
   margin-right: 6px;
 }
+.rcd__print-hint{
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #9ca3af;
+}
 .rcd__footer{
   display: flex;
   gap: 8px;
   justify-content: flex-end;
   padding-top: 14px;
   margin-top: auto;
+}
+.rcd__footer .el-button{
+  margin-left: 0;
 }
 .rcd__icon{
   margin-right: 6px;

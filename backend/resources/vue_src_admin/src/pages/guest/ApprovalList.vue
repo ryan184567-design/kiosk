@@ -55,7 +55,7 @@
           </el-button>
         </div>
         <LoadErrorAlert v-if="loadError" class="apv__notice" :message="loadError" @retry="reloadAll" />
-        <el-table
+        <el-table class="is-row-clickable"
           v-loading="loading"
           :data="rows"
           row-key="id"
@@ -439,7 +439,7 @@ onMounted(() => {
   background: #fff;
   border: 1px solid #dcdfe6;
   border-radius: 8px;
-  transition: all 300ms ease;
+  transition: all var(--app-transition-duration) var(--app-transition-timing);
 }
 .apv__tab:hover{
   color: var(--el-color-primary);
@@ -453,7 +453,7 @@ onMounted(() => {
 /* 頁籤圖示：核准綠、拒絕紅、其餘跟文字同色；選取時一律白色。 */
 .apv__tab-icon{
   font-size: 16px;
-  transition: color 300ms ease;
+  transition: color var(--app-transition-duration) var(--app-transition-timing);
 }
 .apv__tab-icon--green{
   color: #16a34a;

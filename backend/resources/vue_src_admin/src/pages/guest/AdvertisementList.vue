@@ -18,7 +18,7 @@
       <p v-if="items.length > 1" class="adv__tip">{{ keyword.trim() ? '搜尋中無法調整順序，清除關鍵字後即可拖曳。' : '由上到下依序播放；拖曳左側的把手(或選到把手後按鍵盤上下鍵)可以調整順序。' }}</p>
       <!-- 列表依播放順序排列（sort 小的先播）。拖曳事件掛在外層，才抓得到滑過哪一列。 -->
       <div @dragover="handleDragOver" @drop="handleDrop">
-        <el-table ref="tableRef" v-loading="loading" :data="visibleItems" row-key="id" :row-class-name="rowClass" empty-text="還沒有廣告，請按「新增廣告」上傳素材" class="adv__table" @row-click="handleRowClick">
+        <el-table ref="tableRef" v-loading="loading" :data="visibleItems" row-key="id" :row-class-name="rowClass" empty-text="還沒有廣告，請按「新增廣告」上傳素材" class="adv__table is-row-clickable" @row-click="handleRowClick">
           <el-table-column label="順序" column-key="order" width="78" class-name="adv__control">
             <template #default="{ row }">
               <div class="adv__order">

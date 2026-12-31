@@ -38,7 +38,6 @@
               <el-icon class="rcd__icon" :class="{ 'is-loading': loadingIdCard }"><Loading v-if="loadingIdCard" /><Picture v-else /></el-icon>檢視證件
             </el-button>
           </div>
-          <p class="rcd__id-hint">{{ hasIdDocument ? '瀏覽這筆資料、顯示完整號碼、檢視證件都會記錄在「資料查閱紀錄」。' : '這筆訪客沒有留存證件資料。' }}</p>
           <div class="rcd__line"><LineIcon name="office" />{{ visitor.company_name || '—' }}</div>
           <div class="rcd__line"><LineIcon name="phone" />{{ visitor.phone || '—' }}</div>
           <div class="rcd__line"><LineIcon name="user" />{{ reasonLabel(row.visit_reason) }}</div>
@@ -66,7 +65,7 @@
       </dl>
     </template>
     <div class="rcd__footer">
-      <el-button :disabled="!row" @click="emit('print')">
+      <el-button :disabled="!canPrint" @click="emit('print')">
         <LineIcon name="print" class="rcd__icon" />列印訪客單
       </el-button>
       <el-button :disabled="!canExtend" @click="extendVisible = true">
@@ -77,6 +76,7 @@
         <LineIcon :name="leaving ? 'refresh' : 'logout'" class="rcd__icon" :class="{ 'rcd__spin': leaving }" />離場
       </el-button>
     </div>
+    <p v-if="row && !canPrint" class="rcd__print-hint">{{ PRINT_BLOCKED_TIP }}。</p>
   </aside>
   <ExtendVisitDialog v-model="extendVisible" :row="row" />
   <el-dialog v-model="idCardVisible" title="訪客證件" width="650px" :close-on-click-modal="true" destroy-on-close>
@@ -93,7 +93,7 @@ Date: 2026-11-19
 Description: 訪客記錄頁右側的「訪客詳細資料」面板，列印由父層處理(2026-11-27 拿掉「編輯」：後端沒有修改訪客記錄的 API)。
 ***************************************** */
 import { computed, watch, ref } from 'vue';
-import { RECORD_STATUS } from '../constants';
+import { PRINT_BLOCKED_TIP, RECORD_STATUS, canPrintSlip } from '../constants';
 import { ElMessage } from 'element-plus';
 import { formatClock, formatDate, todayString } from '../format';
 import { useVisitReasons } from '../useVisitReasons';
@@ -111,6 +111,7 @@ const emit = defineEmits(['close', 'print', 'leave']);
 // 公司、電話、車牌顯示第一位來訪者。
 const visitor = computed(() => props.row?.guests?.[0] || {});
 const status = computed(() => RECORD_STATUS[props.row?.reservation_status] || { label: '—', type: 'info' });
+const canPrint = computed(() => canPrintSlip(props.row));
 // check_guest_name：0 未確認(還沒報到或舊資料)、1 符合、2 不符合。
 const NAME_CHECKS = {
   1: { label: '報到姓名與預約名單相符', icon: 'fa-circle-check', className: 'rcd__check--ok' },
@@ -323,6 +324,11 @@ watch(
 .rcd__check--fail,.rcd__check--fail i{
   color: #dc2626;
 }
+.rcd__print-hint{
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #9ca3af;
+}
 .rcd__footer{
   display: flex;
   gap: 8px;
@@ -373,10 +379,5 @@ watch(
 }
 .rcd__id-actions .el-button + .el-button{
   margin-left: 8px;
-}
-.rcd__id-hint{
-  margin: 2px 0 6px 28px;
-  font-size: 12px;
-  color: #9ca3af;
 }
 </style>

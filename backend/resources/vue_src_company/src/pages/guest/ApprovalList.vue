@@ -6,8 +6,8 @@
       <StatCard line-icon="hourglass" label="待審核" :value="summary.pending" tone="blue" clickable :active="activeTab === 'pending'" @click="toggleStatus('pending')" />
       <StatCard icon="fa-solid fa-check" label="已核准" :value="summary.approved" tone="green" clickable :active="activeTab === 'approved'" @click="toggleStatus('approved')" />
       <StatCard icon="fa-solid fa-xmark" label="已拒絕" :value="summary.rejected" tone="red" clickable :active="activeTab === 'rejected'" @click="toggleStatus('rejected')" />
-      <StatCard line-icon="schedule" label="今日訪客" :value="summary.today" tone="purple" clickable :active="quickRange === 'today'" @click="toggleQuickRange('today')" />
-      <StatCard line-icon="users" label="本週訪客" :value="summary.week" tone="blue" clickable :active="quickRange === 'week'" @click="toggleQuickRange('week')" />
+      <StatCard line-icon="schedule" label="今日訪客" :value="summary.today" unit="人" tone="purple" clickable :active="quickRange === 'today'" @click="toggleQuickRange('today')" />
+      <StatCard line-icon="users" label="本週訪客" :value="summary.week" unit="人" tone="blue" clickable :active="quickRange === 'week'" @click="toggleQuickRange('week')" />
     </div>
     <div class="apv__layout">
       <section class="apv__main">
@@ -55,7 +55,7 @@
           </el-button>
         </div>
         <LoadErrorAlert v-if="loadError" class="apv__notice" :message="loadError" @retry="reloadAll" />
-        <el-table
+        <el-table class="is-row-clickable"
           v-loading="loading"
           :data="rows"
           row-key="id"
@@ -444,7 +444,7 @@ onMounted(() => {
   background: #fff;
   border: 1px solid #dcdfe6;
   border-radius: 8px;
-  transition: all 300ms ease;
+  transition: all var(--app-transition-duration) var(--app-transition-timing);
 }
 .apv__tab:hover{
   color: var(--el-color-primary);
@@ -458,7 +458,7 @@ onMounted(() => {
 /* 頁籤圖示：核准綠、拒絕紅、其餘跟文字同色；選取時一律白色。 */
 .apv__tab-icon{
   font-size: 16px;
-  transition: color 300ms ease;
+  transition: color var(--app-transition-duration) var(--app-transition-timing);
 }
 .apv__tab-icon--green{
   color: #16a34a;

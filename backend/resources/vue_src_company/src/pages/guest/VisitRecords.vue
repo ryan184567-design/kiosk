@@ -75,7 +75,7 @@
           </div>
         </div>
         <LoadErrorAlert v-if="loadError" class="vrc__notice" :message="loadError" @retry="reloadAll" />
-        <el-table v-loading="loading" :data="rows" class="vrc__table" row-key="id" highlight-current-row :current-row-key="currentId" empty-text="沒有符合條件的訪客記錄" :default-sort="{ prop: 'visit_at', order: 'descending' }" @current-change="handleCurrentChange" @sort-change="handleSortChange">
+        <el-table v-loading="loading" :data="rows" class="vrc__table is-row-clickable" row-key="id" highlight-current-row :current-row-key="currentId" empty-text="沒有符合條件的訪客記錄" :default-sort="{ prop: 'visit_at', order: 'descending' }" @current-change="handleCurrentChange" @sort-change="handleSortChange">
           <el-table-column type="index" label="序號" width="64" :index="indexMethod" />
           <!-- 預設新到舊(後端本來的順序)；只在新到舊／舊到新之間切換，排序由 api/guest.js 的 fetchVisitRecords 處理。 -->
           <el-table-column label="預約單號" width="160">
@@ -117,9 +117,11 @@
           </el-table-column>
           <el-table-column label="操作" width="72" align="center">
             <template #default="{ row }">
-              <el-button link type="primary" aria-label="列印訪客單" title="列印訪客單" :loading="printingId === row.id" @click.stop="handlePrint(row)">
-                <LineIcon name="file-text" />
-              </el-button>
+              <span :title="canPrintSlip(row) ? '列印訪客單' : PRINT_BLOCKED_TIP">
+                <el-button link type="primary" aria-label="列印訪客單" :disabled="!canPrintSlip(row)" :loading="printingId === row.id" @click.stop="handlePrint(row)">
+                  <LineIcon name="file-text" />
+                </el-button>
+              </span>
             </template>
           </el-table-column>
         </el-table>
@@ -154,7 +156,7 @@ import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import RecordDetail from './components/RecordDetail.vue';
 import StatCard from './components/StatCard.vue';
 import VisitorSlips from './components/VisitorSlips.vue';
-import { RECORD_STATUS } from './constants';
+import { PRINT_BLOCKED_TIP, RECORD_STATUS, canPrintSlip } from './constants';
 import { confirmExportLimit, saveBlob } from './download';
 import { formatClock, formatDate, monthRange, mondayWeekRange, todayString } from './format';
 import { useVisitReasons } from './useVisitReasons';
@@ -312,7 +314,7 @@ async function handleExport(kind){
 const printRecord = ref(null);
 const printingId = ref(null);
 async function handlePrint(row){
-  if(!row || printingId.value !== null) return;
+  if(!canPrintSlip(row) || printingId.value !== null) return;
   printingId.value = row.id;
   const result = await fetchVisitRecordDetail(row.id);
   printingId.value = null;

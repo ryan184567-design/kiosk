@@ -24,7 +24,7 @@
       </div>
       <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>公司名稱是訪客預約的「受訪公司」選項；訪客機只列出「啟用中」的公司。</p>
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
-      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable" :empty-text="items.length ? '沒有符合條件的門牌' : '還沒有門牌資料'" @row-click="handleRowClick">
+      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable is-row-clickable" :empty-text="items.length ? '沒有符合條件的門牌' : '還沒有門牌資料'" @row-click="handleRowClick">
         <el-table-column label="公司名稱" min-width="220">
           <!-- 整列都能點開編輯；公司名稱做成按鈕，只用鍵盤的人也能打開。 -->
           <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯門牌 ${row.company_name || row.doorplate}`" @click.stop="openDialog(row)">{{ row.company_name || '—' }}</button></template>
@@ -82,10 +82,10 @@
 File: DoorplateList.vue
 Author: Callum
 Date: 2026-11-26
-Description: 基本資料設定「門牌設定」：門牌（受訪公司）列表、篩選、新增、編輯、刪除（點列表任一列編輯）。沒有設計稿，依現有 API 規劃。
+Description: 基本資料設定「門牌設定」：門牌(受訪公司)列表、篩選、新增、編輯、刪除(點列表任一列編輯)。沒有設計稿，依現有 API 規劃。
 ***************************************** */
 // 後端不分頁，篩選與分頁都在前端做。
-// 門牌（門牌號碼＋樓層＋室戶）不能重複：後端遇到重複是丟未處理的例外（畫面只會看到 500），所以送出前先在這裡擋。
+// 門牌(門牌號碼＋樓層＋室戶)不能重複：後端遇到重複是丟未處理的例外(畫面只會看到 500)，所以送出前先在這裡擋。
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { addDoorplate, deleteDoorplate, fetchDoorplateList, updateDoorplate } from '../../api/dataSetting';
@@ -93,7 +93,7 @@ import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import StatCard from '../guest/components/StatCard.vue';
 import { useDiscardGuard } from '../../components/useDiscardGuard';
 const PER_PAGE = 20;
-// 使用狀態：1 啟用中（訪客機只列出這種），其他視為停用。
+// 使用狀態：1 啟用中(訪客機只列出這種)，其他視為停用。
 const STATUS_ON = 1;
 const STATUS_OFF = 0;
 const items = ref([]);
@@ -147,9 +147,9 @@ function checkAddress(_rule, _value, done){
 }
 const rules = {
   company_name: [{ required: true, whitespace: true, message: '請輸入公司名稱', trigger: 'blur' }],
-  floor: [{ validator: (_r, v, done) => done(!v ? new Error('請輸入樓層（沒有 0 樓）') : undefined), trigger: 'change' }],
+  floor: [{ validator: (_r, v, done) => done(!v ? new Error('請輸入樓層(沒有 0 樓)') : undefined), trigger: 'change' }],
   doorplate: [{ required: true, message: '請輸入門牌號碼', trigger: 'change' }, { validator: checkAddress, trigger: 'change' }],
-  household: [{ required: true, message: '請輸入室／戶／之（沒有填 0）', trigger: 'change' }],
+  household: [{ required: true, message: '請輸入室／戶／之(沒有填 0)', trigger: 'change' }],
 };
 async function openDialog(row){
   editing.value = row;
@@ -199,9 +199,9 @@ async function handleSave(){
 }
 async function handleDelete(row){
   const name = row.company_name || `門牌 ${row.doorplate}`;
-  const ok = await ElMessageBox.confirm(`確定要刪除「${name}」（${floorLabel(row.floor)}）嗎？已經指定這個受訪公司的預約，編輯時需要重新選擇。只是暫時不用的話，建議改成「停用」。`, '刪除門牌', { confirmButtonText: '刪除', cancelButtonText: '取消', type: 'warning' })
+  const ok = await ElMessageBox.confirm(`確定要刪除「${name}」(${floorLabel(row.floor)})嗎？已經指定這個受訪公司的預約，編輯時需要重新選擇。只是暫時不用的話，建議改成「停用」。`, '刪除門牌', { confirmButtonText: '刪除', cancelButtonText: '取消', type: 'warning' })
     .then(() => true, () => false);
-  if(!ok) return;
+  if(!ok)return;
   busyId.value = row.id;
   const result = await deleteDoorplate(row.id);
   busyId.value = null;

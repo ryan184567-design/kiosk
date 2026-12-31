@@ -23,7 +23,7 @@
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
       <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>持有人只顯示目前在場的訪客；離場後就不再顯示。</p>
       <LoadErrorAlert v-if="holderError" class="ds__notice" :message="holderError" @retry="loadHolders" />
-      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable" :empty-text="cards.length ? '沒有符合條件的訪客卡' : '還沒有訪客卡，請按「新增訪客卡」建立'" @row-click="handleRowClick">
+      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable is-row-clickable" :empty-text="cards.length ? '沒有符合條件的訪客卡' : '還沒有訪客卡，請按「新增訪客卡」建立'" @row-click="handleRowClick">
         <el-table-column label="卡號" min-width="120">
           <!-- 整列都能點開「修改使用狀態」；卡號做成按鈕，只用鍵盤的人也能打開。 -->
           <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`修改卡號 ${row.card_number} 的使用狀態`" @click.stop="openEdit(row)">{{ row.card_number }}</button></template>

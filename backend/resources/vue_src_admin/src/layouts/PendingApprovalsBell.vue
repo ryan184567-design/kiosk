@@ -49,7 +49,7 @@
                         <span class="bell__host">→ {{ visitorHost(item) }}</span>
                       </span>
                       <span class="bell__line bell__meta">
-                        <span>預計 {{ item.visit_end_time || '—' }} 離場</span>
+                        <span>{{ describePlannedLeave(item, now) }}</span>
                         <span class="bell__ago" :class="group.agoClass">{{ group.describe(item) }}</span>
                       </span>
                     </span>
@@ -105,8 +105,8 @@ Author: Callum
 Date: 2026-11-26
 Description: 右上角的通知鈴鐺：紅色數字是「訪客已超時」「訪客時間即將結束」「待審核預約」的筆數總和；點了展開清單，點一筆前往訪客記錄或訪客審核。
 ***************************************** */
-// 已超時／時間即將結束：後端回的是今天在場中、預計離場時間在系統設定的提醒分鐘數內(預設 10)或已經過了的訪客，前端再用現在時間分成兩區。
-// 點一筆＝前往訪客記錄並選取它(網址帶 ?id=…，處理見 VisitRecords 的 takeRouteRequest)。
+// 已超時／時間即將結束：後端回的是在場中(含以前日期還沒離場的)、預計離場時間在系統設定的提醒分鐘數內(預設 10)或已經過了的訪客，前端再用現在時間分成兩區。
+// 點一筆＝前往訪客記錄並選取它(網址帶 ?id=…&date=來訪日期，處理見 VisitRecords 的 takeRouteRequest)。
 // 面板底部原本的「查看全部待審核」已拿掉(Callum 2026-12-24)：通知種類變多，只放待審核的入口會讓人誤會；待審核要看全部請走側邊欄。
 // 鈴鐺的數字是「還沒處理的筆數」(審核完才會變少)，不是「還沒看過的通知」：後端沒有通知資料表，也沒有已讀／未讀的 API。
 // 面板每次打開才查(不跟著每分鐘的數字一起查)，依申請時間由新到舊列出全部(面板最高為螢幕的 80%，超過就在面板內捲動，不顯示捲軸)；面板裡不放核准／拒絕，審核要到審核頁看完整資料。
@@ -117,7 +117,7 @@ import { fetchApprovalList, fetchGuestBell } from '../api/guest';
 import { PENDING_STATUSES } from '../pages/guest/constants';
 import { formatClock, formatDate, formatTimeAgo, formatVisitSlot } from '../pages/guest/format';
 import { pendingApprovals, guestExpiring, setPendingApprovals } from '../stores/pendingApprovals';
-import { describeOverdue, describeRemaining, visitEndTime, visitorHost, visitorName } from './expiringText';
+import { describeOverdue, describePlannedLeave, describeRemaining, visitEndTime, visitorHost, visitorName } from './expiringText';
 import LineIcon from '../pages/guest/components/LineIcon.vue';
 const props = defineProps({
   // 選單裡有沒有「訪客審核」(沒有權限或模組未開通就沒有)；沒有時面板只顯示「目前沒有通知」。
@@ -233,7 +233,7 @@ function openItem(item){
 function openExpiringItem(item) {
   popoverRef.value?.hide();
 
-  router.push({ name: 'guest-records', query: { id: String(item.id) } });
+  router.push({ name: 'guest-records', query: { id: String(item.id), date: item.visit_date } });
 }
 </script>
 <style>

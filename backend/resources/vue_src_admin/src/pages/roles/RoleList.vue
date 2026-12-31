@@ -17,19 +17,34 @@
 
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="loadRoles" />
 
-      <el-table v-loading="loading" :data="pageRows" :empty-text="roles.length ? '沒有符合條件的角色' : '還沒有角色，請按「新增角色」建立'">
-        <el-table-column prop="name" label="角色名稱" min-width="200" />
-        <el-table-column label="權限數量" width="120" align="center">
-          <template #default="{ row }">{{ row.permission_codes.length }}</template>
+      <el-table v-loading="loading" :data="pageRows" class="ds__table--clickable is-row-clickable" :empty-text="roles.length ? '沒有符合條件的角色' : '還沒有角色，請按「新增角色」建立'" @row-click="handleRowClick">
+        <el-table-column label="角色名稱" min-width="160">
+          <!-- 整列都能點開編輯；角色名稱做成按鈕，只用鍵盤的人也能打開。 -->
+          <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯角色 ${row.name}`" @click.stop="openEdit(row)">{{ row.name }}</button></template>
         </el-table-column>
-        <el-table-column label="操作" width="180" align="center">
+        <el-table-column label="權限範圍" min-width="420">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">
-              <i class="fa-regular fa-pen-to-square ds__icon" aria-hidden="true"></i>編輯
-            </el-button>
-            <el-button link type="danger" @click="handleDelete(row)">
-              <i class="fa-regular fa-trash-can ds__icon" aria-hidden="true"></i>刪除
-            </el-button>
+            <div class="role-scope">
+              <span v-if="!row.permission_codes.length" class="role-scope__total">尚未指定權限</span>
+              <template v-else>
+                <el-tag v-for="label in moduleLabelsOf(row).slice(0, MAX_MODULE_TAGS)" :key="label" type="info" size="small" disable-transitions>{{ label }}</el-tag>
+                <el-tag v-if="moduleLabelsOf(row).length > MAX_MODULE_TAGS" type="info" size="small" disable-transitions :title="moduleLabelsOf(row).slice(MAX_MODULE_TAGS).join('、')">+{{ moduleLabelsOf(row).length - MAX_MODULE_TAGS }}</el-tag>
+                <span class="role-scope__total">共 {{ row.permission_codes.length }} 項</span>
+              </template>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="usage" label="使用人數" width="120" align="center">
+          <template #default="{ row }">{{ usersOf(row) }} 人</template>
+        </el-table-column>
+        <el-table-column label="操作" column-key="actions" width="120" align="center" class-name="ds__control">
+          <template #default="{ row }">
+            <!-- 停用的按鈕收不到滑鼠事件，原因寫在外層的 title。 -->
+            <span class="role-delete" :title="deleteBlockedReason(row)">
+              <el-button link type="danger" :disabled="usersOf(row) > 0" @click="handleDelete(row)">
+                <i class="fa-regular fa-trash-can ds__icon" aria-hidden="true"></i>刪除
+              </el-button>
+            </span>
           </template>
         </el-table-column>
       </el-table>
@@ -97,6 +112,7 @@ Description: 角色管理頁面（列表、新增、編輯、刪除），見 REA
 權限挑選改成「端口－模組－介面」三層勾選樹（見 GET /api/roles/permission-catalog
 的說明），取代舊版扁平的權限碼多選下拉——那種列法要在幾十筆權限碼裡逐一
 找碼很不直覺，也沒辦法一次「整個模組全給」。
+Modified: Callum 2026-12-30。列表改顯示「權限範圍」(模組)與「使用人數」；使用中的角色不能刪除；點一列就是編輯，拿掉「編輯」按鈕。
 ***************************************** */
 
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
@@ -124,7 +140,12 @@ const MODULE_LABELS = {
   user: '使用者管理',
 };
 
+// 權限範圍最多直接列出幾個模組，其餘收成「+N」。
+const MAX_MODULE_TAGS = 4;
+
 const roles = ref([]);
+// { 角色ID: 使用人數 }；null＝查不到(沒有使用者清單權限)，不顯示「使用人數」、刪除交給後端擋。
+const usage = ref(null);
 const { keyword, page, visibleRows, pageRows } = useListPaging(roles, (row) => [row.name]);
 const permissions = ref([]);
 const catalogPortal = ref(null);
@@ -145,6 +166,63 @@ watch(permFilterText, (val) => {
 });
 
 const showCodes = ref(false);
+
+// 每個角色用到哪些模組，權限多的排前面。權限目錄讀不到時是空的，列表只顯示項數。
+const roleModules = computed(() => {
+  const moduleOf = new Map(permissions.value.map((perm) => [perm.code, perm.module_code]));
+
+  return new Map(roles.value.map((role) => {
+    const counts = new Map();
+
+    for (const code of role.permission_codes) {
+      const module = moduleOf.get(code);
+      if (module) counts.set(module, (counts.get(module) || 0) + 1);
+    }
+
+    const labels = [...counts]
+      .map(([module, count]) => ({ label: MODULE_LABELS[module] || module, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'zh-Hant'))
+      .map((item) => item.label);
+
+    return [role.id, labels];
+  }));
+});
+
+function moduleLabelsOf(row) {
+  return roleModules.value.get(row.id) || [];
+}
+
+function usersOf(row) {
+  return usage.value?.[row.id] || 0;
+}
+
+function deleteBlockedReason(row) {
+  return usersOf(row) > 0 ? `還有 ${usersOf(row)} 位使用者使用這個角色，請先到「使用者管理」改指派其他角色` : '';
+}
+
+// 數法跟後端擋刪除的條件一樣：看每位使用者在目前入口指派到哪個角色。
+async function loadUsage() {
+  try {
+    const res = await authFetch('/api/users?per_page=-1');
+    const body = await res.json();
+
+    if (!body.status) {
+      usage.value = null;
+
+      return;
+    }
+
+    const counts = {};
+
+    for (const item of body.data.items) {
+      if (item.role_id) counts[item.role_id] = (counts[item.role_id] || 0) + 1;
+    }
+
+    usage.value = counts;
+  } catch {
+    usage.value = null;
+  }
+}
 
 // 根節點(端口)固定展開，只展開／收合各模組。
 function setAllExpanded(expanded) {
@@ -229,6 +307,7 @@ function syncCheckedCodes() {
 async function loadRoles() {
   loading.value = true;
   loadError.value = '';
+  loadUsage();
 
   try {
     const res = await authFetch('/api/roles?per_page=-1');
@@ -284,6 +363,13 @@ function openEdit(row) {
   applyCheckedKeys();
 }
 
+// 點一列＝編輯。操作欄(含停用中的「刪除」)和反白選取文字時不開。
+function handleRowClick(row, column) {
+  if (column?.columnKey === 'actions') return;
+  if (window.getSelection()?.toString()) return;
+  openEdit(row);
+}
+
 async function handleSave() {
   formError.value = '';
   saving.value = true;
@@ -324,6 +410,7 @@ async function handleDelete(row) {
 
   if (!body.status) {
     ElMessage.error(body.error_message || '刪除失敗');
+    loadUsage();
 
     return;
   }
@@ -342,6 +429,22 @@ const confirmClose = useDiscardGuard(() => dialogVisible.value, () => [form.name
 
 <style scoped src="../data-setting/data-setting.css"></style>
 <style scoped>
+.role-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.role-scope__total {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.role-delete {
+  display: inline-block;
+}
+
 .perm-picker {
   width: 100%;
   border: 1px solid #dcdfe6;

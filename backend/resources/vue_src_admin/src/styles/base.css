@@ -58,6 +58,54 @@ button,
   transition-timing-function: var(--app-transition-timing);
 }
 
+/* Element Plus 有些元件不吃上面的變數：自己寫死了秒數(按鈕 0.1s、勾選框 0.25s)，或 hover 完全沒有過渡，這裡補上。 */
+.el-table--enable-row-transition .el-table__body td.el-table__cell,
+.el-button,
+.el-checkbox__inner,
+.el-radio__inner{
+  transition-duration: var(--app-transition-duration);
+  transition-timing-function: var(--app-transition-timing);
+}
+.el-color-picker__trigger,
+.el-date-editor .el-range__close-icon,
+.el-date-table td,
+.el-date-table-cell,
+.el-date-table-cell__text,
+.el-month-table td .el-date-table-cell__text,
+.el-year-table td .el-date-table-cell__text,
+.el-time-spinner__item,
+.el-dialog__close,
+.el-message-box__close,
+.el-drawer__close-btn i,
+.el-dropdown-menu__item,
+.el-select-dropdown__item,
+.el-pager li,
+.el-tabs__item,
+.el-tree-node__content,
+.el-scrollbar__thumb,
+.el-date-editor .clear-icon,
+.el-date-picker__header-label,
+.el-date-range-picker__header-label,
+.el-time-spinner__arrow,
+.el-input__password,
+.el-input-number__increase,
+.el-input-number__decrease,
+.el-select__clear,
+.el-tag__close,
+.el-message__closeBtn,
+.el-upload--picture-card,
+.el-upload-dragger{
+  transition-property: color, background-color, border-color, opacity;
+  transition-duration: var(--app-transition-duration);
+  transition-timing-function: var(--app-transition-timing);
+}
+
+/* 清單只有「點一列會有動作」時才有滑過底色(Callum 2026-12-30)：預設沒有。
+   整張可點的表格加 class="is-row-clickable"；只有部分列能點時，改用 row-class-name 給那幾列 is-row-clickable。 */
+.el-table:not(.is-row-clickable) .el-table__body tr:not(.is-row-clickable){
+  --el-table-row-hover-bg-color: var(--el-table-tr-bg-color);
+}
+
 /* 表格排序箭頭：設計稿是上下兩個尖角，不是 Element Plus 預設的實心三角。 */
 .el-table .caret-wrapper .sort-caret{
   left: 8px;

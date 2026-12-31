@@ -79,7 +79,7 @@
           </div>
         </div>
         <LoadErrorAlert v-if="loadError" class="vrc__notice" :message="loadError" @retry="reloadAll" />
-        <el-table v-loading="loading" :data="rows" class="vrc__table" row-key="id" highlight-current-row :current-row-key="currentId" empty-text="沒有符合條件的訪客記錄" :default-sort="{ prop: 'visit_at', order: 'descending' }" @current-change="handleCurrentChange" @sort-change="handleSortChange">
+        <el-table v-loading="loading" :data="rows" class="vrc__table is-row-clickable" row-key="id" highlight-current-row :current-row-key="currentId" empty-text="沒有符合條件的訪客記錄" :default-sort="{ prop: 'visit_at', order: 'descending' }" @current-change="handleCurrentChange" @sort-change="handleSortChange">
           <el-table-column type="index" label="序號" width="64" :index="indexMethod" />
           <!-- 預設新到舊(後端本來的順序)；只在新到舊／舊到新之間切換，排序由 api/guest.js 的 fetchVisitRecords 處理。 -->
           <el-table-column label="預約單號" width="160">
@@ -89,11 +89,11 @@
             <template #default="{ row }">{{ formatDate(row.visit_date) }} {{ row.visit_start_time }}</template>
           </el-table-column>
           <!-- 清單只列第一位訪客；超過 1 人時標出人數，跟上方卡片的「人」對得起來。 -->
-          <!-- 有留存證件時用證件姓名（一筆預約只有一份＝報到代表人），沒留存時用預約填的第一位來訪者姓名；多人時後面標總人數。
+          <!-- 有留存證件時用證件姓名(一筆預約只有一份＝報到代表人)，沒留存時用預約填的第一位來訪者姓名；多人時後面標總人數。
                2026-12-24 起後端姓名改為明文(id_name)，不再脫敏。 -->
           <el-table-column label="訪客姓名" width="130">
             <template #default="{ row }">
-              {{ row.id_name || row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">（共 {{ row.guest_count }} 人）</span>
+              {{ row.id_name || row.guests?.[0]?.name || '—' }}<span v-if="row.guest_count > 1" class="vrc__count">(共 {{ row.guest_count }} 人)</span>
             </template>
           </el-table-column>
           <el-table-column label="證件號碼" width="110">
@@ -121,9 +121,11 @@
           </el-table-column>
           <el-table-column label="操作" width="72" align="center">
             <template #default="{ row }">
-              <el-button link type="primary" aria-label="列印訪客單" title="列印訪客單" :loading="printingId === row.id" @click.stop="handlePrint(row)">
-                <LineIcon name="file-text" />
-              </el-button>
+              <span :title="canPrintSlip(row) ? '列印訪客單' : PRINT_BLOCKED_TIP">
+                <el-button link type="primary" aria-label="列印訪客單" :disabled="!canPrintSlip(row)" :loading="printingId === row.id" @click.stop="handlePrint(row)">
+                  <LineIcon name="file-text" />
+                </el-button>
+              </span>
             </template>
           </el-table-column>
         </el-table>
@@ -159,7 +161,7 @@ import LoadErrorAlert from './components/LoadErrorAlert.vue';
 import RecordDetail from './components/RecordDetail.vue';
 import StatCard from './components/StatCard.vue';
 import VisitorSlips from './components/VisitorSlips.vue';
-import { RECORD_STATUS } from './constants';
+import { PRINT_BLOCKED_TIP, RECORD_STATUS, canPrintSlip } from './constants';
 import { confirmExportLimit, saveBlob } from './download';
 import { formatClock, formatDate, monthRange, mondayWeekRange, todayString } from './format';
 import { useVisitReasons } from './useVisitReasons';
@@ -222,7 +224,7 @@ const pageCount = computed(() => Math.max(Math.ceil(total.value / perPage.value)
 function statusOf(row){
   return RECORD_STATUS[row.reservation_status] || { label: `狀態 ${row.reservation_status}`, type: 'info' };
 }
-// 序號要跨頁連續：第 2 頁（每頁 10 筆）從 11 開始。
+// 序號要跨頁連續：第 2 頁(每頁 10 筆)從 11 開始。
 function indexMethod(index){
   return (page.value - 1) * perPage.value + index + 1;
 }
@@ -327,7 +329,7 @@ async function handleExport(kind){
 const printRecord = ref(null);
 const printingId = ref(null);
 async function handlePrint(row){
-  if(!row || printingId.value !== null) return;
+  if(!canPrintSlip(row) || printingId.value !== null) return;
   printingId.value = row.id;
   const result = await fetchVisitRecordDetail(row.id);
   printingId.value = null;
@@ -343,10 +345,10 @@ async function handlePrint(row){
 }
 async function handleLeave(row){
   if(!row?.id)return;
-  // 離場前確認；沒有入場紀錄的是「例外離場」（給訪客機離線時報到的訪客用，後端不處理門禁卡與證件櫃），要講清楚。
+  // 離場前確認；沒有入場紀錄的是「例外離場」(給訪客機離線時報到的訪客用，後端不處理門禁卡與證件櫃)，要講清楚。
   const message = row.check_in_at
     ? '確定要將這筆訪客記錄設定為已離場嗎？'
-    : '這位訪客沒有入場紀錄（例如訪客機離線時報到），確定要做「例外離場」嗎？';
+    : '這位訪客沒有入場紀錄(例如訪客機離線時報到)，確定要做「例外離場」嗎？';
   try{
       await ElMessageBox.confirm(
           message,
@@ -362,7 +364,7 @@ async function handleLeave(row){
   }
   isLeaving.value = true;
   try{
-    // 後端失敗（例如連不到門禁系統）時要講出原因；不檢查的話畫面只會重新整理，那筆仍是在場中，看不出失敗。
+    // 後端失敗(例如連不到門禁系統)時要講出原因；不檢查的話畫面只會重新整理，那筆仍是在場中，看不出失敗。
     const result = await leaveReservation(row.id);
     if(!result.ok){
       ElMessage.error(`離場失敗：${result.message}`);
@@ -390,21 +392,22 @@ watch(currentId, async (id) => {
   const result = await fetchVisitRecordDetail(id);
   if(result.ok && currentId.value === id)detail.value = result.data;
 });
-// 右上角鈴鐺「訪客時間即將結束」點一筆會帶 ?id=…(做法同 ApprovalList 的 takeRouteRequest)：
+// 鈴鐺和儀表板的「已超時／即將結束」點一筆會帶 ?id=…&date=來訪日期(做法同 ApprovalList 的 takeRouteRequest)：
 // 讀完就清掉網址參數，重新整理或按上一頁不會再跳一次。
 function takeRouteRequest(){
   if(route.path !== ownPath || !route.query.id)return null;
   const id = Number(route.query.id) || null;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(route.query.date) ? route.query.date : todayString();
   router.replace({ path: route.path, query: {} });
-  return id;
+  return id ? { id, date } : null;
 }
-// 選取指定的那一筆；目前列表沒有它，就套用「今天＋在場中」再查(時間快結束的訪客一定符合，條件顯示在篩選列上看得到)。
+// 選取指定的那一筆；目前列表沒有它，就套用「它的來訪日期＋在場中」再查(超時的人可能是以前日期的，條件顯示在篩選列上看得到)。
 // 不用單筆 API 先查它在哪裡：後端每查一次列表或單筆都會寫一筆資料查閱紀錄，多查只會讓紀錄變多。
-async function focusRecord(id){
+async function focusRecord({ id, date }){
   // 先記住要選的那一筆：loadList 只在它不在列表裡時才改選第一筆，才不會先多抓一次第一筆的詳細資料。
   currentId.value = id;
   if(!rows.value.some((r) => r.id === id)){
-    Object.assign(filters, emptyFilters(), { range: QUICK_RANGES.today(), status: IN_SITE_STATUS });
+    Object.assign(filters, emptyFilters(), { range: [date, date], status: IN_SITE_STATUS });
     Object.assign(applied, copyFilters(filters));
     page.value = 1;
     await loadList();
@@ -413,14 +416,14 @@ async function focusRecord(id){
   if(!loadError.value)ElMessage.warning('找不到這筆在場中的訪客(可能已經離場，或不在第 1 頁)，請調整條件查詢');
 }
 watch(() => route.query.id, () => {
-  const id = takeRouteRequest();
-  if(id)focusRecord(id);
+  const target = takeRouteRequest();
+  if(target)focusRecord(target);
 });
 onMounted(() => {
-  const id = takeRouteRequest();
-  if(!id)return reloadAll();
+  const target = takeRouteRequest();
+  if(!target)return reloadAll();
   loadSummary();
-  return focusRecord(id);
+  return focusRecord(target);
 });
 </script>
 <style scoped>
@@ -570,7 +573,7 @@ onMounted(() => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-/* 上方統計卡片的圖示依設計稿放大（只影響本頁）。 */
+/* 上方統計卡片的圖示依設計稿放大(只影響本頁)。 */
 .vrc__stats :deep(.stat__icon){
   width: 56px;
   height: 56px;

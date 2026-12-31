@@ -330,7 +330,7 @@ onMounted(load);
   background: transparent;
   border: 0;
   border-radius: 6px;
-  transition: background-color var(--app-transition-duration) var(--app-transition-timing);
+  transition: background-color var(--app-transition-duration) var(--app-transition-timing), color var(--app-transition-duration) var(--app-transition-timing);
 }
 .ups__nav i{
   width: 18px;

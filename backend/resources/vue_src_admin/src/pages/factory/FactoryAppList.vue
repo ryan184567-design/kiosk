@@ -1,7 +1,7 @@
 <template>
   <div class="factory-apps">
     <section class="ds__card">
-      <p class="ds__note">讓訪客機或廠商系統連接本站。每個 App 有自己的帳號（app_id）和金鑰（app_secret），並且只能做授權給它的事。</p>
+      <p class="ds__note">讓訪客機或廠商系統連接本站。每個 App 有自己的帳號(app_id)和金鑰(app_secret)，並且只能做授權給它的事。</p>
       <div class="ds__toolbar">
         <el-input v-model="keyword" class="ds__keyword" placeholder="關鍵字：名稱／app_id" clearable @keyup.enter="search" @clear="search">
           <template #prefix><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></template>
@@ -20,12 +20,9 @@
           </el-button>
         </div>
       </div>
-
       <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
-
       <div v-loading="loading" class="factory-apps__list">
         <el-empty v-if="!loading && !apps.length" description="沒有符合條件的 App" />
-
         <article v-for="row in apps" :key="row.id" class="app-card" :class="{ 'app-card--off': !row.status }">
           <header class="app-card__head">
             <span class="app-card__icon"><LineIcon name="screen-check" /></span>
@@ -56,7 +53,6 @@
               </el-dropdown>
             </div>
           </header>
-
           <div class="app-card__body">
             <section class="app-card__scopes">
               <h4 class="app-card__label">可以做的事</h4>
@@ -65,7 +61,7 @@
               <dl v-else class="app-card__groups">
                 <template v-for="group in describeScopes(row.scopes).groups" :key="group.module">
                   <dt>{{ group.label }}</dt>
-                  <dd>{{ group.everything ? '全部功能（含日後新增）' : group.actions.join('、') }}</dd>
+                  <dd>{{ group.everything ? '全部功能(含日後新增)' : group.actions.join('、') }}</dd>
                 </template>
               </dl>
             </section>
@@ -81,13 +77,11 @@
           </div>
         </article>
       </div>
-
       <div v-if="total > perPage" class="ds__pager">
         <span>共 {{ total }} 個</span>
         <el-pagination v-model:current-page="page" layout="prev, pager, next" :page-size="perPage" :total="total" @current-change="load" />
       </div>
     </section>
-
     <!-- 新增／編輯 -->
     <el-dialog v-model="formVisible" :before-close="confirmClose" :title="editing ? '編輯 App' : '新增 App'" width="520px">
       <el-form label-width="110px">
@@ -95,7 +89,7 @@
           <el-input v-model="form.name" placeholder="例如 自助訪客機 1 號" />
         </el-form-item>
         <el-form-item label="允許的來源 IP">
-          <el-input v-model="form.allowed_ips_text" type="textarea" :rows="3" placeholder="每行一個 IP 或 CIDR，留空代表不限制（建議設定）" />
+          <el-input v-model="form.allowed_ips_text" type="textarea" :rows="3" placeholder="每行一個 IP 或 CIDR，留空代表不限制(建議設定)" />
         </el-form-item>
         <el-form-item label="使用期限">
           <el-date-picker v-model="form.expired_at" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" placeholder="留空代表不過期" />
@@ -106,7 +100,7 @@
         <el-form-item label="除錯模式">
           <el-switch v-model="form.is_debug" />
           <div class="factory-apps__tip">
-            關閉：只記錄回應非 2xx（失敗）的呼叫。<br />
+            關閉：只記錄回應非 2xx(失敗)的呼叫。<br />
             開啟：成功失敗都記錄，包含傳入參數與完整回應；資料量大，除錯完請關閉。
           </div>
         </el-form-item>
@@ -117,10 +111,9 @@
         <el-button type="primary" :loading="saving" @click="handleSave">儲存</el-button>
       </template>
     </el-dialog>
-
     <!-- app_secret 只顯示一次 -->
     <el-dialog v-model="keyVisible" title="請立即儲存金鑰" width="560px" :close-on-click-modal="false" :close-on-press-escape="false" :show-close="false">
-      <el-alert type="warning" :closable="false" title="金鑰（app_secret）只會顯示這一次，關閉後無法再檢視，遺失只能重設。" style="margin-bottom: 16px" />
+      <el-alert type="warning" :closable="false" title="金鑰(app_secret)只會顯示這一次，關閉後無法再檢視，遺失只能重設。" style="margin-bottom: 16px" />
       <el-descriptions :column="1" border>
         <el-descriptions-item label="app_id">{{ issued.app_id }}</el-descriptions-item>
         <el-descriptions-item label="app_secret"><code>{{ issued.app_secret }}</code></el-descriptions-item>
@@ -131,7 +124,6 @@
         <el-button type="primary" :disabled="!keySaved" @click="closeKey">關閉</el-button>
       </template>
     </el-dialog>
-
     <!-- 授權 -->
     <el-dialog v-model="scopeVisible" :before-close="confirmCloseScope" :title="`設定權限：${activeApp?.name || ''}`" width="640px">
       <p class="ds__note">勾選這個 App 可以做的事。勾「全部功能」代表整個模組，日後新增的功能也會自動包含。儲存後最多 60 秒生效。</p>
@@ -170,17 +162,15 @@
     </el-dialog>
   </div>
 </template>
-
 <script setup>
 /* *****************************************
 File: FactoryAppList.vue
 Author: cliffdean yangtinghui@gmail.com
 Date: 2026-11-19
-Description: 廠商 App 管理：列表、新增／編輯、重設 app_secret（只顯示一次）、scope 授權、停用／刪除。
+Description: 廠商 App 管理：列表、新增／編輯、重設 app_secret(只顯示一次)、scope 授權、停用／刪除。
              這頁同時是「後臺管理頁」的樣本：呼叫封裝放 api/factory.js，頁面不直接寫 fetch。
 Modified: Callum 2026-12-28 列表改成卡片、權限代碼以中文顯示(見 scopeLabels.js)。
 ***************************************** */
-
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { createApp, deleteApp, fetchApps, fetchScopes, resetAppKey, setAppScopes, updateApp } from '../../api/factory';
@@ -188,7 +178,6 @@ import LineIcon from '../guest/components/LineIcon.vue';
 import LoadErrorAlert from '../guest/components/LoadErrorAlert.vue';
 import { describeScopes, moduleLabel, scopeLabel } from './scopeLabels';
 import { useDiscardGuard } from '../../components/useDiscardGuard';
-
 const apps = ref([]);
 const loading = ref(false);
 const loadError = ref('');
@@ -198,61 +187,46 @@ const page = ref(1);
 const perPage = 10;
 const total = ref(0);
 const saving = ref(false);
-
 async function load() {
   loading.value = true;
   loadError.value = '';
-
   const r = await fetchApps({ keyword: keyword.value, status: statusFilter.value, page: page.value, per_page: perPage });
-
   loading.value = false;
-
-  if (!r.ok) {
+  if(!r.ok){
     loadError.value = r.message;
-
     return;
   }
-
   apps.value = r.data.items;
   total.value = r.data.total;
 }
-
 // 換查詢條件要回第一頁，不然停在後面的頁數會查到空清單。
-function search() {
+function search(){
   page.value = 1;
   load();
 }
-
 // 後端的時間格式是 "YYYY-MM-DD HH:mm:ss"(本地時間)。
 const toDate = (text) => new Date(String(text).replace(' ', 'T'));
-
-function stateOf(row) {
-  if (!row.status) return { text: '已停用', type: 'info' };
-  if (row.expired_at && toDate(row.expired_at) <= new Date()) return { text: '已過期', type: 'danger' };
-
+function stateOf(row){
+  if(!row.status)return { text: '已停用', type: 'info' };
+  if(row.expired_at && toDate(row.expired_at) <= new Date()) return { text: '已過期', type: 'danger' };
   return { text: '啟用中', type: 'success' };
 }
-
 // last_used_at 是最近一次換取連線憑證的時間。
-function lastSeen(text) {
-  if (!text) return '尚未連線過';
-
+function lastSeen(text){
+  if(!text)return '尚未連線過';
   return toDate(text).toDateString() === new Date().toDateString() ? `今天 ${text.slice(11, 16)}` : text.slice(0, 16);
 }
-
-function runCommand(command, row) {
-  if (command === 'toggle') handleToggle(row);
-  else if (command === 'reset') handleResetKey(row);
-  else if (command === 'delete') handleDelete(row);
+function runCommand(command, row){
+  if(command === 'toggle') handleToggle(row);
+  else if(command === 'reset')handleResetKey(row);
+  else if(command === 'delete')handleDelete(row);
 }
-
 // ── 新增／編輯 ───────────────────────────────
 const formVisible = ref(false);
 const editing = ref(null);
 const formError = ref('');
 const form = reactive({ name: '', allowed_ips_text: '', expired_at: null, remark: '', is_debug: false });
-
-function openCreate() {
+function openCreate(){
   editing.value = null;
   Object.assign(form, { name: '', allowed_ips_text: '', expired_at: null, remark: '', is_debug: false });
   formError.value = '';
@@ -269,11 +243,11 @@ function openEdit(row) {
 async function handleSave() {
   formError.value = '';
 
-  // 新開啟除錯模式時提醒：會存傳入參數與完整回應（已遮罩敏感欄位，但仍可能含業務資料）
+  // 新開啟除錯模式時提醒：會存傳入參數與完整回應(已遮罩敏感欄位，但仍可能含業務資料)
   if (form.is_debug && !(editing.value && editing.value.is_debug)) {
     try {
       await ElMessageBox.confirm(
-        '除錯模式會記錄這個 App 每次呼叫的傳入參數與完整回應（密碼、token 等敏感欄位會遮罩），資料量大且可能包含業務資料。除錯完請記得關閉。確定開啟？',
+        '除錯模式會記錄這個 App 每次呼叫的傳入參數與完整回應(密碼、token 等敏感欄位會遮罩)，資料量大且可能包含業務資料。除錯完請記得關閉。確定開啟？',
         '開啟除錯模式',
         { type: 'warning' },
       );
@@ -338,7 +312,7 @@ async function handleToggle(row) {
 
 async function handleDelete(row) {
   try {
-    await ElMessageBox.confirm(`確定要刪除「${row.name}」嗎？該 App 會立即失效（歷史記錄保留）。`, '刪除確認', { type: 'warning' });
+    await ElMessageBox.confirm(`確定要刪除「${row.name}」嗎？該 App 會立即失效(歷史記錄保留)。`, '刪除確認', { type: 'warning' });
   } catch {
     return;
   }
@@ -406,7 +380,7 @@ const scopeGroups = ref([]);
 const activeApp = ref(null);
 const selected = ref(new Set());
 
-// 已被 `模組.*` 或 `*` 涵蓋的單項，畫面上視為已勾選（但不可取消，需先取消上層）
+// 已被 `模組.*` 或 `*` 涵蓋的單項，畫面上視為已勾選(但不可取消，需先取消上層)
 const covered = computed(() => (code) => selected.value.has(code) || selected.value.has('*') || selected.value.has(`${code.split('.')[0]}.*`));
 
 async function openScopes(row) {
@@ -477,7 +451,7 @@ async function handleSaveScopes() {
   }
 
   scopeVisible.value = false;
-  ElMessage.success('已儲存權限（最多 60 秒內生效）');
+  ElMessage.success('已儲存權限(最多 60 秒內生效)');
   await load();
 }
 

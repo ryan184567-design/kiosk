@@ -12,7 +12,7 @@
     </div>
     <p class="ds__note"><i class="fa-solid fa-circle-info ds__icon" aria-hidden="true"></i>系統用名稱為「{{ SYSTEM_NAME }}」的網址連接門禁主機，報到、離場與樓層權限設定都需要它。</p>
     <LoadErrorAlert v-if="loadError" class="ds__notice" :message="loadError" @retry="load" />
-    <el-table v-loading="loading" :data="items" class="ds__table--clickable" empty-text="還沒有設定門禁 API" @row-click="handleRowClick">
+    <el-table v-loading="loading" :data="items" class="ds__table--clickable is-row-clickable" empty-text="還沒有設定門禁 API" @row-click="handleRowClick">
       <el-table-column label="API 名稱" min-width="160">
         <!-- 整列都能點開編輯；名稱做成按鈕，只用鍵盤的人也能打開。 -->
         <template #default="{ row }"><button type="button" class="ds__rowname" :aria-label="`編輯 API ${row.name}`" @click.stop="openDialog(row)">{{ row.name }}</button></template>

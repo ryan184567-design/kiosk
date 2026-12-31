@@ -463,10 +463,10 @@ const confirmClose = useDiscardGuard(() => props.modelValue, () => [form, draft,
   padding: 0;
   margin: 0;
 }
+/* 高度與捲動由 styles/base.css 的全站規則處理，這裡只管內距和底色。 */
 .rsv-dialog .el-dialog__body {
-  max-height: 72vh;
   padding: 16px;
-  overflow-y: auto;
+  margin: 0;
   background: var(--rsv-bg);
 }
 .rsv-dialog .el-dialog__footer {

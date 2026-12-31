@@ -11,7 +11,7 @@
       自行管理員工、指定審核者與審核設定，且只看得到自己公司的資料。審核開關會影響員工從公司入口新增、修改的預約，以及訪客在訪客機的現場登記；選「免審」時，兩者都直接核准。其他來源（例如由本後臺代為建立）的預約一律需要審核。
     </p>
     <el-alert v-if="loadError" :title="loadError" type="error" :closable="false" show-icon class="co-alert" />
-    <el-table v-loading="loading" :data="items" empty-text="沒有符合條件的公司" class="co-table--clickable" @row-click="handleRowClick">
+    <el-table v-loading="loading" :data="items" empty-text="沒有符合條件的公司" class="co-table--clickable is-row-clickable" @row-click="handleRowClick">
       <el-table-column label="公司名稱" min-width="180">
         <template #default="{ row }">
           <button type="button" class="co-rowname" :aria-label="`管理 ${row.company_name} 的帳號`" @click.stop="openMembers(row)">{{ row.company_name }}</button>
@@ -60,7 +60,7 @@
       </div>
       <el-alert v-if="drawer.error" :title="drawer.error" type="error" :closable="false" show-icon class="co-alert" />
       <el-alert v-if="mailWarning" :title="mailWarning" type="warning" :closable="false" show-icon class="co-alert" />
-      <el-table v-loading="drawer.loading" :data="drawer.members" empty-text="這家公司還沒有帳號，請先新增一位公司管理員" class="co-table--clickable" @row-click="handleMemberClick">
+      <el-table v-loading="drawer.loading" :data="drawer.members" empty-text="這家公司還沒有帳號，請先新增一位公司管理員" class="co-table--clickable is-row-clickable" @row-click="handleMemberClick">
         <el-table-column label="帳號" min-width="130">
           <template #default="{ row }">
             <button type="button" class="co-rowname" :aria-label="`編輯帳號 ${row.name}（${row.username}）`" @click.stop="openEdit(row)">{{ row.username }}</button>

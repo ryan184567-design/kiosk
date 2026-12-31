@@ -182,7 +182,7 @@ const detail = ref(null);
 
 // 只有「API 呼叫」有詳細資料(傳入參數與回應)，其他類型點了沒有反應。
 const hasDetail = (row) => row.type === 'call';
-const rowClass = ({ row }) => (hasDetail(row) ? 'factory-logs__row--open' : '');
+const rowClass = ({ row }) => (hasDetail(row) ? 'factory-logs__row--open is-row-clickable' : '');
 
 function handleRowClick(row) {
   // 拖曳選取文字(例如要複製 app_id)時不開。
