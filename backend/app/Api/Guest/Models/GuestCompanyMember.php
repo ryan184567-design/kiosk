@@ -37,6 +37,7 @@ class GuestCompanyMember extends Model
         'api.guest.companyProfile',
         'api.guest.index', 'api.guest.show', 'api.guest.store', 'api.guest.update', 'api.guest.cancel',
         'api.guest.records', 'api.guest.recordShow', 'api.guest.recordStats',
+        'api.guest.extend', 'api.guest.bell',
     ];
     private const APPROVER_CODES = [
         'api.guest.statusChange', 'api.guest.approval', 'api.guest.approvalStatus',

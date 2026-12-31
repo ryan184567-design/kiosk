@@ -30,6 +30,7 @@ class GuestRecordService
         GuestApply::STATUS_APPROVED,
         GuestApply::STATUS_EDIT_APPROVED,
         GuestApply::STATUS_NOTIFIED,
+        GuestApply::STATUS_NO_SHOW,
         GuestApply::STATUS_CHECKED_IN,
         GuestApply::STATUS_CHECKED_OUT,
     ];
@@ -39,6 +40,7 @@ class GuestRecordService
         GuestApply::STATUS_APPROVED,
         GuestApply::STATUS_EDIT_PENDING,
         GuestApply::STATUS_EDIT_APPROVED,
+        GuestApply::STATUS_NO_SHOW,
         GuestApply::STATUS_NOTIFIED,
     ];
 
