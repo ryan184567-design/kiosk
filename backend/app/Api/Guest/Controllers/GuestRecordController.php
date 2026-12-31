@@ -266,6 +266,7 @@ class GuestRecordController extends BaseApiController
 
     private function statusLabel(int $status): string
     {
+        if(!in_array($status, [40, 50])) $status = 30;
         return __('api.guest_record.status.'.$status);
     }
 

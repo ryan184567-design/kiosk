@@ -432,7 +432,7 @@ class GuestApplyController extends BaseApiController
      * @api-path /api/guest/applies/bell
      * @api-tag GuestApply
      * @api-summary 訪客提醒名單
-     * @api-portal admin
+     * @api-portal admin,company
      * @api-description
      * 回傳訪客拜訪時間到期前通知名單
      * @api-no-request-body
@@ -460,7 +460,7 @@ class GuestApplyController extends BaseApiController
      * @api-path /api/guest/applies/{id}/extend
      * @api-tag GuestApply
      * @api-summary 延長訪客拜訪時間
-     * @api-portal admin
+     * @api-portal admin,company
      * @api-description
      * 僅修改預約單的到訪結束時間，延長時間只限在當日範圍
      * 並使用門禁API，延長門禁使用時間
